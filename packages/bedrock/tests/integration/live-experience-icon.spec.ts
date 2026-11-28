@@ -6,6 +6,7 @@ import { UniversesClient } from "@bedrock-rbx/ocale/universes";
 
 import { assert, describe, it } from "vitest";
 
+import { none } from "#src/core/none";
 import type { ResourceCurrentState } from "#src/core/resources";
 import type { Config } from "#src/core/schema";
 import type { ProgressEvent } from "#src/ports/progress-port";
@@ -24,7 +25,7 @@ import {
 import { BADGE_TRAP } from "#tests/helpers/drivers";
 import { environmentFrom } from "#tests/helpers/environment";
 import { universeCurrent } from "#tests/helpers/resources";
-import { fakeStateStore } from "#tests/helpers/state-store";
+import { fakeStateStore, reloadState } from "#tests/helpers/state-store";
 
 const UNIVERSE_ID = "1234567890";
 const ICON_PATH = "assets/icon.png";
@@ -54,6 +55,12 @@ function universeWithIcon(): ResourceCurrentState<"universe"> {
 		},
 	});
 }
+
+/** A universe that sets its icon to none, with no icon in its saved state. */
+const UNRECORDED_NONE = {
+	config: { environments: { production: {} }, universe: { icon: none, universeId: UNIVERSE_ID } },
+	resources: [universeCurrent()],
+} satisfies Parameters<typeof liveIconFixture>[0];
 
 const API_KEY = { apiKey: "fake", kind: "apiKey" } as const;
 const OAUTH = { getAccessToken: () => "token", identity: "user-1", kind: "oauth" } as const;
@@ -215,6 +222,61 @@ describe("live experience icon", () => {
 		expect(fixture.store.states.get("production")!.resources[0]!.outputs).not.toHaveProperty(
 			"iconAssetIds",
 		);
+	});
+
+	it("should remove an experience icon set outside bedrock that the config sets to none, then write no icon on the next deploy", async ({
+		expect,
+	}) => {
+		expect.hasAssertions();
+
+		const first = liveIconFixture(UNRECORDED_NONE);
+		first.http
+			.mockResponse({ body: universeBody(), status: 200 })
+			.mockResponse({ body: universeBody(), status: 200 });
+		mockIconUpdate(mockLiveIcon(first.assetsHttp, "555"));
+
+		const removed = await first.run();
+
+		assert(removed.success, JSON.stringify(removed));
+
+		const second = liveIconFixture({
+			...UNRECORDED_NONE,
+			resources: reloadState(first.store.states.get("production")).resources,
+		});
+		second.http.mockResponse({ body: universeBody(), status: 200 });
+		mockLiveIcon(second.assetsHttp, undefined);
+
+		const converged = await second.run();
+
+		assert(converged.success, JSON.stringify(converged));
+
+		expect(first.events.filter((event) => event.kind === "liveCheck")).toMatchObject([
+			{
+				check: {
+					edits: [
+						{
+							fields: [{ current: undefined, field: "icon", live: "555" }],
+							kind: "universe",
+						},
+					],
+				},
+			},
+		]);
+		expect(requestLines(first.assetsHttp)).toStrictEqual([
+			"GET /assets/v1/assets/4711?readMask=icon",
+			"PATCH /assets/v1/assets/4711?updateMask=icon",
+			"GET /assets/v1/operations/op-update",
+		]);
+		await expect(formRequestPartAsync(first.assetsHttp, 1)).resolves.toStrictEqual({
+			assetId: "4711",
+			icon: "",
+		});
+		expect(second.events.filter((event) => event.kind === "liveCheck")).toMatchObject([
+			{ check: { edits: [] } },
+		]);
+		expect(requestLines(second.assetsHttp)).toStrictEqual([
+			"GET /assets/v1/assets/4711?readMask=icon",
+		]);
 	});
 
 	it("should preview an experience icon changed outside bedrock as a restoring update", async ({

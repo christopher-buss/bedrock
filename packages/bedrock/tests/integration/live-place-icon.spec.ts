@@ -11,6 +11,7 @@ import { UniversesClient } from "@bedrock-rbx/ocale/universes";
 import { assert, describe, it, vi } from "vitest";
 
 import { LIVE_ICON_DOWNLOAD_TIMEOUT_MS } from "#src/adapters/asset-icon";
+import { none } from "#src/core/none";
 import type { ResourceCurrentState } from "#src/core/resources";
 import type { Config } from "#src/core/schema";
 import type { ProgressEvent } from "#src/ports/progress-port";
@@ -30,7 +31,7 @@ import {
 import { BADGE_TRAP } from "#tests/helpers/drivers";
 import { environmentFrom } from "#tests/helpers/environment";
 import { placeCurrent, universeCurrent } from "#tests/helpers/resources";
-import { fakeStateStore } from "#tests/helpers/state-store";
+import { fakeStateStore, reloadState } from "#tests/helpers/state-store";
 
 const UNIVERSE_ID = "1234567890";
 const LOBBY_ICON = "assets/lobby.png";
@@ -54,6 +55,21 @@ const FIRST_DEPLOY = {
 		places: { lobby: { icon: { "en-us": LOBBY_ICON } } },
 	},
 	resources: [universeCurrent()],
+} satisfies Parameters<typeof livePlaceIconFixture>[0];
+
+/** A place that sets its icon to none, with no icon in its saved state. */
+const UNRECORDED_NONE = {
+	config: { ...LOBBY_CONFIG, places: { lobby: { filePath: LOBBY_FILE, icon: none } } },
+	resources: [
+		universeCurrent(),
+		placeCurrent({
+			key: asResourceKey("lobby"),
+			fileHash: sha256Of(PLACE_BYTES),
+			filePath: LOBBY_FILE,
+			outputs: { versionNumber: 3 },
+			placeId: asRobloxAssetId("4712"),
+		}),
+	],
 } satisfies Parameters<typeof livePlaceIconFixture>[0];
 
 const LOCATION = { body: { location: "https://cdn.example.test/v1/bytes/icon" }, status: 200 };
@@ -237,6 +253,103 @@ describe("live place icon", () => {
 			});
 		},
 	);
+
+	it("should remove a place icon set outside bedrock that the config sets to none, then write no icon on the next deploy", async ({
+		expect,
+	}) => {
+		expect.hasAssertions();
+
+		const first = livePlaceIconFixture(UNRECORDED_NONE);
+		mockLivePlace(first.http);
+		mockIconUpdate(mockLiveIcon(first.assetsHttp, "555"), "4712");
+
+		const removed = await deploy(first.options);
+
+		assert(removed.success, JSON.stringify(removed));
+
+		const second = livePlaceIconFixture({
+			...UNRECORDED_NONE,
+			resources: reloadState(first.store.states.get("production")).resources,
+		});
+		mockLivePlace(second.http);
+		mockLiveIcon(second.assetsHttp, undefined);
+
+		const converged = await deploy(second.options);
+
+		assert(converged.success, JSON.stringify(converged));
+
+		expect(first.events.filter((event) => event.kind === "liveCheck")).toMatchObject([
+			{
+				check: {
+					edits: [
+						{
+							key: "lobby",
+							fields: [{ current: undefined, field: "icon", live: "555" }],
+							kind: "place",
+						},
+					],
+				},
+			},
+		]);
+		expect(requestLines(first.assetsHttp)).toStrictEqual([
+			"GET /assets/v1/assets/4712?readMask=icon",
+			"PATCH /assets/v1/assets/4712?updateMask=icon",
+			"GET /assets/v1/operations/op-update",
+		]);
+		await expect(formRequestPartAsync(first.assetsHttp, 1)).resolves.toStrictEqual({
+			assetId: "4712",
+			icon: "",
+		});
+		expect(second.events.filter((event) => event.kind === "liveCheck")).toMatchObject([
+			{ check: { edits: [] } },
+		]);
+		expect(requestLines(second.assetsHttp)).toStrictEqual([
+			"GET /assets/v1/assets/4712?readMask=icon",
+		]);
+	});
+
+	it("should preview the removal of a place icon set outside bedrock that the config sets to none", async ({
+		expect,
+	}) => {
+		expect.hasAssertions();
+
+		const fixture = livePlaceIconFixture(UNRECORDED_NONE);
+		mockLivePlace(fixture.http);
+		mockLiveIcon(fixture.assetsHttp, "555");
+
+		const result = await previewDiffAsync(fixture.options);
+
+		assert(result.success, JSON.stringify(result));
+
+		expect(result.data.liveCheck!.edits).toStrictEqual([
+			{
+				key: "lobby",
+				fields: [{ current: undefined, field: "icon", live: "555" }],
+				kind: "place",
+			},
+		]);
+		expect(result.data.ops.find(({ key }) => key === "lobby")).toMatchObject({
+			changedFields: ["icon"],
+			forceIconUpload: true,
+			reason: "outOfBandEdit",
+			type: "update",
+		});
+	});
+
+	it("should send no icon request for a place icon set to none when the live check is off", async ({
+		expect,
+	}) => {
+		expect.hasAssertions();
+
+		const fixture = livePlaceIconFixture(UNRECORDED_NONE);
+
+		const result = await deploy({ ...fixture.options, live: false });
+
+		assert(result.success, JSON.stringify(result));
+
+		expect(requestLines(fixture.http)).toStrictEqual([]);
+		expect(requestLines(fixture.assetsHttp)).toStrictEqual([]);
+	});
 
 	it("should preview a place icon changed outside bedrock as a restoring update", async ({
 		expect,

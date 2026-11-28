@@ -1,4 +1,7 @@
+import { assert } from "vitest";
+
 import type { BedrockState, StateError, StateRecord, StateVersion } from "#src/core/state";
+import { parseStateContents, serializeStateFile } from "#src/core/state-file";
 import type { StatePort } from "#src/ports/state-port";
 
 /** An in-memory **State** store plus the log of what was done to it. */
@@ -76,6 +79,20 @@ export function fakeStateStore(options: FakeStateStoreOptions = {}): FakeStateSt
 	};
 
 	return { port, states, writes };
+}
+
+/**
+ * Write **State** to the state file format and read it back, as a backend
+ * does between two deploys. The file drops every `undefined` field.
+ *
+ * @param state - The **State** a deploy wrote.
+ * @returns The **State** the next deploy reads.
+ */
+export function reloadState(state: BedrockState | undefined): BedrockState {
+	assert(state !== undefined, "the store should hold State");
+	const parsed = parseStateContents(serializeStateFile(state), "state.json");
+	assert(parsed.success, JSON.stringify(parsed));
+	return parsed.data;
 }
 
 function labelOf(options: FakeStateStoreOptions): string {
