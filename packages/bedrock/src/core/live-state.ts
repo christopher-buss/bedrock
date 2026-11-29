@@ -121,7 +121,8 @@ export function resourceRobloxId(current: ResourceCurrentState): RobloxAssetId {
  * Compare saved state with readable live fields, retaining unreadable values.
  * Managed local icons compare their saved source-language asset ID before
  * Outputs refresh and report an `icon` edit containing the old and live IDs.
- * An unknown saved ID supplies no comparison baseline. Readable absent icons
+ * An unknown saved ID supplies no comparison baseline, but an icon saved as
+ * `undefined` (set to none) compares against no icon. Readable absent icons
  * are edits; required game-pass and badge IDs retain their last-known value
  * in the refreshed resources until a successful upload supplies a new one.
  * A place or universe that declares no icon takes no live icon ID.
@@ -237,17 +238,19 @@ function compareIcon(
 		return undefined;
 	}
 
-	const current = readableIconId(saved);
+	// An icon set to none compares the live icon against no icon.
+	const isRemoved = saved.icon === undefined;
+	const current = isRemoved ? undefined : readableIconId(saved)?.value;
 	const observed = readableIconId(live);
 	if (
 		observed === undefined ||
-		current?.value === undefined ||
-		current.value === observed.value
+		(current === undefined && !isRemoved) ||
+		current === observed.value
 	) {
 		return undefined;
 	}
 
-	return { current: current.value, field: "icon", live: observed.value };
+	return { current, field: "icon", live: observed.value };
 }
 
 function editedField(

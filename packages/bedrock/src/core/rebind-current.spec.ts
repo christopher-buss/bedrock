@@ -1,0 +1,84 @@
+import { assert, describe, it } from "vitest";
+
+import { gamePassCurrent, placeCurrent, universeCurrent } from "#tests/helpers/resources";
+import { asResourceKey } from "../types/ids.ts";
+import { rebindCurrent } from "./rebind-current.ts";
+import type { ResourceCurrentState } from "./resources.ts";
+
+const PLACE_KEY = asResourceKey("start-place");
+const UNIVERSE_KEY = asResourceKey("main");
+const PASS_KEY = asResourceKey("vip-pass");
+
+function gamePassWithoutIcon(): ResourceCurrentState<"gamePass"> {
+	const { icon: _icon, iconFileHashes: _hashes, ...pass } = gamePassCurrent();
+	return pass;
+}
+
+function rebound(
+	declarations: Parameters<typeof rebindCurrent>[0],
+	resources: ReadonlyArray<ResourceCurrentState>,
+): ReadonlyArray<ResourceCurrentState> {
+	const result = rebindCurrent(declarations, { orphanPolicy: "retire", resources });
+	assert(result.success, JSON.stringify(result));
+	return result.data.resources;
+}
+
+describe(rebindCurrent, () => {
+	it("should give a place and a universe whose declarations set the icon to none an icon of undefined", ({
+		expect,
+	}) => {
+		expect.hasAssertions();
+
+		const resources = rebound(
+			[
+				{ key: PLACE_KEY, icon: undefined, kind: "place" },
+				{ key: UNIVERSE_KEY, icon: undefined, kind: "universe" },
+			],
+			[placeCurrent(), universeCurrent()],
+		);
+
+		expect(resources).toStrictEqual([
+			{ ...placeCurrent(), icon: undefined },
+			{ ...universeCurrent(), icon: undefined },
+		]);
+	});
+
+	it.for([
+		{
+			name: "declares no icon",
+			declarations: [{ key: PLACE_KEY, kind: "place" }],
+			saved: placeCurrent(),
+		},
+		{
+			name: "declares an icon file",
+			declarations: [{ key: PLACE_KEY, icon: { "en-us": "icon.png" }, kind: "place" }],
+			saved: placeCurrent(),
+		},
+		{
+			name: "already records an icon",
+			declarations: [{ key: PLACE_KEY, icon: undefined, kind: "place" }],
+			saved: placeCurrent({ icon: { "en-us": "icon.png" } }),
+		},
+		{
+			name: "is a game pass",
+			declarations: [{ key: PASS_KEY, icon: undefined, kind: "gamePass" }],
+			saved: gamePassWithoutIcon(),
+		},
+		{
+			name: "matches only another kind or key that sets none",
+			declarations: [
+				{ key: PLACE_KEY, icon: undefined, kind: "universe" },
+				{ key: asResourceKey("lobby"), icon: undefined, kind: "place" },
+				{ key: PLACE_KEY, kind: "place" },
+			],
+			saved: placeCurrent(),
+		},
+	] as const)(
+		"should keep the saved icon of a resource that $name",
+		({ declarations, saved }, { expect }) => {
+			expect.hasAssertions();
+
+			expect(rebound(declarations, [saved])).toStrictEqual([saved]);
+		},
+	);
+});

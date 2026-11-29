@@ -10,6 +10,7 @@ import type { BedrockState } from "./state.ts";
 
 interface Declaration {
 	readonly key: ResourceKey;
+	readonly icon?: unknown;
 	readonly kind: ResourceKind;
 	readonly movedFrom?: string | undefined;
 	readonly placeId?: string | undefined;
@@ -63,10 +64,43 @@ export function rebindCurrent(
 	}
 
 	const resources = prior.resources.map((resource) => {
-		const key = moves.get(resource);
-		return key === undefined ? resource : { ...resource, key };
+		return withDeclaredIconRemoval(rekeyed(resource, moves), declarations);
 	});
 	return validateOrphans(declarations, { ...prior, resources, ...rebindMetadata(prior, moves) });
+}
+
+function rekeyed(
+	resource: ResourceCurrentState,
+	moves: ReadonlyMap<ResourceCurrentState, ResourceKey>,
+): ResourceCurrentState {
+	const key = moves.get(resource);
+	return key === undefined ? resource : { ...resource, key };
+}
+
+/**
+ * Give a place or universe whose declaration sets its icon to none the
+ * `icon: undefined` the state file drops. A removed icon then reads back as
+ * a managed removal, not as an unmanaged icon, so the live check reports a
+ * live icon on it.
+ *
+ * @param resource - Saved resource, after Key renames.
+ * @param declarations - Full config identities.
+ * @returns The resource, with `icon: undefined` when its declaration sets none.
+ */
+function withDeclaredIconRemoval(
+	resource: ResourceCurrentState,
+	declarations: ReadonlyArray<Declaration>,
+): ResourceCurrentState {
+	if ((resource.kind !== "place" && resource.kind !== "universe") || "icon" in resource) {
+		return resource;
+	}
+
+	const declared = declarations.find(
+		(entry) => entry.kind === resource.kind && entry.key === resource.key,
+	);
+	return declared !== undefined && "icon" in declared && declared.icon === undefined
+		? { ...resource, icon: undefined }
+		: resource;
 }
 
 function placeRetirementRefusal(
