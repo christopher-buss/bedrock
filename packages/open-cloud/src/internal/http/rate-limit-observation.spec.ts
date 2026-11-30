@@ -41,7 +41,7 @@ describe(rateLimitSampleFromResult, () => {
 			success: false,
 		});
 
-		expect(result).toStrictEqual({ remaining: 0, resetSeconds: 22 });
+		expect(result).toStrictEqual({ isGuidedWait: true, remaining: 0, resetSeconds: 22 });
 	});
 
 	it("should carry the window capacity a rate-limit error's headers report", ({ expect }) => {
@@ -59,6 +59,7 @@ describe(rateLimitSampleFromResult, () => {
 		});
 
 		expect(result).toStrictEqual({
+			isGuidedWait: true,
 			remaining: 0,
 			resetSeconds: 5,
 			window: { capacity: 3, windowSeconds: 1 },
@@ -90,7 +91,7 @@ describe(rateLimitSampleFromResult, () => {
 			success: false,
 		});
 
-		expect(result).toStrictEqual({ remaining: 0, resetSeconds: 60 });
+		expect(result).toStrictEqual({ isGuidedWait: true, remaining: 0, resetSeconds: 60 });
 	});
 
 	it("should turn a short guided 429 with reported budget remaining into a budget wait", ({
@@ -108,7 +109,7 @@ describe(rateLimitSampleFromResult, () => {
 			success: false,
 		});
 
-		expect(result).toStrictEqual({ remaining: 0, resetSeconds: 5 });
+		expect(result).toStrictEqual({ isGuidedWait: true, remaining: 0, resetSeconds: 5 });
 	});
 
 	it("should turn a short guided 429 without remaining into a budget wait", ({ expect }) => {
@@ -121,7 +122,7 @@ describe(rateLimitSampleFromResult, () => {
 			success: false,
 		});
 
-		expect(result).toStrictEqual({ remaining: 0, resetSeconds: 5 });
+		expect(result).toStrictEqual({ isGuidedWait: true, remaining: 0, resetSeconds: 5 });
 	});
 
 	it("should return undefined for an unguided rate-limit error with zero remaining", ({

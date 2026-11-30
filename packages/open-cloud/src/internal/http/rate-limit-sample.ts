@@ -13,6 +13,8 @@ export interface RateLimitWindow {
  * response headers. Both fields are non-negative integers.
  */
 export interface RateLimitSample {
+	/** `true` when the reading came from a 429's guided wait. */
+	readonly isGuidedWait?: boolean;
 	/**
 	 * Requests still allowed in the current window (the most-constrained one).
 	 */

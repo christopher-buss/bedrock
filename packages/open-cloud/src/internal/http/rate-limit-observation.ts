@@ -50,7 +50,7 @@ export function rateLimitSampleFromResult(
 		hasServerRetryGuidance(err) &&
 		err.retryAfterSeconds <= MAX_GUIDED_WAIT_SECONDS
 	) {
-		const sample = { remaining: 0, resetSeconds: err.retryAfterSeconds };
+		const sample = { isGuidedWait: true, remaining: 0, resetSeconds: err.retryAfterSeconds };
 		return withReportedWindow(sample, err.responseHeaders?.["x-ratelimit-limit"]);
 	}
 
