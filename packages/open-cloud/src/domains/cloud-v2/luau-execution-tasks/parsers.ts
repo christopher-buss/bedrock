@@ -157,24 +157,15 @@ function parseOptionalDate(value: string | undefined): Date | undefined {
 	return value === undefined ? undefined : new Date(value);
 }
 
-const DURATION_PATTERN = /^(\d+)s$/;
+const DURATION_PATTERN = /^(\d+(?:\.\d+)?)s$/;
 
 function isOptionalDurationWire(value: unknown): value is string | undefined {
 	return value === undefined || (typeof value === "string" && DURATION_PATTERN.test(value));
 }
 
 function parseTimeoutSeconds(value: string | undefined): number | undefined {
-	if (value === undefined) {
-		return undefined;
-	}
-
-	const match = DURATION_PATTERN.exec(value);
-	const seconds = match?.[1];
-	if (seconds === undefined) {
-		return undefined;
-	}
-
-	return Number.parseInt(seconds, 10);
+	const seconds = value === undefined ? undefined : DURATION_PATTERN.exec(value)?.[1];
+	return seconds === undefined ? undefined : Number(seconds);
 }
 
 function malformed(

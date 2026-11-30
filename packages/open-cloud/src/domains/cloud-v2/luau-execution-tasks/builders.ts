@@ -15,7 +15,7 @@ const JSON_HEADERS: Readonly<Record<string, string>> = { "content-type": "applic
 /**
  * Builds a `POST` request for the Open Cloud "create Luau execution
  * session task" endpoint, targeting the place's head version. Serializes
- * `timeoutSeconds` into the wire's duration string format (`"<n>s"`)
+ * `timeoutSeconds` into the wire's duration string format (`"<decimal>s"`)
  * when supplied.
  *
  * @param parameters - Universe and place identifiers, the script body,
