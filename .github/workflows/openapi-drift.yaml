@@ -105,11 +105,23 @@ jobs:
             echo
             echo "## What to do"
             echo
-            echo "If the error names obsolete patches, Roblox fixed those drifts upstream:"
+            echo "If the error lists patches, first check the upstream diff above for each"
+            echo "named schema."
+            echo
+            echo "**Fixed upstream** (the drift is gone):"
             echo
             echo "1. In \`$pkg/scripts/apply-schema-patches.ts\`, remove the \`PATCHES\`"
-            echo "   entry for each description listed above."
+            echo "   entry for each description listed."
             echo "2. Remove its entry under \"Local drift patches\" in \`$pkg/vendor/README.md\`."
+            echo "3. Run \`pnpm --filter @bedrock-rbx/ocale refresh-openapi\` and open a PR."
+            echo
+            echo "**Reshaped upstream** (the drift is still present, or the schema is missing):"
+            echo
+            echo "1. If the drift is still present, update the patch's \`find\` regex and"
+            echo "   \`appliedMarker\` to the new upstream shape."
+            echo "2. If the schema is not found upstream, check the diff: if it was renamed,"
+            echo "   point the patch at the new name; if it was removed, remove the patch as"
+            echo "   in the fixed steps."
             echo "3. Run \`pnpm --filter @bedrock-rbx/ocale refresh-openapi\` and open a PR."
             echo
             echo "This issue is updated by each failed run and closed by the next green run."
