@@ -178,19 +178,27 @@ describe(parseLuauExecutionTaskResponse, () => {
 	});
 
 	describe("timeout roundtrip", () => {
-		it("should convert wire timeout '300s' to timeoutSeconds 300", ({ expect }) => {
-			expect.assertions(1);
+		it.for([
+			["60s", 60],
+			["300s", 300],
+			["5.500s", 5.5],
+			["0.25s", 0.25],
+		] as const)(
+			"should convert wire timeout %s to timeoutSeconds %d",
+			([timeout, seconds], { expect }) => {
+				expect.assertions(1);
 
-			const result = parseLuauExecutionTaskResponse({
-				body: validInProgressBody({ timeout: "300s" }),
-				headers: {},
-				status: 200,
-			});
+				const result = parseLuauExecutionTaskResponse({
+					body: validInProgressBody({ timeout }),
+					headers: {},
+					status: 200,
+				});
 
-			assert(result.success);
+				assert(result.success);
 
-			expect(result.data.timeoutSeconds).toBe(300);
-		});
+				expect(result.data.timeoutSeconds).toBe(seconds);
+			},
+		);
 
 		it("should surface timeoutSeconds as undefined when wire timeout is absent", ({
 			expect,
@@ -208,8 +216,8 @@ describe(parseLuauExecutionTaskResponse, () => {
 			expect(result.data.timeoutSeconds).toBeUndefined();
 		});
 
-		it.for(["300", "5m", "abc", ""] as const)(
-			"should reject a body whose wire timeout %s is not in <n>s form",
+		it.for(["300", "5", "PT5S", "5m", "abc", "", "5.s", ".5s", "5.5", " 5s", "5s "] as const)(
+			"should reject a body whose wire timeout %s is not in <decimal>s form",
 			(timeout, { expect }) => {
 				expect.assertions(1);
 

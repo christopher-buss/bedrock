@@ -74,7 +74,8 @@ export interface LuauExecutionTaskWire {
 		| "QUEUED"
 		| "STATE_UNSPECIFIED";
 	/**
-	 * Server-side duration string in `"<n>s"` form. Optional; when
+	 * Server-side duration string in `"<decimal>s"` form (`"60s"`,
+	 * `"5.500s"`). Optional; when
 	 * absent, the server applies its 5-minute default.
 	 */
 	readonly timeout?: string | undefined;

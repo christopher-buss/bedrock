@@ -19,7 +19,8 @@ export interface SubmitAtHeadParameters {
 	readonly script: string;
 	/**
 	 * Wall-clock limit in seconds. The task fails when the script does not
-	 * complete within this duration. Server default is 5 minutes.
+	 * complete within this duration. The server accepts 1 to 300 seconds,
+	 * fractional values included, and defaults to 5 minutes.
 	 */
 	readonly timeoutSeconds?: number;
 	/** Stringified ID of the universe that owns the place. */
@@ -47,7 +48,8 @@ export interface SubmitAtVersionParameters {
 	readonly script: string;
 	/**
 	 * Wall-clock limit in seconds. The task fails when the script does not
-	 * complete within this duration. Server default is 5 minutes.
+	 * complete within this duration. The server accepts 1 to 300 seconds,
+	 * fractional values included, and defaults to 5 minutes.
 	 */
 	readonly timeoutSeconds?: number;
 	/** Stringified ID of the universe that owns the place. */
@@ -200,6 +202,8 @@ interface LuauExecutionTaskBase {
 	 * Wall-clock execution limit in seconds, as supplied at submit time.
 	 * Surfaces `undefined` when the request did not set a timeout (the
 	 * server applies its 5-minute default in that case).
+	 * Fractional when the task was submitted with one (`5.5`). The server
+	 * permits 1 to 300 seconds.
 	 */
 	readonly timeoutSeconds?: number | undefined;
 	/**

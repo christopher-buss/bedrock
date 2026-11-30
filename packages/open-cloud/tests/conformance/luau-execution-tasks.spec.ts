@@ -5,7 +5,8 @@ import { loadFixture } from "./_helpers.ts";
 
 // cspell:ignore HXYZ
 
-// Existing submit/get captures recorded 2026-05-12 at apis.roblox.com.
+// Submit/get captures recorded 2026-05-12 (whole-second timeout) and
+// 2026-11-30 (fractional timeout) at apis.roblox.com.
 // Universe/place/version ids are 123/456/789, with placeholder session/task
 // ids; their original field presence, timestamps and output are preserved.
 //
@@ -61,5 +62,23 @@ describe("luau-execution-tasks fixtures", () => {
 				versionId: "789",
 			});
 		});
+
+		it.for([
+			"submit-response-fractional-timeout.json",
+			"get-response-complete-fractional-timeout.json",
+		])(
+			"should surface the fractional timeout in %s as timeoutSeconds 5.5",
+			(fixture, { expect }) => {
+				expect.assertions(1);
+
+				const body = loadFixture("luau-execution-tasks", fixture);
+
+				const result = parseLuauExecutionTaskResponse({ body, headers: {}, status: 200 });
+
+				assert(result.success);
+
+				expect(result.data.timeoutSeconds).toBe(5.5);
+			},
+		);
 	});
 });

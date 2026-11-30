@@ -1,0 +1,10 @@
+{
+	"path": "universes/123/places/456/versions/789/luau-execution-sessions/01HXYZ-session/tasks/01HXYZ-task",
+	"createTime": "2026-11-30T18:00:28.709Z",
+	"updateTime": "2026-11-30T18:00:28.709Z",
+	"user": "1910140",
+	"state": "PROCESSING",
+	"script": "return 1",
+	"timeout": "5.500s",
+	"enableBinaryOutput": false
+}
