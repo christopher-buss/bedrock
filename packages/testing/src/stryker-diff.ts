@@ -1,17 +1,12 @@
 import ts from "typescript";
 
 /**
- * A file change the wrapper cannot translate into a mutation range.
- * Currently only binary blobs; pure renames are dropped as zero-hunk
- * entries and rename-with-modifications flows collapse to a normal
- * change at the new path. New files are handled normally — their
- * `@@ -0,0 +1,N @@` hunk already covers the full added range, which
- * Stryker accepts as the mutation window.
+ * Changes observed within a single file in the current `git diff HEAD`.
  */
-interface DiffReject {
-	/** Discriminator for the future reject union. */
-	kind: "binary";
-	/** Repo-relative path of the rejected file. */
+export interface FileChange {
+	/** Per-hunk line ranges touched in this file. */
+	hunks: Array<Hunk>;
+	/** Repo-relative path to the file. */
 	path: string;
 }
 
@@ -26,12 +21,17 @@ interface Hunk {
 }
 
 /**
- * Changes observed within a single file in the current `git diff HEAD`.
+ * A file change the wrapper cannot translate into a mutation range.
+ * Currently only binary blobs; pure renames are dropped as zero-hunk
+ * entries and rename-with-modifications flows collapse to a normal
+ * change at the new path. New files are handled normally — their
+ * `@@ -0,0 +1,N @@` hunk already covers the full added range, which
+ * Stryker accepts as the mutation window.
  */
-interface FileChange {
-	/** Per-hunk line ranges touched in this file. */
-	hunks: Array<Hunk>;
-	/** Repo-relative path to the file. */
+interface DiffReject {
+	/** Discriminator for the future reject union. */
+	kind: "binary";
+	/** Repo-relative path of the rejected file. */
 	path: string;
 }
 
@@ -118,7 +118,6 @@ export function buildMutateArgs(files: ReadonlyArray<FileChange>): Array<string>
 
 const MUTABLE_SUFFIXES: ReadonlyArray<string> = [".ts", ".tsx"];
 const NON_MUTABLE_SUFFIXES: ReadonlyArray<string> = [".spec.ts", ".spec-d.ts", ".test.ts", ".d.ts"];
-const RUNTIME_SPEC_SUFFIXES: ReadonlyArray<string> = [".spec.ts", ".test.ts"];
 const SRC_SEGMENT = /(?:^|\/)src\//;
 
 /**
@@ -151,10 +150,9 @@ export function filterMutableFiles(files: ReadonlyArray<FileChange>): Array<File
  * source has no local runtime logic worth mutating: interfaces, type
  * aliases, type-only imports/exports, and pure re-export declarations
  * that forward to another module without adding behavior. Such files
- * are useless mutation targets; Stryker's vitest runner also crashes
- * when it finds zero mutants and vitest's `related` query returns no
- * test files, so they must be filtered out before `stryker run` is
- * invoked.
+ * are useless mutation targets. Stryker (patched) exits early when a
+ * run yields zero mutants, but filtering them here still saves a
+ * process spawn.
  *
  * @param source - Raw TypeScript source as a string.
  * @returns `true` if the module has no local runtime logic to mutate.
@@ -168,45 +166,6 @@ export function isTypesOnlyModule(source: string): boolean {
 		ts.ScriptKind.TS,
 	);
 	return sourceFile.statements.every(isErasableStatement);
-}
-
-/**
- * Identify packages whose runtime test files changed in the diff.
- * Stryker's vitest-runner has limited test-change detection in
- * incremental mode, so callers must force a clean re-run for any
- * package whose specs changed; otherwise the cache will return prior
- * survivors even when newly-added tests would now kill them.
- *
- * Type-only spec files (`*.spec-d.ts`) are ignored: they exercise the
- * type system, not runtime behaviour, and don't influence mutation
- * outcomes.
- *
- * @param files - Parsed file changes from {@link parseDiff}.
- * @param packageDirectories - Repo-relative package directories.
- * @returns Set of package directories whose runtime tests changed.
- */
-export function findPackagesWithChangedSpecs(
-	files: ReadonlyArray<FileChange>,
-	packageDirectories: ReadonlyArray<string>,
-): Set<string> {
-	const normalizedPackageDirectories = packageDirectories.map(normalizePath);
-	const packagesWithChangedSpecs = new Set<string>();
-
-	for (const file of files) {
-		const filePath = normalizePath(file.path);
-		if (RUNTIME_SPEC_SUFFIXES.every((suffix) => !filePath.endsWith(suffix))) {
-			continue;
-		}
-
-		const packageDirectory = normalizedPackageDirectories.find((directory) => {
-			return filePath.startsWith(`${directory}/`);
-		});
-		if (packageDirectory !== undefined) {
-			packagesWithChangedSpecs.add(packageDirectory);
-		}
-	}
-
-	return packagesWithChangedSpecs;
 }
 
 /**

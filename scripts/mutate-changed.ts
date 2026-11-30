@@ -3,12 +3,18 @@ import { openStrykerBudget, runStrykerInPackageAsync } from "@bedrock-rbx/testin
 import {
 	buildGitDiffArgs,
 	buildMutateArgs,
+	type FileChange,
 	filterMutableFiles,
-	findPackagesWithChangedSpecs,
 	groupByPackage,
 	isTypesOnlyModule,
 	parseDiff,
 } from "@bedrock-rbx/testing/stryker-diff";
+import {
+	prepareIncrementalReportAsync,
+	removeStrykerSandboxesAsync,
+	seedIncrementalReportAsync,
+} from "@bedrock-rbx/testing/stryker-prepare";
+import { planSupportForceAsync } from "@bedrock-rbx/testing/stryker-support-shell";
 
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -88,30 +94,58 @@ async function assertLuteAvailableAsync(packageDirectories: Iterable<string>): P
 	}
 }
 
-async function runStrykerForEachAsync(
-	grouped: Map<
-		string,
-		Array<{ hunks: Array<{ endLine: number; startLine: number }>; path: string }>
-	>,
-	packagesWithSpecChanges: ReadonlySet<string>,
-): Promise<boolean> {
+/**
+ * Readies one package's incremental state, runs Stryker on it, and records
+ * the test-input fingerprint when the run rewrote the report.
+ *
+ * @param options - What to run.
+ * @param options.budget - Leases the Stryker workers.
+ * @param options.files - Changed files under the package.
+ * @param options.packageDirectory - Repo-relative package directory.
+ * @param options.workspaceRoot - Absolute repository root.
+ * @returns The Stryker exit status.
+ */
+async function runPackageAsync({
+	budget,
+	files,
+	packageDirectory,
+	workspaceRoot,
+}: {
+	budget: ReturnType<typeof openStrykerBudget>;
+	files: Array<FileChange>;
+	packageDirectory: string;
+	workspaceRoot: string;
+}): Promise<number | undefined> {
+	const packagePath = path.resolve(packageDirectory);
+	await removeStrykerSandboxesAsync(packagePath);
+	const seed = await seedIncrementalReportAsync({ packageDirectory: packagePath, workspaceRoot });
+	if (seed !== undefined) {
+		console.log(`${packageDirectory}: seeded the incremental report from ${seed}`);
+	}
+
+	await prepareIncrementalReportAsync(packagePath);
+	const support = await planSupportForceAsync({ packageDirectory: packagePath, workspaceRoot });
+	const note = support.reason === undefined ? "" : ` (cold start: ${support.reason})`;
+	console.log(`\n→ Running Stryker in ${packageDirectory}${note}`);
+	const status = await runStrykerInPackageAsync({
+		args: ["run", "stryker.config.ts", ...buildMutateArgs(files)],
+		budget,
+		packageDirectory: packagePath,
+		workspaceRoot,
+	});
+	await support.recordAsync();
+	return status;
+}
+
+async function runStrykerForEachAsync(grouped: Map<string, Array<FileChange>>): Promise<boolean> {
 	const workspaceRoot = path.resolve(import.meta.dirname, "..");
 	const budget = openStrykerBudget(workspaceRoot);
 	try {
 		const statuses: Array<number | undefined> = [];
 		// Runs stay serial; each one leases its own workers from the budget.
 		for (const [packageDirectory, files] of grouped) {
-			const args = buildMutateArgs(files);
-			const force = packagesWithSpecChanges.has(packageDirectory) ? ["--force"] : [];
-			const note = force.length > 0 ? " (--force: specs changed)" : "";
-			console.log(`\n→ Running Stryker in ${packageDirectory}${note}`);
 			statuses.push(
-				await runStrykerInPackageAsync({
-					args: ["run", "stryker.config.ts", ...force, ...args],
-					budget,
-					packageDirectory: path.resolve(packageDirectory),
-					workspaceRoot,
-				}),
+				await runPackageAsync({ budget, files, packageDirectory, workspaceRoot }),
 			);
 		}
 
@@ -169,8 +203,7 @@ async function main(): Promise<void> {
 	}
 
 	await assertLuteAvailableAsync(grouped.keys());
-	const packagesWithSpecChanges = findPackagesWithChangedSpecs(parsed.files, packageDirectories);
-	const hasFailed = await runStrykerForEachAsync(grouped, packagesWithSpecChanges);
+	const hasFailed = await runStrykerForEachAsync(grouped);
 	if (hasFailed) {
 		process.exit(1);
 	}

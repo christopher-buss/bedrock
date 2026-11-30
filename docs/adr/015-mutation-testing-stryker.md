@@ -238,3 +238,64 @@ ADR-006 requires this ADR to be accepted before implementation begins.
 - [Stryker configuration reference](https://stryker-mutator.io/docs/stryker-js/configuration/)
 - ADR-003 (testing strategy this augments)
 - ADR-014 (toolchain context)
+
+## Amendment: 2026-11-30, invalidate the incremental cache per input
+
+`pnpm mutate:changed` used to pass `--force` to every package with a changed
+`*.spec.ts`. Stryker's incremental mode compares only the test bodies, so this
+was the safe answer to its blind spots. It also re-ran every mutant in the
+package for a one-line spec edit, which made the pre-push hook slow. This
+amendment replaces that rule with narrower invalidation, listed below.
+
+Before each package run, `scripts/mutate-changed.ts` removes these results from
+the incremental report, so Stryker judges them again:
+
+- **Drifted test files.** A test file whose content on disk differs from the
+  stored `source`, or that is gone, is removed. Stryker then counts every test
+  in that file as new and re-runs each mutant that the file covers or killed. An
+  edit to a helper, a hook or an import in a spec has the same effect as an edit
+  to a test body.
+- **Kills by tests that ran a changed source file.** For each source file whose
+  stored `source` differs from the disk, or that is gone, the script collects
+  the tests in `coveredBy` and `killedBy` of its mutants. Every `Killed` mutant,
+  in any file, that one of those tests killed is removed. A change to a
+  dependency can mask a kill; a test that never ran code in the changed file
+  cannot be affected through it.
+- **Load-induced results.** Mutants with status `Timeout`, and `Killed` mutants
+  whose reason is a test timeout, are removed. Machine load caused those
+  results, not the mutant.
+- **The whole report, when non-spec test inputs change.** The script hashes
+  every package file that is not a mutate target and not a runtime spec: test
+  helpers, fixtures, configs, `package.json` and `tsconfig*.json`. The hash also
+  includes the shared test setup (`packages/testing/src`,
+  `packages/vite-config/src`) and the root `pnpm-lock.yaml`. When the stored
+  hash is missing or differs, the report is deleted before the run. `--force` is
+  not enough: it re-runs only the mutants in the `--mutate` range and keeps the
+  old results for the rest of the report. The new hash is stored only when
+  Stryker wrote the report, so an aborted run resets again. CI caches the hash
+  with the report.
+
+Two more steps make runs faster:
+
+- **A new worktree seeds from a sibling.** When a package has no report, the
+  script copies the sibling worktree report whose stored files best match the
+  local disk. The sibling hash comes along only when it is at least as new as
+  that report; otherwise the local hash is deleted, so the next run resets the
+  report. It only reads the sibling. Without git, this step does nothing.
+- **A run with zero mutants skips the dry run.** A pnpm patch on
+  `@stryker-mutator/core` stops Stryker after instrumentation when there are no
+  mutants. It skips the checkers, the sandbox and the dry run, and exits with
+  success.
+
+A leftover `.stryker-tmp/` is removed before each run, and Vitest excludes it,
+so a crashed run cannot add sandbox copies of the specs to a later test run.
+
+Known limits of incremental reuse remain:
+
+- A changed source file with no recorded mutants has no `coveredBy` data, so
+  kills by tests that run it are kept.
+- A dependency change that does not alter `pnpm-lock.yaml` (for example a
+  different build of the same version) does not change the hash.
+
+Because of these limits, the periodic `stryker run --force` in the Neutral
+consequences stays useful as a full check.

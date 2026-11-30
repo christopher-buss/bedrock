@@ -71,9 +71,9 @@ local mutate = new Step {
     exclusive = true
 }
 
-// Pre-push variant of `mutate` that scopes against `origin/main`, mirroring
-// the CI mutation job. Pre-commit's `mutate` only sees the current slice; a
-// survivor exposed by a later slice's tests would slip past without this.
+// Pre-push variant of `mutate` that mutates the whole stack against
+// `origin/main`. CI only mutates each PR's own diff (against `HEAD^1`), so
+// this is the only check that sees a later layer weaken a lower layer's kill.
 local mutatePush = new Step {
     glob = List("*.ts", "*.tsx")
     check = "pnpm mutate:changed"

@@ -449,7 +449,7 @@ overrides:
   vite: npm:@voidzero-dev/vite-plus-core@1.6.0
 
 patchedDependencies:
-  '@stryker-mutator/core@10.1.1': c30a23767bd3486e5903dced7f65d9f7ae2dca578759296d963bf3906ed8194d
+  '@stryker-mutator/core@10.1.1': 516bbc401b0f78a54496a75c544227ab31f6bfaa38e5e155b5e613f66bcfca36
   '@stryker-mutator/typescript-checker@10.1.1': 8797e65b42814b503cf0c5ecc7c54358991999142436ed7d4d0055dd06c9b792
   '@vitest/eslint-plugin@1.6.28': 1da7f520b795fbf3c3d360d4dafd0604d5664f0aea18eb81197d91b714a2d267
   generate-jsdoc-example-tests: a8344a1c43e398b3146cd7ec6cd783c14a200e7987277a41dd6cefd6581f86b4
@@ -741,13 +741,13 @@ importers:
         version: 10.1.1
       '@stryker-mutator/core':
         specifier: catalog:test
-        version: 10.1.1(patch_hash=c30a23767bd3486e5903dced7f65d9f7ae2dca578759296d963bf3906ed8194d)(@types/node@24.10.1)
+        version: 10.1.1(patch_hash=516bbc401b0f78a54496a75c544227ab31f6bfaa38e5e155b5e613f66bcfca36)(@types/node@24.10.1)
       '@stryker-mutator/typescript-checker':
         specifier: catalog:test
-        version: 10.1.1(patch_hash=8797e65b42814b503cf0c5ecc7c54358991999142436ed7d4d0055dd06c9b792)(@stryker-mutator/core@10.1.1(patch_hash=c30a23767bd3486e5903dced7f65d9f7ae2dca578759296d963bf3906ed8194d)(@types/node@24.10.1))(@typescript/typescript6@6.0.2)
+        version: 10.1.1(patch_hash=8797e65b42814b503cf0c5ecc7c54358991999142436ed7d4d0055dd06c9b792)(@stryker-mutator/core@10.1.1(patch_hash=516bbc401b0f78a54496a75c544227ab31f6bfaa38e5e155b5e613f66bcfca36)(@types/node@24.10.1))(@typescript/typescript6@6.0.2)
       '@stryker-mutator/vitest-runner':
         specifier: catalog:test
-        version: 10.1.1(@stryker-mutator/core@10.1.1(patch_hash=c30a23767bd3486e5903dced7f65d9f7ae2dca578759296d963bf3906ed8194d)(@types/node@24.10.1))(vitest@5.1.1)
+        version: 10.1.1(@stryker-mutator/core@10.1.1(patch_hash=516bbc401b0f78a54496a75c544227ab31f6bfaa38e5e155b5e613f66bcfca36)(@types/node@24.10.1))(vitest@5.1.1)
       '@types/bun':
         specifier: catalog:types
         version: 1.4.4
@@ -802,13 +802,13 @@ importers:
         version: 10.1.1
       '@stryker-mutator/core':
         specifier: catalog:test
-        version: 10.1.1(patch_hash=c30a23767bd3486e5903dced7f65d9f7ae2dca578759296d963bf3906ed8194d)(@types/node@24.10.1)
+        version: 10.1.1(patch_hash=516bbc401b0f78a54496a75c544227ab31f6bfaa38e5e155b5e613f66bcfca36)(@types/node@24.10.1)
       '@stryker-mutator/typescript-checker':
         specifier: catalog:test
-        version: 10.1.1(patch_hash=8797e65b42814b503cf0c5ecc7c54358991999142436ed7d4d0055dd06c9b792)(@stryker-mutator/core@10.1.1(patch_hash=c30a23767bd3486e5903dced7f65d9f7ae2dca578759296d963bf3906ed8194d)(@types/node@24.10.1))(@typescript/typescript6@6.0.2)
+        version: 10.1.1(patch_hash=8797e65b42814b503cf0c5ecc7c54358991999142436ed7d4d0055dd06c9b792)(@stryker-mutator/core@10.1.1(patch_hash=516bbc401b0f78a54496a75c544227ab31f6bfaa38e5e155b5e613f66bcfca36)(@types/node@24.10.1))(@typescript/typescript6@6.0.2)
       '@stryker-mutator/vitest-runner':
         specifier: catalog:test
-        version: 10.1.1(@stryker-mutator/core@10.1.1(patch_hash=c30a23767bd3486e5903dced7f65d9f7ae2dca578759296d963bf3906ed8194d)(@types/node@24.10.1))(vitest@5.1.1)
+        version: 10.1.1(@stryker-mutator/core@10.1.1(patch_hash=516bbc401b0f78a54496a75c544227ab31f6bfaa38e5e155b5e613f66bcfca36)(@types/node@24.10.1))(vitest@5.1.1)
       '@total-typescript/shoehorn':
         specifier: catalog:test
         version: 0.1.2
@@ -857,13 +857,13 @@ importers:
         version: 10.1.1
       '@stryker-mutator/core':
         specifier: catalog:test
-        version: 10.1.1(patch_hash=c30a23767bd3486e5903dced7f65d9f7ae2dca578759296d963bf3906ed8194d)(@types/node@24.10.1)
+        version: 10.1.1(patch_hash=516bbc401b0f78a54496a75c544227ab31f6bfaa38e5e155b5e613f66bcfca36)(@types/node@24.10.1)
       '@stryker-mutator/typescript-checker':
         specifier: catalog:test
-        version: 10.1.1(patch_hash=8797e65b42814b503cf0c5ecc7c54358991999142436ed7d4d0055dd06c9b792)(@stryker-mutator/core@10.1.1(patch_hash=c30a23767bd3486e5903dced7f65d9f7ae2dca578759296d963bf3906ed8194d)(@types/node@24.10.1))(@typescript/typescript6@6.0.2)
+        version: 10.1.1(patch_hash=8797e65b42814b503cf0c5ecc7c54358991999142436ed7d4d0055dd06c9b792)(@stryker-mutator/core@10.1.1(patch_hash=516bbc401b0f78a54496a75c544227ab31f6bfaa38e5e155b5e613f66bcfca36)(@types/node@24.10.1))(@typescript/typescript6@6.0.2)
       '@stryker-mutator/vitest-runner':
         specifier: catalog:test
-        version: 10.1.1(@stryker-mutator/core@10.1.1(patch_hash=c30a23767bd3486e5903dced7f65d9f7ae2dca578759296d963bf3906ed8194d)(@types/node@24.10.1))(vitest@5.1.1)
+        version: 10.1.1(@stryker-mutator/core@10.1.1(patch_hash=516bbc401b0f78a54496a75c544227ab31f6bfaa38e5e155b5e613f66bcfca36)(@types/node@24.10.1))(vitest@5.1.1)
       '@types/bun':
         specifier: catalog:types
         version: 1.4.4
@@ -896,13 +896,13 @@ importers:
         version: 10.1.1
       '@stryker-mutator/core':
         specifier: catalog:test
-        version: 10.1.1(patch_hash=c30a23767bd3486e5903dced7f65d9f7ae2dca578759296d963bf3906ed8194d)(@types/node@24.10.1)
+        version: 10.1.1(patch_hash=516bbc401b0f78a54496a75c544227ab31f6bfaa38e5e155b5e613f66bcfca36)(@types/node@24.10.1)
       '@stryker-mutator/typescript-checker':
         specifier: catalog:test
-        version: 10.1.1(patch_hash=8797e65b42814b503cf0c5ecc7c54358991999142436ed7d4d0055dd06c9b792)(@stryker-mutator/core@10.1.1(patch_hash=c30a23767bd3486e5903dced7f65d9f7ae2dca578759296d963bf3906ed8194d)(@types/node@24.10.1))(@typescript/typescript6@6.0.2)
+        version: 10.1.1(patch_hash=8797e65b42814b503cf0c5ecc7c54358991999142436ed7d4d0055dd06c9b792)(@stryker-mutator/core@10.1.1(patch_hash=516bbc401b0f78a54496a75c544227ab31f6bfaa38e5e155b5e613f66bcfca36)(@types/node@24.10.1))(@typescript/typescript6@6.0.2)
       '@stryker-mutator/vitest-runner':
         specifier: catalog:test
-        version: 10.1.1(@stryker-mutator/core@10.1.1(patch_hash=c30a23767bd3486e5903dced7f65d9f7ae2dca578759296d963bf3906ed8194d)(@types/node@24.10.1))(vitest@5.1.1)
+        version: 10.1.1(@stryker-mutator/core@10.1.1(patch_hash=516bbc401b0f78a54496a75c544227ab31f6bfaa38e5e155b5e613f66bcfca36)(@types/node@24.10.1))(vitest@5.1.1)
       '@total-typescript/shoehorn':
         specifier: catalog:test
         version: 0.1.2
@@ -966,13 +966,13 @@ importers:
         version: 10.1.1
       '@stryker-mutator/core':
         specifier: catalog:test
-        version: 10.1.1(patch_hash=c30a23767bd3486e5903dced7f65d9f7ae2dca578759296d963bf3906ed8194d)(@types/node@24.10.1)
+        version: 10.1.1(patch_hash=516bbc401b0f78a54496a75c544227ab31f6bfaa38e5e155b5e613f66bcfca36)(@types/node@24.10.1)
       '@stryker-mutator/typescript-checker':
         specifier: catalog:test
-        version: 10.1.1(patch_hash=8797e65b42814b503cf0c5ecc7c54358991999142436ed7d4d0055dd06c9b792)(@stryker-mutator/core@10.1.1(patch_hash=c30a23767bd3486e5903dced7f65d9f7ae2dca578759296d963bf3906ed8194d)(@types/node@24.10.1))(@typescript/typescript6@6.0.2)
+        version: 10.1.1(patch_hash=8797e65b42814b503cf0c5ecc7c54358991999142436ed7d4d0055dd06c9b792)(@stryker-mutator/core@10.1.1(patch_hash=516bbc401b0f78a54496a75c544227ab31f6bfaa38e5e155b5e613f66bcfca36)(@types/node@24.10.1))(@typescript/typescript6@6.0.2)
       '@stryker-mutator/vitest-runner':
         specifier: catalog:test
-        version: 10.1.1(@stryker-mutator/core@10.1.1(patch_hash=c30a23767bd3486e5903dced7f65d9f7ae2dca578759296d963bf3906ed8194d)(@types/node@24.10.1))(vitest@5.1.1)
+        version: 10.1.1(@stryker-mutator/core@10.1.1(patch_hash=516bbc401b0f78a54496a75c544227ab31f6bfaa38e5e155b5e613f66bcfca36)(@types/node@24.10.1))(vitest@5.1.1)
       '@types/bun':
         specifier: catalog:types
         version: 1.4.4
@@ -1003,13 +1003,13 @@ importers:
         version: 10.1.1
       '@stryker-mutator/core':
         specifier: catalog:test
-        version: 10.1.1(patch_hash=c30a23767bd3486e5903dced7f65d9f7ae2dca578759296d963bf3906ed8194d)(@types/node@24.10.1)
+        version: 10.1.1(patch_hash=516bbc401b0f78a54496a75c544227ab31f6bfaa38e5e155b5e613f66bcfca36)(@types/node@24.10.1)
       '@stryker-mutator/typescript-checker':
         specifier: catalog:test
-        version: 10.1.1(patch_hash=8797e65b42814b503cf0c5ecc7c54358991999142436ed7d4d0055dd06c9b792)(@stryker-mutator/core@10.1.1(patch_hash=c30a23767bd3486e5903dced7f65d9f7ae2dca578759296d963bf3906ed8194d)(@types/node@24.10.1))(@typescript/typescript6@6.0.2)
+        version: 10.1.1(patch_hash=8797e65b42814b503cf0c5ecc7c54358991999142436ed7d4d0055dd06c9b792)(@stryker-mutator/core@10.1.1(patch_hash=516bbc401b0f78a54496a75c544227ab31f6bfaa38e5e155b5e613f66bcfca36)(@types/node@24.10.1))(@typescript/typescript6@6.0.2)
       '@stryker-mutator/vitest-runner':
         specifier: catalog:test
-        version: 10.1.1(@stryker-mutator/core@10.1.1(patch_hash=c30a23767bd3486e5903dced7f65d9f7ae2dca578759296d963bf3906ed8194d)(@types/node@24.10.1))(vitest@5.1.1)
+        version: 10.1.1(@stryker-mutator/core@10.1.1(patch_hash=516bbc401b0f78a54496a75c544227ab31f6bfaa38e5e155b5e613f66bcfca36)(@types/node@24.10.1))(vitest@5.1.1)
       '@total-typescript/shoehorn':
         specifier: catalog:test
         version: 0.1.2
@@ -10822,7 +10822,7 @@ snapshots:
       tslib: 2.8.1
       typed-inject: 5.0.0
 
-  '@stryker-mutator/core@10.1.1(patch_hash=c30a23767bd3486e5903dced7f65d9f7ae2dca578759296d963bf3906ed8194d)(@types/node@24.10.1)':
+  '@stryker-mutator/core@10.1.1(patch_hash=516bbc401b0f78a54496a75c544227ab31f6bfaa38e5e155b5e613f66bcfca36)(@types/node@24.10.1)':
     dependencies:
       '@inquirer/prompts': 8.4.1(@types/node@24.10.1)
       '@stryker-mutator/api': 10.1.1
@@ -10870,20 +10870,20 @@ snapshots:
       tslib: 2.8.1
       weapon-regex: 2.0.6
 
-  '@stryker-mutator/typescript-checker@10.1.1(patch_hash=8797e65b42814b503cf0c5ecc7c54358991999142436ed7d4d0055dd06c9b792)(@stryker-mutator/core@10.1.1(patch_hash=c30a23767bd3486e5903dced7f65d9f7ae2dca578759296d963bf3906ed8194d)(@types/node@24.10.1))(@typescript/typescript6@6.0.2)':
+  '@stryker-mutator/typescript-checker@10.1.1(patch_hash=8797e65b42814b503cf0c5ecc7c54358991999142436ed7d4d0055dd06c9b792)(@stryker-mutator/core@10.1.1(patch_hash=516bbc401b0f78a54496a75c544227ab31f6bfaa38e5e155b5e613f66bcfca36)(@types/node@24.10.1))(@typescript/typescript6@6.0.2)':
     dependencies:
       '@stryker-mutator/api': 10.1.1
-      '@stryker-mutator/core': 10.1.1(patch_hash=c30a23767bd3486e5903dced7f65d9f7ae2dca578759296d963bf3906ed8194d)(@types/node@24.10.1)
+      '@stryker-mutator/core': 10.1.1(patch_hash=516bbc401b0f78a54496a75c544227ab31f6bfaa38e5e155b5e613f66bcfca36)(@types/node@24.10.1)
       '@stryker-mutator/util': 10.1.1
       semver: 7.8.6
       typescript: '@typescript/typescript6@6.0.2'
 
   '@stryker-mutator/util@10.1.1': {}
 
-  '@stryker-mutator/vitest-runner@10.1.1(@stryker-mutator/core@10.1.1(patch_hash=c30a23767bd3486e5903dced7f65d9f7ae2dca578759296d963bf3906ed8194d)(@types/node@24.10.1))(vitest@5.1.1)':
+  '@stryker-mutator/vitest-runner@10.1.1(@stryker-mutator/core@10.1.1(patch_hash=516bbc401b0f78a54496a75c544227ab31f6bfaa38e5e155b5e613f66bcfca36)(@types/node@24.10.1))(vitest@5.1.1)':
     dependencies:
       '@stryker-mutator/api': 10.1.1
-      '@stryker-mutator/core': 10.1.1(patch_hash=c30a23767bd3486e5903dced7f65d9f7ae2dca578759296d963bf3906ed8194d)(@types/node@24.10.1)
+      '@stryker-mutator/core': 10.1.1(patch_hash=516bbc401b0f78a54496a75c544227ab31f6bfaa38e5e155b5e613f66bcfca36)(@types/node@24.10.1)
       '@stryker-mutator/util': 10.1.1
       semver: 7.8.6
       tslib: 2.8.1

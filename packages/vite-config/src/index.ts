@@ -1,5 +1,5 @@
 import process from "node:process";
-import type { UserConfig } from "vite-plus";
+import { configDefaults, type UserConfig } from "vite-plus";
 import type { ExportsOptions } from "vite-plus/pack";
 
 type ExportsMap = Parameters<
@@ -78,6 +78,8 @@ export const sharedConfig = {
 				statements: 100,
 			},
 		},
+		// A Stryker sandbox copies every spec; collecting it runs them twice.
+		exclude: [...configDefaults.exclude, "**/.stryker-tmp/**"],
 		globals: false,
 		passWithNoTests: true,
 		// Workers start without the shell environment; a test sets what it needs.

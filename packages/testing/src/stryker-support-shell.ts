@@ -1,0 +1,154 @@
+import { readdir, readFile, rm } from "node:fs/promises";
+import { join } from "node:path";
+
+import {
+	INCREMENTAL_REPORT,
+	modifiedAtAsync,
+	readOptionalAsync,
+	SUPPORT_FILE,
+	writeFileAtomicAsync,
+} from "./stryker-prepare.ts";
+import {
+	fingerprintSupportInputs,
+	selectSupportInputs,
+	supportForceReason,
+	type SupportInput,
+} from "./stryker-support.ts";
+
+/** Whether a package was reset, and how to remember a completed run. */
+export interface SupportForcePlan {
+	/** Why the package's report was reset, or `undefined` when it was not. */
+	readonly reason: string | undefined;
+	/**
+	 * Stores the current fingerprint, but only when Stryker rewrote the
+	 * incremental report, so an aborted run forces again next time.
+	 */
+	recordAsync(): Promise<void>;
+}
+
+const SKIPPED_DIRECTORIES = new Set([
+	".stryker-tmp",
+	"coverage",
+	"dist",
+	"node_modules",
+	"reports",
+]);
+const SHARED_SOURCES = ["packages/testing/src", "packages/vite-config/src"];
+const ROOT_FILES = ["pnpm-lock.yaml"];
+const SPEC_FILE = /\.(?:spec|spec-d|test)\.ts$/;
+
+/**
+ * Resets a package's incremental report when a test input that the report
+ * cannot see changed: a helper, fixture, config, the shared test setup, or the
+ * lockfile. The whole report is deleted, not only the mutants in this run's
+ * `--mutate` range: Stryker's `--force` keeps the old results for the rest of
+ * the report, and the new fingerprint would then vouch for them.
+ *
+ * @param options - The package to plan for.
+ * @param options.packageDirectory - Package that holds the Stryker config.
+ * @param options.workspaceRoot - The repository root.
+ * @returns The plan; call `recordAsync` after Stryker exits.
+ */
+export async function planSupportForceAsync({
+	packageDirectory,
+	workspaceRoot,
+}: {
+	readonly packageDirectory: string;
+	readonly workspaceRoot: string;
+}): Promise<SupportForcePlan> {
+	const fingerprint = fingerprintSupportInputs(
+		await collectSupportInputsAsync(packageDirectory, workspaceRoot),
+	);
+	const stored = await readStoredFingerprintAsync(packageDirectory);
+	const reason = supportForceReason(stored, fingerprint);
+	const reportPath = join(packageDirectory, INCREMENTAL_REPORT);
+	if (reason !== undefined) {
+		await rm(reportPath, { force: true });
+		await rm(join(packageDirectory, SUPPORT_FILE), { force: true });
+	}
+
+	const before = await modifiedAtAsync(reportPath);
+	return {
+		reason,
+		recordAsync: async () => {
+			const after = await modifiedAtAsync(reportPath);
+			if (after === undefined || after === before) {
+				return;
+			}
+
+			await writeFileAtomicAsync(
+				join(packageDirectory, SUPPORT_FILE),
+				JSON.stringify({ fingerprint }),
+			);
+		},
+	};
+}
+
+/**
+ * Reads every file under a directory, skipping build output, dependencies,
+ * reports and Stryker sandboxes. Symbolic links are not followed.
+ *
+ * @param directory - Directory to walk.
+ * @param keep - Filter on the `/`-separated path relative to `directory`.
+ * @returns The kept files, keyed by that relative path.
+ */
+async function readTreeAsync(
+	directory: string,
+	keep: (relativePath: string) => boolean,
+): Promise<Array<SupportInput>> {
+	const inputs: Array<SupportInput> = [];
+	const pending = [""];
+	for (let relative = pending.pop(); relative !== undefined; relative = pending.pop()) {
+		const entries = await readdir(join(directory, relative), { withFileTypes: true });
+		for (const entry of entries) {
+			const path = `${relative}${entry.name}`;
+			if (entry.isDirectory() && !SKIPPED_DIRECTORIES.has(entry.name)) {
+				pending.push(`${path}/`);
+			} else if (entry.isFile() && keep(path)) {
+				inputs.push({
+					content: await readFile(join(directory, path)),
+					path,
+				});
+			}
+		}
+	}
+
+	return inputs;
+}
+
+async function collectSupportInputsAsync(
+	packageDirectory: string,
+	workspaceRoot: string,
+): Promise<Array<SupportInput>> {
+	const inputs = selectSupportInputs(await readTreeAsync(packageDirectory, () => true));
+	for (const source of SHARED_SOURCES) {
+		const files = await readTreeAsync(join(workspaceRoot, source), (path) => {
+			return !SPEC_FILE.test(path);
+		});
+		inputs.push(...files.map((file) => ({ ...file, path: `${source}/${file.path}` })));
+	}
+
+	for (const name of ROOT_FILES) {
+		const content = await readOptionalAsync(join(workspaceRoot, name));
+		if (content !== undefined) {
+			inputs.push({ content, path: name });
+		}
+	}
+
+	return inputs;
+}
+
+async function readStoredFingerprintAsync(packageDirectory: string): Promise<string | undefined> {
+	const content = await readOptionalAsync(join(packageDirectory, SUPPORT_FILE));
+	try {
+		const value = JSON.parse(String(content));
+		if (typeof value !== "object" || !value || !("fingerprint" in value)) {
+			return undefined;
+		}
+
+		const { fingerprint } = value;
+		return typeof fingerprint === "string" ? fingerprint : undefined;
+	} catch {
+		return undefined;
+	}
+}

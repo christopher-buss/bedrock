@@ -1,5 +1,5 @@
 diff --git a/dist/src/concurrent/concurrency-token-provider.js b/dist/src/concurrent/concurrency-token-provider.js
-index cccf0353d5de9ba8686000210feb740e713926d1..38dcbb9ae867c1fd748e6e3a74d7e126e62733a4 100644
+index cccf0353d5de9ba8686000210feb740e713926d1..7ea7cb5ab7ee96bc8d1a5944117a3ee491c4c378 100644
 --- a/dist/src/concurrent/concurrency-token-provider.js
 +++ b/dist/src/concurrent/concurrency-token-provider.js
 @@ -1,21 +1,38 @@
@@ -129,10 +129,10 @@ index cccf0353d5de9ba8686000210feb740e713926d1..38dcbb9ae867c1fd748e6e3a74d7e126
      }
  }
 diff --git a/dist/src/concurrent/pool.js b/dist/src/concurrent/pool.js
-index f1d69e311ab52d9bc8033df6fb0fce62634196c5..e4a98e1d52c76384c36f26cbf04ff79f3b485557 100644
+index 946786179a7b3e19b0a5385ee16794ccf2b20e44..0c5b74e25e1acc586def82af1f3c503941c1327d 100644
 --- a/dist/src/concurrent/pool.js
 +++ b/dist/src/concurrent/pool.js
-@@ -61,6 +61,10 @@ export class Pool {
+@@ -63,6 +63,10 @@ export class Pool {
      // The queued work items. This is a replay subject, so scheduled work items can easily be rejected after it was picked up
      todoSubject = new ReplaySubject();
      constructor(factory, concurrencyToken$, { warmUpSharedCachesWithFirstResource = false } = {}) {
@@ -143,7 +143,7 @@ index f1d69e311ab52d9bc8033df6fb0fce62634196c5..e4a98e1d52c76384c36f26cbf04ff79f
          // Stream resources that are ready to pick up work
          const resourcesSubject = new Subject();
          // Stream ongoing work.
-@@ -100,6 +104,78 @@ export class Pool {
+@@ -115,6 +119,78 @@ export class Pool {
              error: (err) => resourcesSubject.error(err),
          });
      }
@@ -239,3 +239,34 @@ index 04bcfffb655d1805c4c391ec9945a94a2a10d1ee..eaeca32759b223c2c703c0419f9ed800
                  const netTime = calculateTotalTime(tests);
                  return this.createMutantRunPlan(mutant, {
                      netTime,
+diff --git a/dist/src/process/2-mutant-instrumenter-executor.js b/dist/src/process/2-mutant-instrumenter-executor.js
+index 5b24c5b76436fca2f315ca83446efa6ea7351b61..bb4843d203abb808899b615064d0034ebc46aecb 100644
+--- a/dist/src/process/2-mutant-instrumenter-executor.js
++++ b/dist/src/process/2-mutant-instrumenter-executor.js
+@@ -24,6 +24,11 @@ export class MutantInstrumenterExecutor {
+         // Instrument files in-memory
+         const ignorers = this.options.ignorers.map((name) => this.pluginCreator.create(PluginKind.Ignore, name));
+         const instrumentResult = await instrumenter.instrument(await this.readFilesToMutate(), { ignorers, ...this.options.mutator });
++        // Without mutants there is nothing to check or test: skip the checkers,
++        // sandbox and dry run. Mirrors https://github.com/stryker-mutator/stryker-js/pull/6325.
++        if (instrumentResult.mutants.length === 0) {
++            return undefined;
++        }
+         // Preprocess the project
+         const preprocess = this.injector.injectFunction(createPreprocessor);
+         this.writeInstrumentedFiles(instrumentResult);
+diff --git a/dist/src/stryker.js b/dist/src/stryker.js
+index e6045b6d019082295b38efc8e65afdb1f8567d4c..fc72fcc5c3a07e9954c439e1bb04d5a723cd7edb 100644
+--- a/dist/src/stryker.js
++++ b/dist/src/stryker.js
+@@ -47,6 +47,10 @@ export class Stryker {
+                 // 2. Mutate and instrument the files and write to the sandbox.
+                 const mutantInstrumenter = mutantInstrumenterInjector.injectClass(MutantInstrumenterExecutor);
+                 const dryRunExecutorInjector = await mutantInstrumenter.execute();
++                if (dryRunExecutorInjector === undefined) {
++                    mutationRunInjector.resolve(commonTokens.getLogger)(Stryker.name).info('No mutants found to test, skipping the dry run.');
++                    return [];
++                }
+                 // 3. Perform a 'dry run' (initial test run). Runs the tests without active mutants and collects coverage.
+                 const dryRunExecutor = dryRunExecutorInjector.injectClass(DryRunExecutor);
+                 const mutationRunExecutorInjector = await dryRunExecutor.execute();
