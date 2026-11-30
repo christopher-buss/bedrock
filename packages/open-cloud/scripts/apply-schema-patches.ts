@@ -38,6 +38,12 @@ interface Patch {
 	readonly schema: string;
 }
 
+interface ResolvedPatch {
+	readonly patch: Patch;
+	/** Upstream value under `components.schemas` at the patch's key. */
+	readonly schema: JSONValue | undefined;
+}
+
 const PLACE_MODEL_KEYS = ["id", "universeId", "name", "description"];
 
 const PATCHES: ReadonlyArray<Patch> = [
@@ -151,27 +157,52 @@ const JSON_TOKEN = /("(?:[^"\\]|\\.)*")(\s*:)?|[{}]/g;
  * reshaped. Patches whose regex matches cleanly are not reported.
  *
  * @param text - Raw upstream schema text to inspect.
- * @returns Descriptions of unmatched patches, grouped by cause.
- * @throws {Error} If `text` is not valid JSON.
+ * @returns One line per unmatched patch, naming its description and
+ *   schema, grouped by cause.
+ * @throws {SyntaxError} If `text` is not valid JSON.
  */
 export function classifyUnmatchedPatches(text: string): UnmatchedPatches {
 	const schemas = at(JSON.parse(text), "components", "schemas");
 	const unmatched = PATCHES.filter((patch) => {
 		const { addsDuplicateKey, next } = applyPatch(text, patch);
 		return next === text || addsDuplicateKey;
-	});
-	const fixed = unmatched.filter((patch) => isFixed(schemas, patch));
+	}).map((patch): ResolvedPatch => ({ patch, schema: at(schemas, patch.schema) }));
 
 	return {
-		fixed: fixed.map((patch) => patch.description),
+		fixed: unmatched
+			.filter(isFixed)
+			.map(({ patch }) => `${patch.description} (schema ${patch.schema})`),
 		reshaped: unmatched
-			.filter((patch) => !fixed.includes(patch))
-			.map((patch) => {
-				return isObject(at(schemas, patch.schema))
-					? patch.description
+			.filter((entry) => !isFixed(entry))
+			.map(({ patch, schema }) => {
+				return isObject(schema)
+					? `${patch.description} (schema ${patch.schema})`
 					: `${patch.description} (schema ${patch.schema} not found upstream)`;
 			}),
 	};
+}
+
+/**
+ * Builds the drift failure message for unmatched patches.
+ *
+ * @param unmatched - Patches grouped by cause.
+ * @returns The message, or `undefined` when no patch is unmatched.
+ */
+export function formatUnmatchedPatches({ fixed, reshaped }: UnmatchedPatches): string | undefined {
+	if (fixed.length === 0 && reshaped.length === 0) {
+		return undefined;
+	}
+
+	const sections = [
+		fixed.length > 0
+			? `Fixed upstream (drift gone; remove the PATCHES entry):\n${formatList(fixed)}`
+			: undefined,
+		reshaped.length > 0
+			? `Reshaped upstream (drift still present or schema missing; update find and appliedMarker):\n${formatList(reshaped)}`
+			: undefined,
+	].filter((section) => section !== undefined);
+
+	return `apply-schema-patches: pre-patch shape no longer present in fresh upstream. Check the upstream diff for each named schema before removing a patch.\n${sections.join("\n")}`;
 }
 
 /**
@@ -187,23 +218,10 @@ export function classifyUnmatchedPatches(text: string): UnmatchedPatches {
  */
 export async function verifyPatchesStillNeeded(): Promise<void> {
 	const text = await Bun.file(SPEC_PATH).text();
-	const { fixed, reshaped } = classifyUnmatchedPatches(text);
-	if (fixed.length === 0 && reshaped.length === 0) {
-		return;
+	const message = formatUnmatchedPatches(classifyUnmatchedPatches(text));
+	if (message !== undefined) {
+		throw new Error(message);
 	}
-
-	const sections = [
-		fixed.length > 0
-			? `Fixed upstream (drift gone; remove the PATCHES entry):\n${formatList(fixed)}`
-			: undefined,
-		reshaped.length > 0
-			? `Reshaped upstream (drift still present or schema missing; update find and appliedMarker):\n${formatList(reshaped)}`
-			: undefined,
-	].filter((section) => section !== undefined);
-
-	throw new Error(
-		`apply-schema-patches: pre-patch shape no longer present in fresh upstream. Check the upstream diff for each named schema before removing a patch.\n${sections.join("\n")}`,
-	);
 }
 
 /**
@@ -357,25 +375,12 @@ function applyPatch(
 }
 
 /**
- * Tests a JSON value for array membership.
- *
- * @param value - JSON value expected to be an array.
- * @param item - String to look for.
- * @returns Whether `value` is an array containing `item`.
- */
-function includes(value: JSONValue | undefined, item: string): boolean {
-	return Array.isArray(value) && value.includes(item);
-}
-
-/**
  * Decides whether upstream has fixed a patch's drift.
  *
- * @param schemas - Upstream `components.schemas`.
- * @param patch - Patch to check.
- * @returns Whether the named schema exists and no longer has the drift.
+ * @param entry - Unmatched patch with its resolved upstream schema.
+ * @returns Whether the schema exists and no longer has the drift.
  */
-function isFixed(schemas: JSONValue | undefined, patch: Patch): boolean {
-	const schema = at(schemas, patch.schema);
+function isFixed({ patch, schema }: ResolvedPatch): boolean {
 	return isObject(schema) && !patch.isDriftPresent(schema);
 }
 
@@ -387,6 +392,17 @@ function isFixed(schemas: JSONValue | undefined, patch: Patch): boolean {
  */
 function formatList(descriptions: ReadonlyArray<string>): string {
 	return descriptions.map((description) => `  - ${description}`).join("\n");
+}
+
+/**
+ * Tests a JSON value for array membership.
+ *
+ * @param value - JSON value expected to be an array.
+ * @param item - String to look for.
+ * @returns Whether `value` is an array containing `item`.
+ */
+function includes(value: JSONValue | undefined, item: string): boolean {
+	return Array.isArray(value) && value.includes(item);
 }
 
 /**

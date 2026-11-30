@@ -2,7 +2,11 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { assert, describe, it } from "vitest";
 
-import { applyPatchesToText, classifyUnmatchedPatches } from "./apply-schema-patches.ts";
+import {
+	applyPatchesToText,
+	classifyUnmatchedPatches,
+	formatUnmatchedPatches,
+} from "./apply-schema-patches.ts";
 
 const VENDOR_SPEC_PATH = fileURLToPath(new URL("../vendor/roblox-openapi.json", import.meta.url));
 const PUBLISH_SCHEMA_UPSTREAM =
@@ -43,15 +47,24 @@ const PLACE_PAGE_SCHEMA =
 	"Roblox.Web.WebAPI.Models.ApiPageResponse_Roblox.Api.Develop.Models.IPlaceModel_";
 const AWARDER_SCHEMA =
 	"Roblox.Web.Responses.RelatedEntityTypeResponse_Roblox.Platform.Badges.BadgeAwarderType_";
+const ICON_PATCH = "GetGameIconResponse.imageId becomes nullable";
+const QUEUE_REQUIRED_LINE = `${QUEUE_REQUIRED_PATCH} (schema MemoryStoreQueueItem)`;
+const QUEUE_PATH_LINE = `${QUEUE_PATH_PATCH} (schema MemoryStoreQueueItem)`;
+const ICON_LINE = `${ICON_PATCH} (schema Roblox.GameInternationalization.Api.GetGameIconResponse)`;
+const AWARDER_LINE = `${AWARDER_PATCH} (schema ${AWARDER_SCHEMA})`;
+const BADGE_PAGE_LINE = `${BADGE_PAGE_PATCH} (schema ${BADGE_PAGE_SCHEMA})`;
+const PUBLISH_LINE = `${PUBLISH_PATCH} (schema CreatePlaceVersionOperationResponse)`;
+const PLACE_MODEL_LINE = `${PLACE_MODEL_PATCH} (schema Roblox.Api.Develop.Models.IPlaceModel)`;
+const PLACE_PAGE_LINE = `${PLACE_PAGE_PATCH} (schema ${PLACE_PAGE_SCHEMA})`;
 const ALL_PATCHES = [
-	QUEUE_REQUIRED_PATCH,
-	QUEUE_PATH_PATCH,
-	"GetGameIconResponse.imageId becomes nullable",
-	AWARDER_PATCH,
-	BADGE_PAGE_PATCH,
-	PUBLISH_PATCH,
-	PLACE_MODEL_PATCH,
-	PLACE_PAGE_PATCH,
+	QUEUE_REQUIRED_LINE,
+	QUEUE_PATH_LINE,
+	ICON_LINE,
+	AWARDER_LINE,
+	BADGE_PAGE_LINE,
+	PUBLISH_LINE,
+	PLACE_MODEL_LINE,
+	PLACE_PAGE_LINE,
 ];
 
 interface DriftCase {
@@ -111,7 +124,7 @@ describe(classifyUnmatchedPatches, () => {
 		);
 
 		expect(classifyUnmatchedPatches(reverted)).toStrictEqual({
-			fixed: ALL_PATCHES.filter((description) => description !== QUEUE_PATH_PATCH),
+			fixed: ALL_PATCHES.filter((line) => line !== QUEUE_PATH_LINE),
 			reshaped: [],
 		});
 	});
@@ -122,7 +135,7 @@ describe(classifyUnmatchedPatches, () => {
 		expect.assertions(1);
 
 		expect(classifyUnmatchedPatches(readQueuePathFixedUpstream()).fixed).toContain(
-			QUEUE_PATH_PATCH,
+			QUEUE_PATH_LINE,
 		);
 	});
 
@@ -141,7 +154,7 @@ describe(classifyUnmatchedPatches, () => {
 			},
 		);
 
-		expect(classifyUnmatchedPatches(reshaped).reshaped).toStrictEqual([PUBLISH_PATCH]);
+		expect(classifyUnmatchedPatches(reshaped).reshaped).toStrictEqual([PUBLISH_LINE]);
 	});
 
 	it("should report a patch as reshaped and name the schema when the schema is gone", ({
@@ -158,18 +171,18 @@ describe(classifyUnmatchedPatches, () => {
 	});
 
 	it.for<DriftCase>([
-		{ description: QUEUE_REQUIRED_PATCH, path: ["MemoryStoreQueueItem", "required"] },
+		{ description: QUEUE_REQUIRED_LINE, path: ["MemoryStoreQueueItem", "required"] },
 		{
-			description: QUEUE_REQUIRED_PATCH,
+			description: QUEUE_REQUIRED_LINE,
 			path: ["MemoryStoreQueueItem", "required"],
 			value: ["path"],
 		},
 		{
-			description: QUEUE_PATH_PATCH,
+			description: QUEUE_PATH_LINE,
 			path: ["MemoryStoreQueueItem", "properties", "path", "readOnly"],
 		},
 		{
-			description: "GetGameIconResponse.imageId becomes nullable",
+			description: ICON_LINE,
 			path: [
 				"Roblox.GameInternationalization.Api.GetGameIconResponse",
 				"properties",
@@ -178,39 +191,39 @@ describe(classifyUnmatchedPatches, () => {
 			],
 		},
 		{
-			description: AWARDER_PATCH,
+			description: AWARDER_LINE,
 			path: [AWARDER_SCHEMA, "properties", "type", "enum"],
 			value: [1],
 		},
 		{
-			description: AWARDER_PATCH,
+			description: AWARDER_LINE,
 			path: [AWARDER_SCHEMA, "properties", "type", "type"],
 			value: "integer",
 		},
 		{
-			description: BADGE_PAGE_PATCH,
+			description: BADGE_PAGE_LINE,
 			path: [BADGE_PAGE_SCHEMA, "properties", "previousPageCursor", "nullable"],
 		},
 		{
-			description: BADGE_PAGE_PATCH,
+			description: BADGE_PAGE_LINE,
 			path: [BADGE_PAGE_SCHEMA, "properties", "nextPageCursor", "nullable"],
 		},
-		{ description: PUBLISH_PATCH, path: ["CreatePlaceVersionOperationResponse", "required"] },
+		{ description: PUBLISH_LINE, path: ["CreatePlaceVersionOperationResponse", "required"] },
 		{
-			description: PLACE_MODEL_PATCH,
+			description: PLACE_MODEL_LINE,
 			path: ["Roblox.Api.Develop.Models.IPlaceModel", "properties", "name"],
 		},
 		{
-			description: PLACE_MODEL_PATCH,
+			description: PLACE_MODEL_LINE,
 			path: ["Roblox.Api.Develop.Models.IPlaceModel", "required"],
 			value: ["id", "universeId", "name"],
 		},
 		{
-			description: PLACE_PAGE_PATCH,
+			description: PLACE_PAGE_LINE,
 			path: [PLACE_PAGE_SCHEMA, "properties", "previousPageCursor", "nullable"],
 		},
 		{
-			description: PLACE_PAGE_PATCH,
+			description: PLACE_PAGE_LINE,
 			path: [PLACE_PAGE_SCHEMA, "properties", "nextPageCursor", "nullable"],
 		},
 	])(
@@ -224,6 +237,42 @@ describe(classifyUnmatchedPatches, () => {
 			});
 		},
 	);
+});
+
+describe(formatUnmatchedPatches, () => {
+	const heading =
+		"apply-schema-patches: pre-patch shape no longer present in fresh upstream. Check the upstream diff for each named schema before removing a patch.";
+	const fixedHeading = "Fixed upstream (drift gone; remove the PATCHES entry):";
+	const reshapedHeading =
+		"Reshaped upstream (drift still present or schema missing; update find and appliedMarker):";
+
+	it("should produce no message when no patch is unmatched", ({ expect }) => {
+		expect.assertions(1);
+
+		expect(formatUnmatchedPatches({ fixed: [], reshaped: [] })).toBeUndefined();
+	});
+
+	it.for([
+		{
+			name: "fixed",
+			expected: [heading, fixedHeading, "  - a", "  - b"],
+			unmatched: { fixed: ["a", "b"], reshaped: [] },
+		},
+		{
+			name: "reshaped",
+			expected: [heading, reshapedHeading, "  - c"],
+			unmatched: { fixed: [], reshaped: ["c"] },
+		},
+		{
+			name: "fixed and reshaped",
+			expected: [heading, fixedHeading, "  - a", reshapedHeading, "  - c"],
+			unmatched: { fixed: ["a"], reshaped: ["c"] },
+		},
+	])("should list $name patches under their headings", ({ expected, unmatched }, { expect }) => {
+		expect.assertions(1);
+
+		expect(formatUnmatchedPatches(unmatched)).toBe(expected.join("\n"));
+	});
 });
 
 describe(applyPatchesToText, () => {
@@ -301,14 +350,16 @@ describe(applyPatchesToText, () => {
 	it("should re-apply the reverted publish versionNumber required patch byte-for-byte", ({
 		expect,
 	}) => {
-		expect.assertions(4);
+		expect.assertions(3);
 
 		const text = readFileSync(VENDOR_SPEC_PATH, "utf8");
 		const reverted = text.replace(PUBLISH_SCHEMA_PATCHED, () => PUBLISH_SCHEMA_UPSTREAM);
 
 		expect(reverted).not.toBe(text);
-		expect(classifyUnmatchedPatches(reverted).reshaped).not.toContain(PUBLISH_PATCH);
-		expect(classifyUnmatchedPatches(reverted).fixed).not.toContain(PUBLISH_PATCH);
+		expect(classifyUnmatchedPatches(reverted)).toStrictEqual({
+			fixed: ALL_PATCHES.filter((line) => line !== PUBLISH_LINE),
+			reshaped: [],
+		});
 		expect(applyPatchesToText(reverted)).toStrictEqual({ already: 7, applied: 1, text });
 	});
 

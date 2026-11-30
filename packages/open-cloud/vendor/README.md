@@ -32,7 +32,8 @@ the patch would repeat a key the object already has. Each failing
 patch is checked against the parsed schema it names. If the drift is
 gone, it is listed as fixed: remove the patch. If the drift is still
 present, or the schema no longer exists, it is listed as reshaped:
-update the patch's `find` regex and `appliedMarker`. Check the
+update the patch's `find` regex and `appliedMarker`, or, for a missing
+schema, point the patch at its new name or remove it. Check the
 upstream diff for the named schema before removing a patch.
 
 Active patches as of 2026-11-30:

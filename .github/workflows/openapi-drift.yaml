@@ -117,9 +117,12 @@ jobs:
             echo
             echo "**Reshaped upstream** (the drift is still present, or the schema is missing):"
             echo
-            echo "1. Update the patch's \`find\` regex and \`appliedMarker\` to the new"
-            echo "   upstream shape. Do not remove the patch."
-            echo "2. Run \`pnpm --filter @bedrock-rbx/ocale refresh-openapi\` and open a PR."
+            echo "1. If the drift is still present, update the patch's \`find\` regex and"
+            echo "   \`appliedMarker\` to the new upstream shape."
+            echo "2. If the schema is not found upstream, check the diff: if it was renamed,"
+            echo "   point the patch at the new name; if it was removed, remove the patch as"
+            echo "   in the fixed steps."
+            echo "3. Run \`pnpm --filter @bedrock-rbx/ocale refresh-openapi\` and open a PR."
             echo
             echo "This issue is updated by each failed run and closed by the next green run."
           } > "$body"
