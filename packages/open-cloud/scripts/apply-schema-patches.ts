@@ -71,9 +71,9 @@ const PATCHES: ReadonlyArray<Patch> = [
 		// The captured publish 200 always carries versionNumber; upstream
 		// declares the property but does not mark it required.
 		appliedMarker:
-			'"CreatePlaceVersionOperationResponse": {\n        "type": "object",\n        "properties": {\n          "versionNumber": {\n            "type": "integer",\n            "format": "int32"\n          }\n        },\n        "required": ["versionNumber"],',
+			'"CreatePlaceVersionOperationResponse": {\n        "type": "object",\n        "properties": {\n          "versionNumber": {\n            "type": "integer",\n            "description": "The version number of the saved or published place.",\n            "format": "int32",\n            "example": 7\n          }\n        },\n        "required": ["versionNumber"],',
 		description: "CreatePlaceVersionOperationResponse.required gains 'versionNumber'",
-		find: /("CreatePlaceVersionOperationResponse": \{\n {8}"type": "object",\n {8}"properties": \{\n {10}"versionNumber": \{\n {12}"type": "integer",\n {12}"format": "int32"\n {10}\}\n {8}\},)(\n {8}"additionalProperties": false)/,
+		find: /("CreatePlaceVersionOperationResponse": \{\n {8}"type": "object",\n {8}"properties": \{\n {10}"versionNumber": \{\n {12}"type": "integer",\n {12}"description": "The version number of the saved or published place\.",\n {12}"format": "int32",\n {12}"example": 7\n {10}\}\n {8}\},)(\n {8}"additionalProperties": false)/,
 		replace: '$1\n        "required": ["versionNumber"],$2',
 	},
 	{
