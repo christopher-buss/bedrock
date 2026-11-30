@@ -115,7 +115,7 @@ export interface RedactedPlaceOverride {
 	 * Override placeholder icon path for a place that declares `icon`; falls
 	 * through to the embedded placeholder when omitted. A place without
 	 * `icon` keeps its live icon unmanaged.
-	 * @since unreleased
+	 * @since 0.5.2
 	 */
 	icon?: Record<"en-us", string>;
 }
@@ -355,7 +355,7 @@ export interface PlaceEntry {
 	 * shows the experience icon in place of this one. Omit to leave the live
 	 * icon unmanaged, or write `none` to remove it.
 	 *
-	 * @since unreleased
+	 * @since 0.5.2
 	 */
 	icon?: IconOrNone;
 	/**
@@ -409,7 +409,7 @@ export interface ResolvedPlaceEntry {
 	/**
 	 * Locale-keyed place-icon paths; `undefined` once `none` removes the
 	 * icon. See {@link PlaceEntry.icon}.
-	 * @since unreleased
+	 * @since 0.5.2
 	 */
 	icon?: Record<"en-us", string> | undefined;
 	/**
@@ -483,7 +483,7 @@ export interface UniverseEntry {
 	 * universe's live start place. Omit to leave the live icon unmanaged, or
 	 * write `none` to remove it.
 	 *
-	 * @since unreleased
+	 * @since 0.5.2
 	 */
 	icon?: IconOrNone;
 	/**

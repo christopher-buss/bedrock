@@ -2,14 +2,14 @@
  * Moderation state of an asset. A new image starts as `Reviewing` and moves
  * to `Approved` or `Rejected`.
  *
- * @since unreleased
+ * @since 0.5.2
  */
 export type ModerationState = "Approved" | "Rejected" | "Reviewing" | "Unspecified";
 
 /**
  * An asset read from the Assets API.
  *
- * @since unreleased
+ * @since 0.5.2
  */
 export interface Asset {
 	/** Stringified ID of the asset. */
@@ -21,7 +21,7 @@ export interface Asset {
 /**
  * Parameters for reading an asset.
  *
- * @since unreleased
+ * @since 0.5.2
  */
 export interface GetAssetParameters {
 	/** Stringified ID of the asset to read. */
@@ -31,14 +31,14 @@ export interface GetAssetParameters {
 /**
  * The user or group that owns a new asset.
  *
- * @since unreleased
+ * @since 0.5.2
  */
 export type AssetCreator = { readonly groupId: string } | { readonly userId: string };
 
 /**
  * Content type of an image file.
  *
- * @since unreleased
+ * @since 0.5.2
  */
 export type ImageContentType = "image/bmp" | "image/jpeg" | "image/png" | "image/tga";
 
@@ -46,7 +46,7 @@ export type ImageContentType = "image/bmp" | "image/jpeg" | "image/png" | "image
  * Parameters for creating an `OpenUse` image asset, which any experience can
  * use, for example as a place icon.
  *
- * @since unreleased
+ * @since 0.5.2
  */
 export interface CreateImageParameters {
 	/** Content type of `fileContent`. */
@@ -65,7 +65,7 @@ export interface CreateImageParameters {
  * Parameters for setting or removing the source-language icon of an asset,
  * such as a place.
  *
- * @since unreleased
+ * @since 0.5.2
  */
 export interface UpdateIconParameters {
 	/** Stringified ID of the asset whose icon to set, such as a place ID. */

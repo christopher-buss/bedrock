@@ -3,7 +3,7 @@ import { OpenCloudError } from "../../errors/base.ts";
 /**
  * Options for {@link AssetOperationError}.
  *
- * @since unreleased
+ * @since 0.5.2
  */
 export interface AssetOperationErrorOptions {
 	/** The error code the operation reported, if any. */
@@ -19,7 +19,7 @@ export interface AssetOperationErrorOptions {
  * Roblox could not process. The request itself succeeded; the work it
  * started failed.
  *
- * @since unreleased
+ * @since 0.5.2
  *
  * @example
  *

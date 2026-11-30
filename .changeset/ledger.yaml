@@ -137,6 +137,17 @@
   dir: packages/bedrock
   intents:
     - cool-suns-sniff
+"@bedrock-rbx/core@0.5.2":
+  dir: packages/bedrock
+  intents:
+    - brave-icons-watch
+    - hidden-icons-swap
+    - mighty-beans-act
+    - quiet-lamps-glow
+    - renovate-pr-1067
+    - sour-spiders-kick
+    - thick-pears-join
+    - young-dogs-trade
 "@bedrock-rbx/ocale@0.1.5":
   dir: packages/open-cloud
   intents:
@@ -222,6 +233,12 @@
     - fiery-bars-relate
     - lazy-forks-shake
     - places-list
+"@bedrock-rbx/ocale@0.5.2":
+  dir: packages/open-cloud
+  intents:
+    - calm-cobras-judge
+    - lucky-turtles-tickle
+    - quick-retry-guided
 "@bedrock-rbx/state-s3@0.2.0":
   dir: packages/state-s3
   intents:
@@ -261,3 +278,8 @@
     - renovate-pr-912
     - smart-days-prove
     - smithy-core-3-40
+"@bedrock-rbx/state-s3@0.5.2":
+  dir: packages/state-s3
+  intents:
+    - renovate-pr-1067
+    - renovate-pr-1068

@@ -1,5 +1,34 @@
 # @bedrock-rbx/core
 
+## 0.5.2
+
+### Patch Changes
+
+- The live check reads the **Experience icon** off the universe's start place and each **Place icon** off its place. An icon changed or removed outside bedrock shows as an out-of-band `icon` edit in the diff preview, and the next deploy sets the recorded image again without an upload or a place publish. An icon the credential cannot read is left unchecked, and the deploy goes on.
+
+  When no icon image is recorded yet, a deploy downloads the live icon and keeps it, without an upload, when its bytes match the declared file. A different live icon, or one that cannot be read or downloaded (such as with an OAuth token that lacks `legacy-asset:manage`), is replaced by an upload of the declared file.
+
+  A place that stops declaring `icon`, including a place that becomes the start place of a universe that declares one, stops recording its icon, so the live check no longer reports or restores it. The deploy makes no Open Cloud call and no place publish for it.
+
+- A redacted place that declares `icon` uploads the embedded redacted placeholder in place of the declared file. `RedactedPlaceOverride` gains `icon` in TypeScript and Luau, so `redacted: { icon: { "en-us": path } }` uploads your own placeholder instead, and an environment's `redacted.icon` now reaches the places it redacts too. A redacted place without `icon` keeps its live icon unmanaged, and `icon: none` still removes it.
+
+- A config can declare an **Experience icon** with `universe.icon: { "en-us": path }` in TypeScript and Luau. A deploy uploads the image as the universe owner and sets it on the universe's live start place. Universe outputs record `iconAssetIds` and `iconStartPlaceId`. Bedrock uploads again only when the file changes, and sets the recorded image on a new start place without an upload when the start place changes. `icon: none` removes the icon; an omitted `icon` leaves it unmanaged. An upload that moderation is still reviewing emits one `iconPendingModeration` event, and the deploy succeeds. `createUniverseDriver` takes an optional `icon: { assets, readFile }`, which a config that declares `universe.icon` needs.
+
+- A config can declare a **Place icon** with `places.<key>.icon: { "en-us": path }` in TypeScript and Luau. A deploy uploads the image as the universe owner and sets it on that place, and place outputs record `iconAssetIds`. Bedrock uploads again only when the file changes. `icon: none` removes the icon; an omitted `icon` leaves it unmanaged. When `universe.icon` is set, including to `none`, the deploy does not write an icon to the live start place and emits a `startPlaceFieldSkipped` warning with `field: "icon"` naming the place key; a former start place gets its own icon back on the next deploy. An upload that moderation is still reviewing emits one `iconPendingModeration` event with `resourceKind: "place"`, and the deploy succeeds. `createPlaceDriver` takes an optional `icon: { assets, universes }`, which a place that declares `icon` needs.
+
+- Update dependencies:
+  - arktype: 2.2.9 → 2.2.10
+  - vitest: 5.1.0 → 5.1.1
+
+- `icon: none` now removes an icon that was set outside bedrock, also when bedrock never recorded an icon for the place or universe. The live check reports the live icon as an out-of-band `icon` edit, and the next deploy finds no icon and plans nothing.
+
+- The Mantle migrator now folds `experienceIcon_singleton` into `universe.icon` instead of reporting it as `blocked`. The migrated state records the icon asset ID, the icon file hash and the start place that holds the icon, so the first deploy after migration does no upload.
+
+- When a config sets `universe.displayName` and a `displayName` on the universe's start place, the universe value now goes live. The deploy does not write the start place's `displayName` and emits a `startPlaceFieldSkipped` warning naming the place key. `bedrock diff` and `previewDiff` apply the same rule: they plan no `displayName` update on the start place and report the skipped field in `startPlaceFieldSkips`. Other places keep their own `displayName`, and a former start place gets its own `displayName` back on the next deploy.
+
+- Updated dependencies:
+  - @bedrock-rbx/ocale@0.5.2
+
 ## 0.5.1
 
 ### Patch Changes

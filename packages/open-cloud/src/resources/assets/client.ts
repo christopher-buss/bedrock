@@ -209,7 +209,7 @@ export class AssetsClient {
 	 * @param options - Optional poll and per-request overrides.
 	 * @returns A result containing the new image's ID and moderation state,
 	 *   an `AssetOperationError` when the upload failed, or the request error.
-	 * @since unreleased
+	 * @since 0.5.2
 	 */
 	public async createImage(
 		parameters: CreateImageParameters,
@@ -273,7 +273,7 @@ export class AssetsClient {
 	 * @param parameters - The asset to read.
 	 * @param options - Optional per-request overrides.
 	 * @returns A result containing the asset or the request error.
-	 * @since unreleased
+	 * @since 0.5.2
 	 */
 	public async get(
 		parameters: GetAssetParameters,
@@ -290,7 +290,7 @@ export class AssetsClient {
 	 * @param options - Optional per-request overrides.
 	 * @returns A result containing the image asset ID of the icon, or
 	 *   `undefined` when the asset has no icon, or the request error.
-	 * @since unreleased
+	 * @since 0.5.2
 	 */
 	public async getIcon(
 		parameters: GetAssetParameters,
@@ -314,7 +314,7 @@ export class AssetsClient {
 	 * @param options - Optional poll and per-request overrides.
 	 * @returns A success result with no payload, an `AssetOperationError`
 	 *   when the update failed, or the request error.
-	 * @since unreleased
+	 * @since 0.5.2
 	 */
 	public async updateIcon(
 		parameters: UpdateIconParameters,

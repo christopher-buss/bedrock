@@ -194,7 +194,7 @@ export interface DiffPreview extends SpendPreview {
 	 * Start place fields the Deploy would not write because the universe
 	 * declares them too, one event per field, as the Deploy reports them.
 	 *
-	 * @since unreleased
+	 * @since 0.5.2
 	 */
 	readonly startPlaceFieldSkips?: ReadonlyArray<StartPlaceFieldSkippedEvent>;
 }

@@ -1,5 +1,15 @@
 # @bedrock-rbx/ocale
 
+## 0.5.2
+
+### Patch Changes
+
+- Add image uploads, asset reads and icon updates to `AssetsClient`. `createImage` uploads an `OpenUse` image and waits for its operation to finish, `get` reads an asset's moderation state, and `getIcon` and `updateIcon` read, set or remove the icon of a place. A failed operation returns `AssetOperationError`. Each call accepts an API key or an OAuth token.
+
+- Luau Execution task submit and get no longer fail when the server returns a fractional timeout such as `5.500s`; `timeoutSeconds` now surfaces it as `5.5`.
+
+- Retry a short guided 429 as soon as its `retry-after` passes, without the documented window spacing on top. Later requests on the same operation are still spaced from that retry.
+
 ## 0.5.1
 
 ## 0.5.0

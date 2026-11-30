@@ -183,13 +183,13 @@ export interface PlaceDesiredState {
 	/**
 	 * Locale-keyed place-icon paths. A present key with `undefined` removes
 	 * the icon from the place; an absent key leaves it unmanaged.
-	 * @since unreleased
+	 * @since 0.5.2
 	 */
 	readonly icon?: Record<"en-us", string> | undefined;
 	/**
 	 * SHA-256 digests of the local place-icon files, keyed like `icon`.
 	 * Absent unless `icon` names a file.
-	 * @since unreleased
+	 * @since 0.5.2
 	 */
 	readonly iconFileHashes?: Record<"en-us", Sha256Hex>;
 	/** Discriminator tag for the `ResourceDesiredState` union. */
@@ -228,7 +228,7 @@ export interface PlaceOutputs {
 	/**
 	 * Locale-keyed image asset IDs of the place icon. Absent while the place
 	 * has no managed icon.
-	 * @since unreleased
+	 * @since 0.5.2
 	 */
 	readonly iconAssetIds?: Record<"en-us", RobloxAssetId>;
 	/**
@@ -328,13 +328,13 @@ export interface UniverseDesiredState {
 	 * Locale-keyed experience-icon paths. A present key with `undefined`
 	 * removes the icon from the start place; an absent key leaves it
 	 * unmanaged.
-	 * @since unreleased
+	 * @since 0.5.2
 	 */
 	readonly icon?: Record<"en-us", string> | undefined;
 	/**
 	 * SHA-256 digests of the local experience-icon files, keyed like `icon`.
 	 * Absent unless `icon` names a file.
-	 * @since unreleased
+	 * @since 0.5.2
 	 */
 	readonly iconFileHashes?: Record<"en-us", Sha256Hex>;
 	/** Discriminator tag for the `ResourceDesiredState` union. */
@@ -637,13 +637,13 @@ export interface UniverseOutputs {
 	/**
 	 * Locale-keyed image asset IDs of the experience icon. Absent while the
 	 * universe has no managed icon.
-	 * @since unreleased
+	 * @since 0.5.2
 	 */
 	readonly iconAssetIds?: Record<"en-us", RobloxAssetId>;
 	/**
 	 * Start place that received the experience icon. When the live start
 	 * place differs, the next deploy sets the icon on the new start place.
-	 * @since unreleased
+	 * @since 0.5.2
 	 */
 	readonly iconStartPlaceId?: RobloxAssetId;
 	/** Server-assigned root place ID for the universe. */
