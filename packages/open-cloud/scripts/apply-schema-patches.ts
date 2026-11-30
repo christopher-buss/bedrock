@@ -55,6 +55,8 @@ const PLACE_MODEL_FIELDS: ReadonlyArray<{
 	{ key: "description", type: "string" },
 ];
 
+const LUAU_TIMEOUT_PATTERN = '"pattern": "^\\\\d+(\\\\.\\\\d+)?s$",';
+
 const PATCHES: ReadonlyArray<Patch> = [
 	{
 		// The server returns 400 INVALID_ARGUMENT when `data` is absent or
@@ -156,12 +158,11 @@ const PATCHES: ReadonlyArray<Patch> = [
 		// `<decimal>s`; ajv-formats reads `format: "duration"` as ISO 8601
 		// and rejects it. The negative lookahead keeps the gap inside this
 		// schema.
-		appliedMarker:
-			'specified duration.\\n\\nDefaults to 5 minutes.",\n            "pattern": "^\\\\d+(\\\\.\\\\d+)?s$",',
+		appliedMarker: `specified duration.\\n\\nDefaults to 5 minutes.",\n            ${LUAU_TIMEOUT_PATTERN}`,
 		description: "LuauExecutionSessionTask.timeout takes the protobuf duration pattern",
 		find: /("LuauExecutionSessionTask": \{(?:(?!\n {6}")[\s\S])*?\n {10}"timeout": \{\n {12}"example": "3s",\n {12}"type": "string",\n {12}"description": "[^"]*",\n {12})"format": "duration",/,
 		isDriftPresent: (schema) => at(schema, "properties", "timeout", "format") === "duration",
-		replace: '$1"pattern": "^\\\\d+(\\\\.\\\\d+)?s$",',
+		replace: `$1${LUAU_TIMEOUT_PATTERN}`,
 		schema: "LuauExecutionSessionTask",
 	},
 ];

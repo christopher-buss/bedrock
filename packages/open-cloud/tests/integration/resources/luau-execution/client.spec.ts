@@ -20,7 +20,10 @@ import {
 } from "#src/resources/luau-execution/index";
 import type { LuauExecutionTaskRef } from "#src/resources/luau-execution/index";
 import { createFakeClock } from "#tests/helpers/fake-clock";
-import { createFakeHttpClient } from "#tests/helpers/fake-http-client-validated";
+import {
+	createFakeHttpClient,
+	FakeHttpClientContractError,
+} from "#tests/helpers/fake-http-client-validated";
 import { createFakeSleep } from "#tests/helpers/fake-sleep";
 import { validBinaryInputBody } from "#tests/helpers/luau-execution-task-binary-inputs";
 import { validLogPageBody } from "#tests/helpers/luau-execution-task-logs";
@@ -265,7 +268,7 @@ describe(LuauExecutionClient, () => {
 		it("should send timeoutSeconds in a body the vendored spec accepts", async ({ expect }) => {
 			expect.assertions(2);
 
-			const httpClient = createFakeHttpClient().mockResponse({
+			const httpClient = createFakeHttpClient({ schemaValidation: "strict" }).mockResponse({
 				body: validInProgressTaskBody({ timeout: "5s" }),
 				status: 200,
 			});
@@ -284,7 +287,51 @@ describe(LuauExecutionClient, () => {
 			assert(result.success);
 
 			expect(result.data.timeoutSeconds).toBe(5);
-			expect(httpClient.requests).toHaveLength(1);
+			expect(httpClient.requests[0]!.request.body).toMatchObject({ timeout: "5s" });
+		});
+
+		it("should send a fractional timeoutSeconds and read back the server's padded form", async ({
+			expect,
+		}) => {
+			expect.assertions(2);
+
+			const httpClient = createFakeHttpClient({ schemaValidation: "strict" }).mockResponse({
+				body: validInProgressTaskBody({ timeout: "5.500s" }),
+				status: 200,
+			});
+			const client = new LuauExecutionClient({
+				credential: { apiKey: "test-key", kind: "apiKey" },
+				httpClient,
+			});
+
+			const result = await client.tasks.submit({
+				placeId: "456",
+				script: "return 1",
+				timeoutSeconds: 5.5,
+				universeId: "123",
+			});
+
+			assert(result.success);
+
+			expect(result.data.timeoutSeconds).toBe(5.5);
+			expect(httpClient.requests[0]!.request.body).toMatchObject({ timeout: "5.5s" });
+		});
+
+		it("should reject an ISO 8601 timeout in a mocked response", async ({ expect }) => {
+			expect.assertions(1);
+
+			const httpClient = createFakeHttpClient({ schemaValidation: "strict" }).mockResponse({
+				body: validInProgressTaskBody({ timeout: "PT5S" }),
+				status: 200,
+			});
+			const client = new LuauExecutionClient({
+				credential: { apiKey: "test-key", kind: "apiKey" },
+				httpClient,
+			});
+
+			await expect(
+				client.tasks.submit({ placeId: "456", script: "return 1", universeId: "123" }),
+			).rejects.toThrow(FakeHttpClientContractError);
 		});
 
 		it("should not lock out submits after a long 429 that names capacity blockers", async ({

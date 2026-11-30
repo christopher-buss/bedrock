@@ -22,7 +22,8 @@ const QUEUE_PATH_EXAMPLE_READ_ONLY = `${QUEUE_PATH_EXAMPLE},\n            "readO
 const LUAU_TIMEOUT_DESCRIPTION =
 	'"description": "Limit for how long the script can run.\\n\\nThe task fails if the script does not complete within the\\nspecified duration.\\n\\nDefaults to 5 minutes.",\n            ';
 const LUAU_TIMEOUT_UPSTREAM = `${LUAU_TIMEOUT_DESCRIPTION}"format": "duration",`;
-const LUAU_TIMEOUT_PATCHED = `${LUAU_TIMEOUT_DESCRIPTION}"pattern": "^\\\\d+(\\\\.\\\\d+)?s$",`;
+const LUAU_TIMEOUT_PATTERN = String.raw`"pattern": "^\\d+(\\.\\d+)?s$",`;
+const LUAU_TIMEOUT_PATCHED = `${LUAU_TIMEOUT_DESCRIPTION}${LUAU_TIMEOUT_PATTERN}`;
 const BADGE_PAGE_PATCH = "Badges page response cursors become nullable";
 const PUBLISH_PATCH = "CreatePlaceVersionOperationResponse.required gains 'versionNumber'";
 const PUBLISH_PATCH_ERROR = `failed to apply patch: ${PUBLISH_PATCH}`;
@@ -412,12 +413,32 @@ describe(applyPatchesToText, () => {
 		expect(applyPatchesToText(reverted)).toStrictEqual({ already: 8, applied: 1, text });
 	});
 
-	it("should leave the other duration-format schemas untouched", ({ expect }) => {
-		expect.assertions(1);
+	it("should change only the timeout format line inside LuauExecutionSessionTask", ({
+		expect,
+	}) => {
+		expect.assertions(2);
 
-		const text = readFileSync(VENDOR_SPEC_PATH, "utf8");
+		const reverted = readFileSync(VENDOR_SPEC_PATH, "utf8").replace(
+			LUAU_TIMEOUT_PATCHED,
+			() => LUAU_TIMEOUT_UPSTREAM,
+		);
+		const before = reverted.split("\n");
+		const after = applyPatchesToText(reverted).text.split("\n");
+		const changed = before
+			.map((line, index) => {
+				return { after: after[index], before: line, index };
+			})
+			.filter((pair) => pair.after !== pair.before);
+		const schemaStart = before.findIndex((line) => {
+			return line.includes('"LuauExecutionSessionTask": {');
+		});
+		const schemaEnd = before.slice(schemaStart + 1).findIndex((line) => /^ {6}"/.test(line));
+		const schemaLines = after.slice(schemaStart, schemaStart + 1 + schemaEnd);
 
-		expect(text.match(/"format": "duration"/g)).toHaveLength(2);
+		expect(changed.map((pair) => pair.after)).toStrictEqual([
+			`            ${LUAU_TIMEOUT_PATTERN}`,
+		]);
+		expect(schemaLines).toContain(changed[0]!.after);
 	});
 
 	it("should reject an unexpected publish versionNumber type instead of adding required", ({
