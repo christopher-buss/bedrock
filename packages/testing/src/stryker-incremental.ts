@@ -1,32 +1,3 @@
-/** A mutant as the Stryker incremental report stores it. */
-export interface IncrementalMutant {
-	/** Ids of the tests that ran the mutant's code. */
-	readonly coveredBy?: ReadonlyArray<string>;
-	/** Ids of the tests that killed the mutant. */
-	readonly killedBy?: ReadonlyArray<string>;
-	readonly [key: string]: unknown;
-	/** Final status, for example `Killed`, `Survived` or `Timeout`. */
-	readonly status: string;
-	/** Why the mutant got its status, such as the failed assertion. */
-	readonly statusReason?: string;
-}
-
-/** A mutated source file in the Stryker incremental report. */
-export interface IncrementalFile {
-	/** The results stored for the file's mutants. */
-	readonly mutants: ReadonlyArray<IncrementalMutant>;
-	readonly [key: string]: unknown;
-	/** The file content when the report was written. */
-	readonly source?: string;
-}
-
-/** A test file in the Stryker incremental report. */
-export interface IncrementalTestFile {
-	readonly [key: string]: unknown;
-	/** The file content when the report was written. */
-	readonly source?: string;
-}
-
 /**
  * The parts of `reports/stryker-incremental.json` this module reads. Keys are
  * package-relative paths; every other field passes through unchanged.
@@ -46,6 +17,35 @@ export interface IncrementalReport {
  * @returns The content, or `undefined` when the file does not exist.
  */
 export type ReadPackageFile = (relativePath: string) => string | undefined;
+
+/** A mutant as the Stryker incremental report stores it. */
+interface IncrementalMutant {
+	/** Ids of the tests that ran the mutant's code. */
+	readonly coveredBy?: ReadonlyArray<string>;
+	/** Ids of the tests that killed the mutant. */
+	readonly killedBy?: ReadonlyArray<string>;
+	readonly [key: string]: unknown;
+	/** Final status, for example `Killed`, `Survived` or `Timeout`. */
+	readonly status: string;
+	/** Why the mutant got its status, such as the failed assertion. */
+	readonly statusReason?: string;
+}
+
+/** A mutated source file in the Stryker incremental report. */
+interface IncrementalFile {
+	/** The results stored for the file's mutants. */
+	readonly mutants: ReadonlyArray<IncrementalMutant>;
+	readonly [key: string]: unknown;
+	/** The file content when the report was written. */
+	readonly source?: string;
+}
+
+/** A test file in the Stryker incremental report. */
+interface IncrementalTestFile {
+	readonly [key: string]: unknown;
+	/** The file content when the report was written. */
+	readonly source?: string;
+}
 
 const TEST_TIMEOUT_REASON = /^Test timed out in \d+ms/;
 
