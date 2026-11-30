@@ -63,7 +63,7 @@ catalogs:
     shiki: 4.6.0
     vitepress: 2.0.0-alpha.21
     vitepress-plugin-tabs: 0.9.1
-    vue: 3.5.45
+    vue: 3.5.46
   lint:
     "@commitlint/cli": 21.3.0
     "@commitlint/config-conventional": 21.3.0
@@ -85,7 +85,7 @@ catalogs:
     eslint-plugin-vuejs-accessibility: 2.6.3
     eslint-processor-vue-blocks: 2.0.0
     knip: 6.45.1
-    oxlint-tsgolint: 7.0.2007
+    oxlint-tsgolint: 7.0.2009
     publint: 0.3.25
     vue-eslint-parser: 10.4.2
   roblox:
@@ -120,23 +120,23 @@ catalogs:
     "@stryker-mutator/core": 10.1.1
     "@stryker-mutator/typescript-checker": 10.1.1
     "@stryker-mutator/vitest-runner": 10.1.1
-    "@testing-library/user-event": 14.6.12
+    "@testing-library/user-event": 14.6.13
     "@testing-library/vue": 8.1.0
     "@total-typescript/shoehorn": 0.1.2
-    "@vitest/coverage-v8": 5.1.1
+    "@vitest/coverage-v8": 5.1.2
     ajv: 8.20.0
     ajv-formats: 3.0.1
     generate-jsdoc-example-tests: 0.2.6
     happy-dom: 21.0.4
     jest-extended: 7.0.0
-    vitest: 5.1.1
+    vitest: 5.1.2
   tsc:
     "@isentinel/tsconfig": 3.0.0
     better-typescript-lib: 2.12.0
     typescript: npm:@typescript/typescript6@6.0.2
     vue-tsc: 3.3.14
   types:
-    "@types/bun": 1.4.4
+    "@types/bun": 1.4.5
     "@types/npm-package-arg": 6.1.4
     "@types/semver": 7.8.0
     "@typescript/native-preview": 7.0.0-dev.20260707.2
