@@ -238,3 +238,43 @@ ADR-006 requires this ADR to be accepted before implementation begins.
 - [Stryker configuration reference](https://stryker-mutator.io/docs/stryker-js/configuration/)
 - ADR-003 (testing strategy this augments)
 - ADR-014 (toolchain context)
+
+## Amendment: 2026-11-30, invalidate the incremental cache per input
+
+`pnpm mutate:changed` used to pass `--force` to every package with a changed
+`*.spec.ts`. Stryker's incremental mode compares only the test bodies, so this
+was the safe answer to its blind spots. It also re-ran every mutant in the
+package for a one-line spec edit, which made the pre-push hook slow. This
+amendment replaces that rule. The "no surviving mutant" gate stays as strong.
+
+Before each package run, `scripts/mutate-changed.ts` now does these steps:
+
+- **Per-file invalidation of drifted test files.** The script removes a test
+  file from the incremental report when its content on disk differs from the
+  stored `source`, or when the file is gone. Stryker then counts every test in
+  that file as new and re-runs each mutant that the file covers or killed. An
+  edit to a helper, a hook or an import in a spec now has the same effect as an
+  edit to a test body.
+- **Package force when non-spec test inputs change.** The script hashes every
+  package file that is not a mutate target and not a runtime spec: test helpers,
+  fixtures, configs, `package.json` and `tsconfig*.json`. The hash also includes
+  the shared test setup (`packages/testing/src`, `packages/vite-config/src`) and
+  the root `pnpm-lock.yaml`. When the hash is missing or differs from the hash
+  of the last completed run, the package runs with `--force`. The new hash is
+  stored only when Stryker rewrote the report, so an aborted run forces again.
+- **Load-induced kills are judged again.** The script removes mutants with
+  status `Timeout`, and `Killed` mutants whose reason is a test timeout, from
+  the report. Machine load caused those results, not the mutant.
+- **A new worktree seeds from a sibling.** When a package has no report, the
+  script copies the sibling worktree report whose stored files best match the
+  local disk. It only reads the sibling. Without git, this step does nothing.
+- **A run with zero mutants skips the dry run.** A pnpm patch on
+  `@stryker-mutator/core` stops Stryker after instrumentation when there are no
+  mutants. It skips the checkers, the sandbox and the dry run, and exits with
+  success.
+
+A leftover `.stryker-tmp/` is removed before each run, and Vitest excludes it,
+so a crashed run cannot add sandbox copies of the specs to a later test run.
+
+Because the cache now invalidates itself per input, the periodic
+`stryker run --force` in the Neutral consequences is no longer needed.
