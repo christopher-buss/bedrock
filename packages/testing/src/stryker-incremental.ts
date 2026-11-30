@@ -50,8 +50,9 @@ interface IncrementalTestFile {
 const TEST_TIMEOUT_REASON = /^Test timed out in \d+ms/;
 
 /**
- * Parses an incremental report, rejecting content that is not JSON or has no
- * `files` object.
+ * Parses an incremental report, rejecting content that is not JSON or lacks a
+ * field that the sanitizer reads: every file needs a `mutants` array of
+ * objects, and `testFiles`, when present, must map names to objects.
  *
  * @param content - The report file content.
  * @returns The report, or `undefined` when the content is not one.
@@ -110,12 +111,41 @@ export function sanitizeIncrementalReport(
 	return { ...report, files, testFiles };
 }
 
-function isIncrementalReport(value: JSONValue): value is IncrementalReport & JSONValue {
-	if (typeof value !== "object" || !value || !("files" in value)) {
+function isRecord(value: JSONValue | undefined): value is Record<string, JSONValue> {
+	return typeof value === "object" && !!value && !Array.isArray(value);
+}
+
+function isOptionalArray(value: JSONValue | undefined): boolean {
+	return value === undefined || Array.isArray(value);
+}
+
+function isIncrementalFile(value: JSONValue): boolean {
+	if (!isRecord(value) || !Array.isArray(value["mutants"])) {
 		return false;
 	}
 
-	return typeof value["files"] === "object" && !!value["files"];
+	return value["mutants"].every((mutant) => {
+		return (
+			isRecord(mutant) &&
+			isOptionalArray(mutant["coveredBy"]) &&
+			isOptionalArray(mutant["killedBy"])
+		);
+	});
+}
+
+function isIncrementalReport(value: JSONValue): value is IncrementalReport & JSONValue {
+	if (!isRecord(value)) {
+		return false;
+	}
+
+	const { files, testFiles } = value;
+	if (!isRecord(files) || !Object.values(files).every(isIncrementalFile)) {
+		return false;
+	}
+
+	return (
+		testFiles === undefined || (isRecord(testFiles) && Object.values(testFiles).every(isRecord))
+	);
 }
 
 function addAll(target: Set<string>, ids: ReadonlyArray<string> | undefined): void {

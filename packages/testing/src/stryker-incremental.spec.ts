@@ -2,6 +2,7 @@ import { describe, it } from "vitest";
 
 import {
 	type IncrementalReport,
+	parseIncrementalReport,
 	type ReadPackageFile,
 	sanitizeIncrementalReport,
 } from "./stryker-incremental.ts";
@@ -222,5 +223,47 @@ describe(sanitizeIncrementalReport, () => {
 				onDisk({ "src/a.spec.ts": "it('should a')", "src/a.ts": "a" }),
 			),
 		).toStrictEqual(input);
+	});
+});
+
+describe(parseIncrementalReport, () => {
+	it("should accept a well-formed report", ({ expect }) => {
+		expect.assertions(1);
+
+		const input = report({
+			files: {
+				"src/a.ts": { mutants: [{ coveredBy: ["0"], killedBy: ["0"], status: "Killed" }] },
+			},
+		});
+
+		expect(parseIncrementalReport(JSON.stringify(input))).toStrictEqual(input);
+	});
+
+	it("should accept mutants without coverage or kills", ({ expect }) => {
+		expect.assertions(1);
+
+		const input = report();
+
+		expect(parseIncrementalReport(JSON.stringify(input))).toStrictEqual(input);
+	});
+
+	it.for([
+		'{"files":[]}',
+		'{"files":{"src/a.ts":null}}',
+		'{"files":{"src/a.ts":{}}}',
+		'{"files":{"src/a.ts":{"mutants":{}}}}',
+		'{"files":{"src/a.ts":{"mutants":[null]}}}',
+		'{"files":{"src/a.ts":{"mutants":[1]}}}',
+		'{"files":{"src/a.ts":{"mutants":[{"coveredBy":1}]}}}',
+		'{"files":{"src/a.ts":{"mutants":[{"killedBy":"0"}]}}}',
+		'{"files":{},"testFiles":null}',
+		'{"files":{},"testFiles":1}',
+		'{"files":{},"testFiles":{"src/a.spec.ts":null}}',
+		'{"files":{},"testFiles":{"src/a.spec.ts":{},"src/b.spec.ts":1}}',
+		'{"files":{},"testFiles":{"src/a.spec.ts":[]}}',
+	])("should reject the malformed report %s", (content, { expect }) => {
+		expect.assertions(1);
+
+		expect(parseIncrementalReport(content)).toBeUndefined();
 	});
 });

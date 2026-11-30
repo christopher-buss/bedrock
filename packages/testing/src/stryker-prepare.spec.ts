@@ -116,7 +116,7 @@ describe(prepareIncrementalReportAsync, () => {
 		expect(readFileSync(`${reportPath}.corrupt`, "utf8")).toBe("{ not json");
 	});
 
-	it.for(["[]", "null", '{"files":null}', '{"files":1}'])(
+	it.for(["[]", "null", '{"files":null}', '{"files":1}', '{"files":{"src/a.ts":{}}}'])(
 		"should set a report %s without mutated files aside as corrupt",
 		async (content, { expect, onTestFinished }) => {
 			expect.assertions(1);
