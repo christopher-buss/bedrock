@@ -102,6 +102,7 @@ jobs:
           key: ${{ steps.stryker-hash.outputs.branch-prefix }}${{ github.sha }}
           path: |
             packages/*/reports/stryker-incremental.json
+            packages/*/reports/stryker-support.json
           restore-keys: |
             ${{ steps.stryker-hash.outputs.branch-prefix }}
             stryker-${{ runner.os }}-${{ steps.stryker-hash.outputs.hash }}-main-
@@ -137,4 +138,5 @@ jobs:
           key: ${{ steps.stryker-cache.outputs.cache-primary-key }}
           path: |
             packages/*/reports/stryker-incremental.json
+            packages/*/reports/stryker-support.json
     timeout-minutes: 30
