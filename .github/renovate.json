@@ -23,6 +23,11 @@
 	"packageRules": [
 		{ "matchDatasources": ["npm"], "minimumReleaseAge": "1 day" },
 		{
+			"description": "Name npm packages bare so scoped names fit the 72-character title limit",
+			"matchManagers": ["npm"],
+			"commitMessageTopic": "{{depName}}"
+		},
+		{
 			"description": "Release the oxc toolchain together",
 			"matchPackageNames": [
 				"oxlint",
