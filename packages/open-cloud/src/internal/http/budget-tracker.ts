@@ -17,11 +17,8 @@ export interface BudgetReservation {
 
 /** Live window state for one scope: budget left and when it resets. */
 interface WindowState {
-	/**
-	 * `true` for a window a 429's guided wait primed. When it resets, the next
-	 * send leaves at once and later sends are spaced from it.
-	 */
-	readonly isGuidedWait?: boolean;
+	/** `true` for a window a 429's guided wait primed. */
+	readonly isGuidedWait: boolean;
 	/** Best estimate of requests still allowed before the window resets. */
 	readonly predictedRemaining: number;
 	/** Absolute time (ms) the window resets to full. */
@@ -127,7 +124,8 @@ export class BudgetTracker {
 	}
 
 	/**
-	 * Milliseconds to wait before the next request is allowed.
+	 * Milliseconds to wait before the next request is allowed. Rolling over a
+	 * window a guided wait primed clears the pacing reference.
 	 *
 	 * @param now - The current time in ms.
 	 * @returns `0` when a request may go now (unprimed, or the first paced send);
@@ -176,7 +174,8 @@ export class BudgetTracker {
 
 	/**
 	 * The window in force at `now`, opening the next one at full capacity once
-	 * the current window's reset has passed.
+	 * the current window's reset has passed. Rolling over a window a guided
+	 * wait primed clears the pacing reference and the latest reservation.
 	 *
 	 * @param now - The current time in ms.
 	 * @returns The live window, or `undefined` while unprimed.
@@ -185,13 +184,14 @@ export class BudgetTracker {
 		if (this.#window !== undefined && now >= this.#window.resetAt) {
 			const { capacity, windowSeconds } = this.#rolloverWindow;
 			const windowMs = windowSeconds * MS_PER_SECOND;
-			if (this.#window.isGuidedWait === true) {
+			if (this.#window.isGuidedWait) {
 				this.#lastAllowedAt = undefined;
 				this.#latestReservation = undefined;
 			}
 
 			this.#windowToken = {};
 			this.#window = {
+				isGuidedWait: false,
 				predictedRemaining: capacity,
 				resetAt: now + windowMs,
 				spacingMs: windowMs / capacity,

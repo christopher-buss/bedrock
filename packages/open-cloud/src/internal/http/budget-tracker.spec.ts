@@ -1,10 +1,15 @@
 import { describe, it } from "vitest";
 
 import { BudgetTracker } from "./budget-tracker.ts";
-import type { RateLimitWindow } from "./rate-limit-sample.ts";
+import type { RateLimitSample, RateLimitWindow } from "./rate-limit-sample.ts";
 
 const DOCUMENTED_WINDOW = { capacity: 3, windowSeconds: 1 } satisfies RateLimitWindow;
 const REPORTED_WINDOW = { capacity: 2, windowSeconds: 5 } satisfies RateLimitWindow;
+const GUIDED_REFUSAL = {
+	isGuidedWait: true,
+	remaining: 0,
+	resetSeconds: 1,
+} satisfies RateLimitSample;
 
 function reserveAt(tracker: BudgetTracker, times: ReadonlyArray<number>): void {
 	for (const now of times) {
@@ -253,11 +258,21 @@ describe(BudgetTracker, () => {
 		expect(tracker.waitMs(0)).toBe(0);
 	});
 
+	it("should keep spacing from the last send when a reading primed the window", ({ expect }) => {
+		expect.assertions(1);
+
+		const tracker = new BudgetTracker(REPORTED_WINDOW);
+		tracker.reserve(0);
+		tracker.observe({ remaining: 0, resetSeconds: 1 }, 0);
+
+		expect(tracker.waitMs(1000)).toBe(1500);
+	});
+
 	describe("after a guided 429", () => {
 		function refusedAt(now: number): BudgetTracker {
 			const tracker = new BudgetTracker(REPORTED_WINDOW);
 			tracker.reserve(now);
-			tracker.observe({ isGuidedWait: true, remaining: 0, resetSeconds: 1 }, now);
+			tracker.observe(GUIDED_REFUSAL, now);
 			return tracker;
 		}
 
@@ -269,7 +284,7 @@ describe(BudgetTracker, () => {
 			expect(tracker.waitMs(1000)).toBe(0);
 		});
 
-		it("should space sends after the retry one window share apart", ({ expect }) => {
+		it("should space sends after the retry by window length over capacity", ({ expect }) => {
 			expect.assertions(1);
 
 			const tracker = refusedAt(0);
@@ -278,12 +293,24 @@ describe(BudgetTracker, () => {
 			expect(tracker.waitMs(1000)).toBe(2500);
 		});
 
+		it("should keep spacing from the last send across a later window rollover", ({
+			expect,
+		}) => {
+			expect.assertions(1);
+
+			const tracker = refusedAt(0);
+			tracker.waitMs(1000);
+			tracker.reserve(5000);
+
+			expect(tracker.waitMs(6000)).toBe(1500);
+		});
+
 		it("should let each later retry leave as soon as its guided wait ends", ({ expect }) => {
 			expect.assertions(1);
 
 			const tracker = refusedAt(0);
 			tracker.reserve(1000);
-			tracker.observe({ isGuidedWait: true, remaining: 0, resetSeconds: 1 }, 1000);
+			tracker.observe(GUIDED_REFUSAL, 1000);
 
 			expect(tracker.waitMs(2000)).toBe(0);
 		});
@@ -307,23 +334,11 @@ describe(BudgetTracker, () => {
 			const tracker = new BudgetTracker(REPORTED_WINDOW);
 			tracker.reserve(0);
 			const refused = tracker.reserve(0);
-			tracker.observe({ isGuidedWait: true, remaining: 0, resetSeconds: 1 }, 0);
+			tracker.observe(GUIDED_REFUSAL, 0);
 			tracker.waitMs(1000);
 			refused.release();
 
 			expect(tracker.waitMs(1000)).toBe(0);
-		});
-
-		it("should keep spacing from the last send when a reading primed the window", ({
-			expect,
-		}) => {
-			expect.assertions(1);
-
-			const tracker = new BudgetTracker(REPORTED_WINDOW);
-			tracker.reserve(0);
-			tracker.observe({ remaining: 0, resetSeconds: 1 }, 0);
-
-			expect(tracker.waitMs(1000)).toBe(1500);
 		});
 	});
 });
