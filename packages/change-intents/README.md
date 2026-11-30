@@ -47,9 +47,14 @@ rebase, and a base advance adding a catalog consumer. Check signatures, final
 head checks, and the pnpm release plan before restoring the patch rule's
 previous automerge setting.
 
-`tsdown` builds the shipped bundle, so a compatible update receives `patch` like
-a runtime dependency. TypeScript, other build tools, bundled development
-dependencies and unknown version specifications require human review.
+A development dependency's catalog decides its release. Packages in the `build`
+and `runtime` catalogs reach the published output, so a compatible update
+receives `patch` like a runtime dependency. Packages in the `dev`, `docs`,
+`lint`, `script`, `test`, `tsc` and `types` catalogs stay in repository tooling
+and receive `none`. A dependency bundled or inlined into the published output
+belongs in `runtime`, even when it is a development dependency. Other catalogs
+and non-catalog development dependencies other than `tsdown`, `vitest` and
+`@types/*` require human review, as do unknown version specifications.
 Lockfile-only resolution changes and non-catalog overrides retain the existing
 gate coverage behavior; add a human intent when those changes need a release.
 

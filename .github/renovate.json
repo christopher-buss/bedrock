@@ -46,6 +46,23 @@
 			"automerge": true
 		},
 		{
+			"description": "Batch shipped patches apart so their commits read as build",
+			"matchUpdateTypes": ["patch"],
+			"matchIsBreaking": false,
+			"matchDepTypes": [
+				"dependencies",
+				"optionalDependencies",
+				"peerDependencies",
+				"pnpm.catalog.build",
+				"pnpm.catalog.runtime"
+			],
+			"matchPackageNames": ["!@stryker-mutator/**", "!@vitest/eslint-plugin"],
+			"groupName": "shipped patch updates",
+			"groupSlug": "shipped-patch",
+			"semanticCommitType": "build",
+			"automerge": true
+		},
+		{
 			"description": "Pins and digests carry no isBreaking, so match them apart",
 			"matchUpdateTypes": ["pin", "pinDigest", "digest"],
 			"matchPackageNames": ["!@stryker-mutator/**", "!@vitest/eslint-plugin"],

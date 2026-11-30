@@ -465,6 +465,78 @@ describe("change intents", () => {
 		);
 	});
 
+	it.for([
+		{ bump: "patch", catalog: "build" },
+		{ bump: "patch", catalog: "runtime" },
+		{ bump: "none", catalog: "dev" },
+		{ bump: "none", catalog: "docs" },
+		{ bump: "none", catalog: "lint" },
+		{ bump: "none", catalog: "script" },
+		{ bump: "none", catalog: "test" },
+		{ bump: "none", catalog: "tsc" },
+		{ bump: "none", catalog: "types" },
+	])(
+		"should release a development update from the $catalog catalog as $bump",
+		({ bump, catalog }, { expect }) => {
+			expect.hasAssertions();
+
+			const packages = {
+				"packages/core": {
+					name: "core",
+					devDependencies: { tool: `catalog:${catalog}` },
+					version: "0.1.0",
+				},
+			};
+			const plan = planIntents({
+				base: { packages, workspace: { catalogs: { [catalog]: { tool: "1.0.0" } } } },
+				head: { packages, workspace: { catalogs: { [catalog]: { tool: "1.0.1" } } } },
+				humanIntents: [],
+				number: 8,
+				paths: ["pnpm-workspace.yaml"],
+			});
+
+			expect(plan.review).toStrictEqual([]);
+			expect(plan.content).toContain(`"core": ${bump}`);
+		},
+	);
+
+	it("should review a development update from an unclassified catalog", ({ expect }) => {
+		expect.hasAssertions();
+
+		const packages = {
+			"packages/core": {
+				name: "core",
+				devDependencies: { tool: "catalog:roblox" },
+				version: "0.1.0",
+			},
+		};
+
+		expect(
+			planIntents({
+				base: { packages, workspace: { catalogs: { roblox: { tool: "1.0.0" } } } },
+				head: { packages, workspace: { catalogs: { roblox: { tool: "1.0.1" } } } },
+				humanIntents: [],
+				number: 9,
+				paths: ["pnpm-workspace.yaml"],
+			}).review,
+		).toStrictEqual(["core: review tool"]);
+	});
+
+	it("should decline type definition updates without review", ({ expect }) => {
+		expect.hasAssertions();
+
+		function manifest(value: string): Manifest {
+			return { name: "core", devDependencies: { "@types/bun": value }, version: "0.1.0" };
+		}
+
+		const plan = planIntents(dependencyUpdate(manifest("1.4.4"), manifest("1.4.5")));
+
+		expect(plan.review).toStrictEqual([]);
+		expect(plan.content).toBe(
+			'---\n"core": none\n---\n\nUpdate dependencies:\n- @types/bun: 1.4.4 → 1.4.5\n',
+		);
+	});
+
 	it("should release a patch when a bundling build tool changes", ({ expect }) => {
 		expect.hasAssertions();
 

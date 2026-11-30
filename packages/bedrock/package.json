@@ -77,7 +77,7 @@
 		"@types/bun": "catalog:types",
 		"exsolve": "catalog:runtime",
 		"oxc-minify": "catalog:dev",
-		"type-fest": "catalog:types",
+		"type-fest": "catalog:runtime",
 		"typescript": "catalog:tsc",
 		"vitest": "catalog:test"
 	},

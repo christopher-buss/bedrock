@@ -35,3 +35,18 @@ and rebase pilot before unattended updates are enabled.
 
 This extends [ADR-029](029-pnpm-native-versioning.md); version planning,
 fixed-group propagation and publishing remain native pnpm operations.
+
+## Amendment 2026-11-30: Classify development dependencies by catalog
+
+Grouped Renovate patch PRs rarely automerged: most development dependency
+updates required human review, so one tooling bump held back every runtime patch
+in the group.
+
+The pnpm catalog now records release impact. Development dependencies from the
+`build` and `runtime` catalogs receive `patch`; those from `dev`, `docs`,
+`lint`, `script`, `test`, `tsc` and `types` receive `none`. Other catalogs and
+uncatalogued development dependencies keep human review. A development
+dependency bundled or inlined into the published output belongs in `runtime`.
+
+Renovate groups patches to shipped dependencies into their own automerged PR
+committed as `build(deps)`; the remaining patches stay `chore(deps)`.

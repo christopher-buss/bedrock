@@ -107,6 +107,7 @@ catalogs:
     exsolve: 1.2.0
     oxc-parser: 0.158.0
     sade: 1.8.1
+    type-fest: 5.10.0
   script:
     jiti: 2.7.0
     npm-package-arg: 14.0.0
@@ -139,7 +140,6 @@ catalogs:
     "@types/npm-package-arg": 6.1.4
     "@types/semver": 7.8.0
     "@typescript/native-preview": 7.0.0-dev.20260707.2
-    type-fest: 5.10.0
 
 allowBuilds:
   "@parcel/watcher": true

@@ -349,6 +349,9 @@ catalogs:
     sade:
       specifier: 1.8.1
       version: 1.8.1
+    type-fest:
+      specifier: 5.10.0
+      version: 5.10.0
   script:
     jiti:
       specifier: 2.7.0
@@ -437,9 +440,6 @@ catalogs:
     '@typescript/native-preview':
       specifier: 7.0.0-dev.20260707.2
       version: 7.0.0-dev.20260707.2
-    type-fest:
-      specifier: 5.10.0
-      version: 5.10.0
 
 overrides:
   '@typescript-eslint/eslint-plugin': 8.72.2
@@ -822,7 +822,7 @@ importers:
         specifier: catalog:dev
         version: 0.158.0
       type-fest:
-        specifier: catalog:types
+        specifier: catalog:runtime
         version: 5.10.0
       typescript:
         specifier: catalog:tsc
@@ -919,7 +919,7 @@ importers:
         specifier: catalog:dev
         version: 0.158.0
       type-fest:
-        specifier: catalog:types
+        specifier: catalog:runtime
         version: 5.10.0
       typescript:
         specifier: catalog:tsc

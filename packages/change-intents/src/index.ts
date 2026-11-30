@@ -62,10 +62,26 @@ const roles = [
 	"peerDependencies",
 ] as const;
 const collator = new Intl.Collator("en");
+/**
+ * Catalogs whose packages reach the published output, even from
+ * devDependencies.
+ */
+const shippedCatalogs = new Set<string | undefined>(["build", "runtime"]);
+/** Catalogs whose packages stay in repository tooling. */
+const localCatalogs = new Set<string | undefined>([
+	"dev",
+	"docs",
+	"lint",
+	"script",
+	"test",
+	"tsc",
+	"types",
+]);
 type Role = (typeof roles)[number];
 interface Delta {
 	after: string | undefined;
 	before: string | undefined;
+	catalog: string | undefined;
 	dependency: string;
 	role: Role;
 }
@@ -158,15 +174,15 @@ export function parseIntent(content: string): Record<string, string> {
 function effective(
 	snapshot: Snapshot,
 	entry: { dependency: string; value: string | undefined },
-): string | undefined {
+): { catalog: string | undefined; value: string | undefined } {
 	if (entry.value?.startsWith("catalog:") !== true) {
-		return entry.value;
+		return { catalog: undefined, value: entry.value };
 	}
 
 	const catalog = entry.value.slice("catalog:".length);
-	return (catalog === "" ? snapshot.workspace.catalog : snapshot.workspace.catalogs?.[catalog])?.[
-		entry.dependency
-	];
+	const entries =
+		catalog === "" ? snapshot.workspace.catalog : snapshot.workspace.catalogs?.[catalog];
+	return { catalog, value: entries?.[entry.dependency] };
 }
 
 function deltas(input: IntentInput, directory: string): Array<Delta> {
@@ -178,8 +194,14 @@ function deltas(input: IntentInput, directory: string): Array<Delta> {
 		for (const dependency of names) {
 			const previous = effective(input.base, { dependency, value: before[dependency] });
 			const current = effective(input.head, { dependency, value: after[dependency] });
-			if (previous !== current) {
-				result.push({ after: current, before: previous, dependency, role });
+			if (previous.value !== current.value) {
+				result.push({
+					after: current.value,
+					before: previous.value,
+					catalog: current.catalog,
+					dependency,
+					role,
+				});
 			}
 		}
 	}
@@ -235,10 +257,17 @@ function applyDelta(decision: Decision, delta: Delta): void {
 
 	// A bundler builds the shipped output, so its update ships like a runtime
 	// one.
-	const ships = delta.role !== "devDependencies" || update.name === "tsdown";
+	const ships =
+		delta.role !== "devDependencies" ||
+		shippedCatalogs.has(delta.catalog) ||
+		update.name === "tsdown";
+	const local =
+		localCatalogs.has(delta.catalog) ||
+		update.name === "vitest" ||
+		update.name.startsWith("@types/");
 	if (ships) {
 		decision.bump = "patch";
-	} else if (update.name !== "vitest") {
+	} else if (!local) {
 		decision.review.push(`${decision.name}: review ${delta.dependency}`);
 	}
 
