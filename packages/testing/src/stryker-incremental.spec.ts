@@ -155,4 +155,68 @@ describe(sanitizeIncrementalReport, () => {
 			},
 		});
 	});
+
+	it("should drop kills by a test that ran code in a changed source file", ({ expect }) => {
+		expect.assertions(1);
+
+		const result = sanitizeIncrementalReport(
+			report({
+				files: {
+					"src/a.ts": {
+						mutants: [{ id: "1", coveredBy: ["1"], status: "Survived" }],
+						source: "old a",
+					},
+					"src/b.ts": {
+						mutants: [{ id: "2", killedBy: ["3"], status: "Killed" }],
+						source: "old b",
+					},
+					"src/c.ts": {
+						mutants: [
+							{ id: "3", killedBy: ["1"], status: "Killed" },
+							{ id: "4", killedBy: ["2", "3"], status: "Killed" },
+							{ id: "5", killedBy: ["2"], status: "Killed" },
+							{ id: "6", coveredBy: ["3"], status: "Survived" },
+						],
+						source: "c",
+					},
+				},
+			}),
+			onDisk({ "src/a.spec.ts": "it('should a')", "src/a.ts": "new a", "src/c.ts": "c" }),
+		);
+
+		expect(result.files).toStrictEqual({
+			"src/a.ts": {
+				mutants: [{ id: "1", coveredBy: ["1"], status: "Survived" }],
+				source: "old a",
+			},
+			"src/b.ts": { mutants: [], source: "old b" },
+			"src/c.ts": {
+				mutants: [
+					{ id: "5", killedBy: ["2"], status: "Killed" },
+					{ id: "6", coveredBy: ["3"], status: "Survived" },
+				],
+				source: "c",
+			},
+		});
+	});
+
+	it("should keep kills when the covering source file is unchanged", ({ expect }) => {
+		expect.assertions(1);
+
+		const input = report({
+			files: {
+				"src/a.ts": {
+					mutants: [{ id: "1", coveredBy: ["1"], killedBy: ["1"], status: "Killed" }],
+					source: "a",
+				},
+			},
+		});
+
+		expect(
+			sanitizeIncrementalReport(
+				input,
+				onDisk({ "src/a.spec.ts": "it('should a')", "src/a.ts": "a" }),
+			),
+		).toStrictEqual(input);
+	});
 });

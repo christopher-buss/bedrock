@@ -1,5 +1,9 @@
 /** A mutant as the Stryker incremental report stores it. */
 export interface IncrementalMutant {
+	/** Ids of the tests that ran the mutant's code. */
+	readonly coveredBy?: ReadonlyArray<string>;
+	/** Ids of the tests that killed the mutant. */
+	readonly killedBy?: ReadonlyArray<string>;
 	readonly [key: string]: unknown;
 	/** Final status, for example `Killed`, `Survived` or `Timeout`. */
 	readonly status: string;
@@ -12,6 +16,8 @@ export interface IncrementalFile {
 	/** The results stored for the file's mutants. */
 	readonly mutants: ReadonlyArray<IncrementalMutant>;
 	readonly [key: string]: unknown;
+	/** The file content when the report was written. */
+	readonly source?: string;
 }
 
 /** A test file in the Stryker incremental report. */
@@ -60,6 +66,12 @@ export function parseIncrementalReport(content: string): IncrementalReport | und
  * Mutants that timed out, or were killed by a test timeout, are dropped too:
  * that result depends on machine load, not on the mutant.
  *
+ * A killed mutant is also dropped when a test that killed it ran code in a
+ * source file that changed or is gone: the change can mask the kill. A test
+ * that never ran code in the changed file cannot be affected through it, so
+ * its kills stay. Test ids are only unique within one report, so they are
+ * read from this report alone, before any test file is dropped.
+ *
  * @param report - The parsed incremental report.
  * @param readCurrent - Reads a package-relative file, or `undefined` when it
  *   does not exist.
@@ -69,9 +81,12 @@ export function sanitizeIncrementalReport(
 	report: IncrementalReport,
 	readCurrent: (relativePath: string) => string | undefined,
 ): IncrementalReport {
+	const suspect = testsInChangedSources(report, readCurrent);
 	const files = Object.fromEntries(
 		Object.entries(report.files).map(([name, file]) => {
-			const mutants = file.mutants.filter((mutant) => !isLoadInduced(mutant));
+			const mutants = file.mutants.filter((mutant) => {
+				return !isLoadInduced(mutant) && !isKilledBySuspect(mutant, suspect);
+			});
 			return [name, { ...file, mutants }];
 		}),
 	);
@@ -93,6 +108,47 @@ function isIncrementalReport(value: JSONValue): value is IncrementalReport & JSO
 	}
 
 	return typeof value["files"] === "object" && !!value["files"];
+}
+
+function addAll(target: Set<string>, ids: ReadonlyArray<string> | undefined): void {
+	if (ids === undefined) {
+		return;
+	}
+
+	for (const id of ids) {
+		target.add(id);
+	}
+}
+
+/**
+ * Collects the ids of every test that ran code in a source file whose stored
+ * content no longer matches the disk.
+ *
+ * @param report - The parsed incremental report.
+ * @param readCurrent - Reads a package-relative file.
+ * @returns The test ids, as this report numbers them.
+ */
+function testsInChangedSources(
+	report: IncrementalReport,
+	readCurrent: (relativePath: string) => string | undefined,
+): Set<string> {
+	const ids = new Set<string>();
+	for (const [name, file] of Object.entries(report.files)) {
+		if (readCurrent(name) === file.source) {
+			continue;
+		}
+
+		for (const mutant of file.mutants) {
+			addAll(ids, mutant.coveredBy);
+			addAll(ids, mutant.killedBy);
+		}
+	}
+
+	return ids;
+}
+
+function isKilledBySuspect(mutant: IncrementalMutant, suspect: ReadonlySet<string>): boolean {
+	return mutant.killedBy?.some((id) => suspect.has(id)) === true;
 }
 
 function isLoadInduced(mutant: IncrementalMutant): boolean {
