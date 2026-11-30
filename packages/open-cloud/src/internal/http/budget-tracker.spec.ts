@@ -299,6 +299,21 @@ describe(BudgetTracker, () => {
 			expect(tracker.waitMs(1000)).toBe(0);
 		});
 
+		it("should not restore an earlier send as the pacing clock when the refused send is released after the wait ends", ({
+			expect,
+		}) => {
+			expect.assertions(1);
+
+			const tracker = new BudgetTracker(REPORTED_WINDOW);
+			tracker.reserve(0);
+			const refused = tracker.reserve(0);
+			tracker.observe({ isGuidedWait: true, remaining: 0, resetSeconds: 1 }, 0);
+			tracker.waitMs(1000);
+			refused.release();
+
+			expect(tracker.waitMs(1000)).toBe(0);
+		});
+
 		it("should keep spacing from the last send when a reading primed the window", ({
 			expect,
 		}) => {

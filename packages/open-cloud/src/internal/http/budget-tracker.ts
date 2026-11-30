@@ -187,6 +187,7 @@ export class BudgetTracker {
 			const windowMs = windowSeconds * MS_PER_SECOND;
 			if (this.#window.isGuidedWait === true) {
 				this.#lastAllowedAt = undefined;
+				this.#latestReservation = undefined;
 			}
 
 			this.#windowToken = {};
