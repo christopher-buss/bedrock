@@ -8,14 +8,14 @@ import process from "node:process";
  * A patch keyed to `name@version` stops applying when that version changes,
  * and pnpm then refuses to write the lockfile. Inside the grouped patch PR
  * that one failure blocks every other update, so each version-pinned patched
- * package must be excluded from the `all-patch` group rules and listed in the
+ * package must be excluded from the grouped patch rules and listed in the
  * rule that gives it its own PR. Lists may use globs, so a family released
  * in lockstep (exact peer dependencies) stays in one PR with its unpatched
  * members.
  */
 
 const PATCHED_RULE = "Patched dependencies";
-const GROUP_SLUG = "all-patch";
+const GROUP_SLUGS = new Set(["all-patch", "shipped-patch"]);
 
 interface Rule {
 	description: string;
@@ -74,9 +74,11 @@ if (patchedRule === undefined) {
 	compare(`"${PATCHED_RULE}" rule`, patchedRule.names);
 }
 
-const groupRules = rules.filter((rule) => rule.groupSlug === GROUP_SLUG);
-if (groupRules.length === 0) {
-	errors.push(`no package rule with groupSlug "${GROUP_SLUG}"`);
+const groupRules = rules.filter((rule) => GROUP_SLUGS.has(rule.groupSlug ?? ""));
+for (const slug of GROUP_SLUGS) {
+	if (groupRules.every((rule) => rule.groupSlug !== slug)) {
+		errors.push(`no package rule with groupSlug "${slug}"`);
+	}
 }
 
 for (const rule of groupRules) {
