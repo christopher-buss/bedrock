@@ -8,8 +8,9 @@ import { expectValid, getValidator, loadFixture } from "./_helpers.ts";
 // Submit/get captures recorded 2026-05-12 (whole-second timeout) and
 // 2026-11-30 (fractional timeout, via
 // `scripts/probe-luau-execution-tasks.ts submit 5.5s`) at apis.roblox.com.
-// Universe/place/version ids are 123/456/789, with placeholder session/task
-// ids; their original field presence, timestamps and output are preserved.
+// Universe/place/version ids are 123/456/789 and the user id is 111, with
+// placeholder session/task ids; their original field presence, timestamps and
+// output are preserved.
 
 describe("luau-execution-tasks fixtures", () => {
 	it.for([
@@ -39,7 +40,7 @@ describe("luau-execution-tasks fixtures", () => {
 			assert(result.success);
 
 			expect(result.data.state).toBe("PROCESSING");
-			expect(result.data.user).toBe("1910140");
+			expect(result.data.user).toBe("111");
 			expect(result.data.timeoutSeconds).toBe(60);
 			expect(result.data.createdAt).toBeUndefined();
 			expect(result.data.updatedAt).toBeUndefined();
