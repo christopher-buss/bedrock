@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { availableParallelism, tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import process from "node:process";
@@ -41,7 +41,7 @@ async function runWithoutBudgetAsync({
 }
 
 function withScratch<T>(prefix: string, run: (directory: string) => T): T {
-	const scratch = mkdtempSync(join(tmpdir(), prefix));
+	const scratch = realpathSync(mkdtempSync(join(tmpdir(), prefix)));
 	try {
 		return run(scratch);
 	} finally {
@@ -279,7 +279,7 @@ describe("stryker on Bun", () => {
 		expect.assertions(3);
 
 		const errors = vi.spyOn(console, "error").mockImplementation(() => {});
-		const scratch = mkdtempSync(join(tmpdir(), "stryker node package "));
+		const scratch = realpathSync(mkdtempSync(join(tmpdir(), "stryker node package ")));
 		onTestFinished(() => {
 			errors.mockRestore();
 			rmSync(scratch, { force: true, recursive: true });
