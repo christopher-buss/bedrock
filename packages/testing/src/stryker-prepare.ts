@@ -14,6 +14,12 @@ import { parseWorktreeList, scoreSeedReport } from "./stryker-seed.ts";
 const INCREMENTAL_REPORT = join("reports", "stryker-incremental.json");
 const SUPPORT_FILE = join("reports", "stryker-support.json");
 
+interface SiblingReport {
+	readonly content: string;
+	readonly root: string;
+	readonly score: number;
+}
+
 /**
  * Reads a text file, treating any failure as absence.
  *
@@ -175,12 +181,8 @@ async function findBestSiblingAsync({
 	readonly packagePath: string;
 	readonly readCurrent: (relativePath: string) => string | undefined;
 	readonly roots: ReadonlyArray<string>;
-}): Promise<
-	undefined | { readonly content: string; readonly root: string; readonly score: number }
-> {
-	let best:
-		| undefined
-		| { readonly content: string; readonly root: string; readonly score: number };
+}): Promise<SiblingReport | undefined> {
+	let best: SiblingReport | undefined;
 	for (const root of roots) {
 		const sibling = await readSiblingReportAsync(join(root, packagePath, INCREMENTAL_REPORT));
 		if (sibling === undefined) {
