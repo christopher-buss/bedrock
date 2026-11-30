@@ -10,7 +10,7 @@ import {
 } from "./stryker-prepare.ts";
 import {
 	fingerprintSupportInputs,
-	isSupportInput,
+	selectSupportInputs,
 	supportForceReason,
 	type SupportInput,
 } from "./stryker-support.ts";
@@ -119,7 +119,7 @@ async function collectSupportInputsAsync(
 	packageDirectory: string,
 	workspaceRoot: string,
 ): Promise<Array<SupportInput>> {
-	const inputs = await readTreeAsync(packageDirectory, isSupportInput);
+	const inputs = selectSupportInputs(await readTreeAsync(packageDirectory, () => true));
 	for (const source of SHARED_SOURCES) {
 		const files = await readTreeAsync(join(workspaceRoot, source), (path) => {
 			return !SPEC_FILE.test(path);

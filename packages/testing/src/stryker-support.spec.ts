@@ -1,6 +1,11 @@
 import { describe, it } from "vitest";
 
-import { fingerprintSupportInputs, isSupportInput, supportForceReason } from "./stryker-support.ts";
+import {
+	fingerprintSupportInputs,
+	isSupportInput,
+	selectSupportInputs,
+	supportForceReason,
+} from "./stryker-support.ts";
 
 describe(isSupportInput, () => {
 	it.for([
@@ -27,6 +32,80 @@ describe(isSupportInput, () => {
 			expect(isSupportInput(path)).toBeFalse();
 		},
 	);
+});
+
+const encoder = new TextEncoder();
+
+describe(selectSupportInputs, () => {
+	function paths(files: ReadonlyArray<{ content: string; path: string }>): Array<string> {
+		return selectSupportInputs(files).map(({ path }) => path);
+	}
+
+	it.for([
+		'import { a } from "../tests/fixture.spec.ts";',
+		"import { a } from '../tests/fixture.spec.js';",
+		'export { a } from "../tests/fixture.spec";',
+		'import {\n\ta,\n} from\n"./fixture.spec.ts";',
+	])("should keep a spec that another file imports via %s", (importer, { expect }) => {
+		expect.assertions(1);
+
+		expect(
+			paths([
+				{ content: "helper", path: "tests/fixture.spec.ts" },
+				{ content: importer, path: "src/a.spec.ts" },
+			]),
+		).toStrictEqual(["tests/fixture.spec.ts"]);
+	});
+
+	it.for([
+		'import { a } from "../tests/other-fixture.spec.ts";',
+		'import { a } from "../tests/fixture.spec.tsx";',
+		'import { a } from "../tests/fixture.ts";',
+		"const name = 'fixture.spec.ts';",
+		"const source = '../tests/fixture.spec.ts';",
+		"data_from '../tests/fixture.spec.ts'",
+	])("should drop a spec that no file imports, given %s", (importer, { expect }) => {
+		expect.assertions(1);
+
+		expect(
+			paths([
+				{ content: "helper", path: "tests/fixture.spec.ts" },
+				{ content: importer, path: "src/a.spec.ts" },
+			]),
+		).toStrictEqual([]);
+	});
+
+	it("should read importers given as bytes", ({ expect }) => {
+		expect.assertions(1);
+
+		const importer = encoder.encode('import "./x"; import { a } from "./b.test";');
+
+		expect(
+			selectSupportInputs([
+				{ content: "helper", path: "src/b.test.ts" },
+				{ content: importer, path: "src/a.ts" },
+			]).map(({ path }) => path),
+		).toStrictEqual(["src/b.test.ts"]);
+	});
+
+	it("should not count a spec that names itself", ({ expect }) => {
+		expect.assertions(1);
+
+		expect(
+			paths([{ content: 'export { a } from "./a.spec.ts";', path: "src/a.spec.ts" }]),
+		).toStrictEqual([]);
+	});
+
+	it("should keep support inputs and drop mutate targets, even imported ones", ({ expect }) => {
+		expect.assertions(1);
+
+		expect(
+			paths([
+				{ content: "x", path: "src/index.ts" },
+				{ content: 'import { a } from "../src/index.ts";', path: "tests/helpers/fake.ts" },
+			]),
+		).toStrictEqual(["tests/helpers/fake.ts"]);
+	});
 });
 
 describe(fingerprintSupportInputs, () => {

@@ -9,6 +9,7 @@ export interface SupportInput {
 }
 
 const collator = new Intl.Collator("en");
+const decoder = new TextDecoder();
 const RUNTIME_SPEC = /\.(?:spec|test)\.ts$/;
 const NOT_MUTATED = /\.(?:spec|spec-d|test|d)\.ts$/;
 
@@ -49,6 +50,34 @@ export function isSupportInput(relativePath: string): boolean {
 		!relativePath.endsWith(".ts") ||
 		NOT_MUTATED.test(relativePath)
 	);
+}
+
+/**
+ * Picks the files that feed the fingerprint: every support input, plus each
+ * spec-named file that another file imports. Vitest may not collect such a
+ * file, so Stryker does not track it as a test, but its content still decides
+ * which mutants the importing specs kill.
+ *
+ * @param files - Every package file, keyed by package-relative path.
+ * @returns The files to fingerprint.
+ */
+export function selectSupportInputs(files: ReadonlyArray<SupportInput>): Array<SupportInput> {
+	const texts = files.map(({ content, path }) => {
+		return { path, text: typeof content === "string" ? content : decoder.decode(content) };
+	});
+	return files.filter(({ path }) => {
+		if (isSupportInput(path)) {
+			return true;
+		}
+
+		if (!RUNTIME_SPEC.test(path)) {
+			return false;
+		}
+
+		const stem = RegExp.escape(path.slice(path.lastIndexOf("/") + 1, -".ts".length));
+		const specifier = new RegExp(String.raw`\bfrom\s*["'](?:[^"']*/)?${stem}(?:\.[jt]s)?["']`);
+		return texts.some((file) => file.path !== path && specifier.test(file.text));
+	});
 }
 
 /**

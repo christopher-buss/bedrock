@@ -143,6 +143,47 @@ describe(planSupportForceAsync, () => {
 		});
 	});
 
+	it("should force when a spec-named helper that a spec imports changes", async ({
+		expect,
+		onTestFinished,
+	}) => {
+		expect.assertions(1);
+
+		const workspace = makeWorkspace(onTestFinished);
+		workspace.write("packages/foo/tests/fixture.spec.ts", "helper");
+		workspace.write(
+			"packages/foo/src/a.spec.ts",
+			'import { a } from "../tests/fixture.spec.ts";',
+		);
+		await completeRunAsync(workspace);
+		workspace.write("packages/foo/tests/fixture.spec.ts", "changed");
+
+		await expect(planSupportForceAsync(workspace)).resolves.toMatchObject({
+			reason: "test inputs changed",
+		});
+	});
+
+	it("should not force when a spec that no file imports changes", async ({
+		expect,
+		onTestFinished,
+	}) => {
+		expect.assertions(1);
+
+		const workspace = makeWorkspace(onTestFinished);
+		workspace.write("packages/foo/tests/fixture.spec.ts", "helper");
+		workspace.write(
+			"packages/foo/src/a.spec.ts",
+			'import { a } from "../tests/fixture.spec.ts";',
+		);
+		workspace.write("packages/foo/src/b.spec.ts", "spec");
+		await completeRunAsync(workspace);
+		workspace.write("packages/foo/src/b.spec.ts", "changed");
+
+		await expect(planSupportForceAsync(workspace)).resolves.toMatchObject({
+			reason: undefined,
+		});
+	});
+
 	it.for<[string, string]>([
 		["packages/foo/tests/helpers/fake.ts", "packages/foo/tests/helpers/moved.ts"],
 		["packages/testing/src/stryker.ts", "packages/testing/src/moved.ts"],
