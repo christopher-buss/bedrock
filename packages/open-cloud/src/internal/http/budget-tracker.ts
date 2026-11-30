@@ -17,6 +17,11 @@ export interface BudgetReservation {
 
 /** Live window state for one scope: budget left and when it resets. */
 interface WindowState {
+	/**
+	 * `true` for a window a 429's guided wait primed. When it resets, the next
+	 * send leaves at once and later sends are spaced from it.
+	 */
+	readonly isGuidedWait?: boolean;
 	/** Best estimate of requests still allowed before the window resets. */
 	readonly predictedRemaining: number;
 	/** Absolute time (ms) the window resets to full. */
@@ -44,7 +49,8 @@ interface WindowState {
  * opens holding the scope's capacity: the last capacity a response reported,
  * or the operation's documented one. Requests queued behind a reset are
  * admitted at that capacity per window, spaced one window-length divided by
- * capacity apart.
+ * capacity apart. A window a 429's guided wait primed hands over without
+ * spacing: the first send after its reset leaves at once.
  */
 export class BudgetTracker {
 	/** Time (ms) the most recent request was allowed out, for spacing. */
@@ -83,6 +89,7 @@ export class BudgetTracker {
 		this.#rolloverWindow = sample.window ?? this.#rolloverWindow;
 		this.#windowToken = {};
 		this.#window = {
+			isGuidedWait: sample.isGuidedWait === true,
 			predictedRemaining: sample.remaining,
 			resetAt: now + sample.resetSeconds * MS_PER_SECOND,
 		};
@@ -96,11 +103,11 @@ export class BudgetTracker {
 	 * @returns The reservation, to release if the request is not sent.
 	 */
 	public reserve(now: number): BudgetReservation {
+		const window = this.#windowAt(now);
 		const previousAllowedAt = this.#lastAllowedAt;
 		this.#lastAllowedAt = now;
 		const reservation = {};
 		this.#latestReservation = reservation;
-		const window = this.#windowAt(now);
 		if (window !== undefined) {
 			this.#window = { ...window, predictedRemaining: window.predictedRemaining - 1 };
 		}
@@ -178,6 +185,10 @@ export class BudgetTracker {
 		if (this.#window !== undefined && now >= this.#window.resetAt) {
 			const { capacity, windowSeconds } = this.#rolloverWindow;
 			const windowMs = windowSeconds * MS_PER_SECOND;
+			if (this.#window.isGuidedWait === true) {
+				this.#lastAllowedAt = undefined;
+			}
+
 			this.#windowToken = {};
 			this.#window = {
 				predictedRemaining: capacity,

@@ -14,6 +14,11 @@ export interface RateLimitWindow {
  */
 export interface RateLimitSample {
 	/**
+	 * `true` when the reading came from a 429's guided wait: the server asked
+	 * for that wait alone, so the first send once it ends is not spaced.
+	 */
+	readonly isGuidedWait?: boolean;
+	/**
 	 * Requests still allowed in the current window (the most-constrained one).
 	 */
 	readonly remaining: number;

@@ -232,6 +232,36 @@ describe(LuauExecutionClient, () => {
 	});
 
 	describe("tasks.submit at head", () => {
+		it("should retry a short guided 429 as soon as its wait ends", async ({ expect }) => {
+			expect.assertions(3);
+
+			const clock = createFakeClock();
+			const httpClient = createFakeHttpClient()
+				.mockError(
+					new RateLimitError("Too many tasks", {
+						details: { code: "RESOURCE_EXHAUSTED" },
+						remaining: 3,
+						retryAfterSeconds: 1,
+					}),
+				)
+				.mockResponse({ body: validInProgressTaskBody(), status: 200 });
+			const client = new LuauExecutionClient({
+				credential: { apiKey: "test-key", kind: "apiKey" },
+				httpClient,
+				sleep: clock.sleep,
+			});
+
+			const result = await client.tasks.submit({
+				placeId: "456",
+				script: "return 1",
+				universeId: "123",
+			});
+
+			expect(result.success).toBeTrue();
+			expect(clock.waits).toStrictEqual([1000]);
+			expect(httpClient.requests).toHaveLength(2);
+		});
+
 		it("should not lock out submits after a long 429 that names capacity blockers", async ({
 			expect,
 		}) => {
@@ -1055,7 +1085,7 @@ describe(LuauExecutionClient, () => {
 			assert(result.success);
 
 			expect(result.data.state).toBe("QUEUED");
-			expect(waits).toStrictEqual([5000, 7000]);
+			expect(waits).toStrictEqual([5000]);
 		});
 
 		it("should refuse a server retry delay beyond the request deadline", async ({ expect }) => {
@@ -1156,7 +1186,7 @@ describe(LuauExecutionClient, () => {
 				},
 			});
 
-			expect(waits).toStrictEqual([7000, 5000]);
+			expect(waits).toStrictEqual([7000]);
 		});
 
 		it("should retry immediately when Retry-After is zero", async ({ expect }) => {
@@ -1170,7 +1200,7 @@ describe(LuauExecutionClient, () => {
 				},
 			});
 
-			expect(waits).toStrictEqual([0, 12_000]);
+			expect(waits).toStrictEqual([0]);
 		});
 
 		it("should wait for a later quota reset when the request quota is exhausted", async ({

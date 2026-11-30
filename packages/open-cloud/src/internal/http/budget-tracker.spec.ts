@@ -4,6 +4,7 @@ import { BudgetTracker } from "./budget-tracker.ts";
 import type { RateLimitWindow } from "./rate-limit-sample.ts";
 
 const DOCUMENTED_WINDOW = { capacity: 3, windowSeconds: 1 } satisfies RateLimitWindow;
+const REPORTED_WINDOW = { capacity: 2, windowSeconds: 5 } satisfies RateLimitWindow;
 
 function reserveAt(tracker: BudgetTracker, times: ReadonlyArray<number>): void {
 	for (const now of times) {
@@ -250,5 +251,64 @@ describe(BudgetTracker, () => {
 		tracker.reserve(0).release();
 
 		expect(tracker.waitMs(0)).toBe(0);
+	});
+
+	describe("after a guided 429", () => {
+		function refusedAt(now: number): BudgetTracker {
+			const tracker = new BudgetTracker(REPORTED_WINDOW);
+			tracker.reserve(now);
+			tracker.observe({ isGuidedWait: true, remaining: 0, resetSeconds: 1 }, now);
+			return tracker;
+		}
+
+		it("should let the retry leave as soon as the guided wait ends", ({ expect }) => {
+			expect.assertions(1);
+
+			const tracker = refusedAt(0);
+
+			expect(tracker.waitMs(1000)).toBe(0);
+		});
+
+		it("should space sends after the retry one window share apart", ({ expect }) => {
+			expect.assertions(1);
+
+			const tracker = refusedAt(0);
+			tracker.reserve(1000);
+
+			expect(tracker.waitMs(1000)).toBe(2500);
+		});
+
+		it("should let each later retry leave as soon as its guided wait ends", ({ expect }) => {
+			expect.assertions(1);
+
+			const tracker = refusedAt(0);
+			tracker.reserve(1000);
+			tracker.observe({ isGuidedWait: true, remaining: 0, resetSeconds: 1 }, 1000);
+
+			expect(tracker.waitMs(2000)).toBe(0);
+		});
+
+		it("should not restore the refused send as the pacing clock when the retry is released", ({
+			expect,
+		}) => {
+			expect.assertions(1);
+
+			const tracker = refusedAt(0);
+			tracker.reserve(1000).release();
+
+			expect(tracker.waitMs(1000)).toBe(0);
+		});
+
+		it("should keep spacing from the last send when a reading primed the window", ({
+			expect,
+		}) => {
+			expect.assertions(1);
+
+			const tracker = new BudgetTracker(REPORTED_WINDOW);
+			tracker.reserve(0);
+			tracker.observe({ remaining: 0, resetSeconds: 1 }, 0);
+
+			expect(tracker.waitMs(1000)).toBe(1500);
+		});
 	});
 });
