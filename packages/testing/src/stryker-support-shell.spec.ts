@@ -4,6 +4,7 @@ import {
 	mkdtempSync,
 	renameSync,
 	rmSync,
+	statSync,
 	utimesSync,
 	writeFileSync,
 } from "node:fs";
@@ -12,6 +13,8 @@ import { dirname, join } from "node:path";
 import { describe, it, type TestContext } from "vitest";
 
 import { planSupportForceAsync } from "./stryker-support-shell.ts";
+
+const PAST = new Date("2000-01-01T00:00:00Z");
 
 interface Workspace {
 	readonly packageDirectory: string;
@@ -169,6 +172,39 @@ describe(planSupportForceAsync, () => {
 		await expect(planSupportForceAsync(workspace)).resolves.toMatchObject({
 			reason: "no stored test-input fingerprint",
 		});
+	});
+
+	it("should leave the fingerprint alone when a later run did not rewrite the report", async ({
+		expect,
+		onTestFinished,
+	}) => {
+		expect.assertions(1);
+
+		const workspace = makeWorkspace(onTestFinished);
+		await completeRunAsync(workspace);
+		const supportPath = join(workspace.packageDirectory, "reports", "stryker-support.json");
+		utimesSync(supportPath, PAST, PAST);
+		const plan = await planSupportForceAsync(workspace);
+		await plan.recordAsync();
+
+		expect(statSync(supportPath).mtimeMs).toBe(PAST.getTime());
+	});
+
+	it("should leave the fingerprint alone when a later run deleted the report", async ({
+		expect,
+		onTestFinished,
+	}) => {
+		expect.assertions(1);
+
+		const workspace = makeWorkspace(onTestFinished);
+		await completeRunAsync(workspace);
+		const supportPath = join(workspace.packageDirectory, "reports", "stryker-support.json");
+		utimesSync(supportPath, PAST, PAST);
+		const plan = await planSupportForceAsync(workspace);
+		rmSync(join(workspace.packageDirectory, "reports", "stryker-incremental.json"));
+		await plan.recordAsync();
+
+		expect(statSync(supportPath).mtimeMs).toBe(PAST.getTime());
 	});
 
 	it.for([
