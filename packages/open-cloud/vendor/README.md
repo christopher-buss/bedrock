@@ -101,9 +101,10 @@ Active patches as of 2026-11-30:
    as `5.500s`) and a whole-second timeout without decimals. The schema
    declares `format: "duration"`, which ajv-formats reads as ISO 8601.
    Verified 2026-11-28 with
-   `packages/open-cloud/scripts/probe-luau-execution-tasks.ts timeouts`;
-   `tests/fixtures/luau-execution-tasks/*-fractional-timeout.json` keep
-   the bodies of a `5.5s` submit.
+   `packages/open-cloud/scripts/probe-luau-execution-tasks.ts timeouts`.
+   `tests/fixtures/luau-execution-tasks/*-fractional-timeout.json` were
+   captured 2026-11-30 with
+   `packages/open-cloud/scripts/probe-luau-execution-tasks.ts submit 5.5s`.
 
 When a patched section is fixed upstream, the next `refresh-openapi`
 will fail with the obsolete patch's description. Remove the

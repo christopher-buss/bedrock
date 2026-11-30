@@ -6,7 +6,8 @@ import { expectValid, getValidator, loadFixture } from "./_helpers.ts";
 // cspell:ignore HXYZ
 
 // Submit/get captures recorded 2026-05-12 (whole-second timeout) and
-// 2026-11-30 (fractional timeout) at apis.roblox.com.
+// 2026-11-30 (fractional timeout, via
+// `scripts/probe-luau-execution-tasks.ts submit 5.5s`) at apis.roblox.com.
 // Universe/place/version ids are 123/456/789, with placeholder session/task
 // ids; their original field presence, timestamps and output are preserved.
 
