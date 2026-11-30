@@ -1,11 +1,45 @@
-import { describe, it } from "vitest";
+import { assert, describe, it } from "vitest";
 
+import { isRecord } from "#src/internal/utils/is-record";
 import {
 	forbidReadOnlyProperties,
 	getAjv,
+	getOpenApiDocument,
 	listDeprecatedMultipartFields,
 	listDeprecatedPropertyNames,
 } from "./_helpers.ts";
+
+const DEVELOPER_PRODUCT_ROUTE =
+	"/developer-products/v2/universes/{universeId}/developer-products/{productId}";
+
+/**
+ * Returns one field of the developer-product PATCH multipart body, as
+ * stored in the cached vendored document, so a test can change it in
+ * place.
+ *
+ * @param name - Wire name of the field in the multipart body.
+ * @returns The field's schema node.
+ */
+function developerProductPatchField(name: string): Record<string, unknown> {
+	let node: unknown = getOpenApiDocument();
+	for (const key of [
+		"paths",
+		DEVELOPER_PRODUCT_ROUTE,
+		"patch",
+		"requestBody",
+		"content",
+		"multipart/form-data",
+		"schema",
+		"properties",
+		name,
+	]) {
+		assert(isRecord(node), `no node above ${key}`);
+		node = node[key];
+	}
+
+	assert(isRecord(node), `no multipart field ${name}`);
+	return node;
+}
 
 describe(listDeprecatedPropertyNames, () => {
 	it("should list deprecated component properties without including active fields", ({
@@ -18,6 +52,25 @@ describe(listDeprecatedPropertyNames, () => {
 });
 
 describe(listDeprecatedMultipartFields, () => {
+	it("should list deprecated properties on the selected multipart operation", ({
+		expect,
+		onTestFinished,
+	}) => {
+		// No multipart body in the vendored spec marks a field deprecated,
+		// so flag one in the cached document for this test only.
+		expect.assertions(1);
+
+		const field = developerProductPatchField("description");
+		field["deprecated"] = true;
+		onTestFinished(() => {
+			delete field["deprecated"];
+		});
+
+		expect(listDeprecatedMultipartFields(DEVELOPER_PRODUCT_ROUTE, "patch")).toStrictEqual([
+			"description",
+		]);
+	});
+
 	it("should list no fields for a multipart operation whose deprecated fields upstream removed", ({
 		expect,
 	}) => {
@@ -26,12 +79,7 @@ describe(listDeprecatedMultipartFields, () => {
 		// in the spec marks a field deprecated any more.
 		expect.assertions(1);
 
-		expect(
-			listDeprecatedMultipartFields(
-				"/developer-products/v2/universes/{universeId}/developer-products/{productId}",
-				"patch",
-			),
-		).toStrictEqual([]);
+		expect(listDeprecatedMultipartFields(DEVELOPER_PRODUCT_ROUTE, "patch")).toStrictEqual([]);
 	});
 });
 
