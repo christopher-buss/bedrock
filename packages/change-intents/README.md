@@ -48,10 +48,11 @@ head checks, and the pnpm release plan before restoring the patch rule's
 previous automerge setting.
 
 `tsdown` builds the shipped bundle, so a compatible update receives `patch` like
-a runtime dependency. TypeScript, other build tools, bundled development
-dependencies and unknown version specifications require human review.
-Lockfile-only resolution changes and non-catalog overrides retain the existing
-gate coverage behavior; add a human intent when those changes need a release.
+a runtime dependency. `vitest` and `@types/*` development updates receive
+`none`. TypeScript, other build tools, bundled development dependencies and
+unknown version specifications require human review. Lockfile-only resolution
+changes and non-catalog overrides retain the existing gate coverage behavior;
+add a human intent when those changes need a release.
 
 ## Recover and roll back
 

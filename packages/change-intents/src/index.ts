@@ -238,7 +238,7 @@ function applyDelta(decision: Decision, delta: Delta): void {
 	const ships = delta.role !== "devDependencies" || update.name === "tsdown";
 	if (ships) {
 		decision.bump = "patch";
-	} else if (update.name !== "vitest") {
+	} else if (update.name !== "vitest" && !update.name.startsWith("@types/")) {
 		decision.review.push(`${decision.name}: review ${delta.dependency}`);
 	}
 

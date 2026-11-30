@@ -465,6 +465,21 @@ describe("change intents", () => {
 		);
 	});
 
+	it("should decline type definition updates without review", ({ expect }) => {
+		expect.hasAssertions();
+
+		function manifest(value: string): Manifest {
+			return { name: "core", devDependencies: { "@types/bun": value }, version: "0.1.0" };
+		}
+
+		const plan = planIntents(dependencyUpdate(manifest("1.4.4"), manifest("1.4.5")));
+
+		expect(plan.review).toStrictEqual([]);
+		expect(plan.content).toBe(
+			'---\n"core": none\n---\n\nUpdate dependencies:\n- @types/bun: 1.4.4 → 1.4.5\n',
+		);
+	});
+
 	it("should release a patch when a bundling build tool changes", ({ expect }) => {
 		expect.hasAssertions();
 
