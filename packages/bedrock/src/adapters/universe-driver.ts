@@ -49,7 +49,7 @@ export interface UniverseDriverDeps {
 	/**
 	 * Assets client and file reader that upload and set the experience icon.
 	 * A config that declares `universe.icon` fails without them.
-	 * @since unreleased
+	 * @since 0.5.2
 	 */
 	readonly icon?: {
 		/** Configured assets client from `@bedrock-rbx/ocale/assets`. */

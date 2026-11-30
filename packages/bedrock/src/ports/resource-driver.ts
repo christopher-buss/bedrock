@@ -52,7 +52,7 @@ export interface ResourceApplyContext {
 	/**
 	 * Called with the image asset ID when an icon the apply uploaded is still
 	 * under moderation review. Only the place and universe Kinds call it.
-	 * @since unreleased
+	 * @since 0.5.2
 	 */
 	readonly onIconPendingModeration?: (iconAssetId: RobloxAssetId) => void;
 	/**

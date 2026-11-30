@@ -66,7 +66,7 @@ export interface PlaceDriverDeps {
 	 * Assets client that uploads and sets the place icon, and universes
 	 * client that reads the universe owner the image is created as. A place
 	 * that declares `icon` fails without them.
-	 * @since unreleased
+	 * @since 0.5.2
 	 */
 	readonly icon?: {
 		/** Configured assets client from `@bedrock-rbx/ocale/assets`. */

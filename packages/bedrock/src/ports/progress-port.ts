@@ -463,7 +463,7 @@ export interface UnconfirmedPaidCreatesSkippedEvent {
  * goes live on the start place, so the Deploy does not write the place's own
  * value.
  *
- * @since unreleased
+ * @since 0.5.2
  */
 export interface StartPlaceFieldSkippedEvent {
 	/** Config Key of the start place. */
@@ -481,7 +481,7 @@ export interface StartPlaceFieldSkippedEvent {
  * moderation review. The Deploy does not wait for approval; players see the
  * icon once moderation approves it.
  *
- * @since unreleased
+ * @since 0.5.2
  */
 export interface IconPendingModerationEvent {
 	/** Config Key of the resource that carries the icon. */
