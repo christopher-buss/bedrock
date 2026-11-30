@@ -64,6 +64,7 @@ export async function planSupportForceAsync({
 	const reportPath = join(packageDirectory, INCREMENTAL_REPORT);
 	if (reason !== undefined) {
 		await rm(reportPath, { force: true });
+		await rm(join(packageDirectory, SUPPORT_FILE), { force: true });
 	}
 
 	const before = await modifiedAtAsync(reportPath);

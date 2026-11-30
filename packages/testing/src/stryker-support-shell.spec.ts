@@ -322,4 +322,22 @@ describe(planSupportForceAsync, () => {
 			existsSync(join(workspace.packageDirectory, "reports/stryker-incremental.json")),
 		).toBeTrue();
 	});
+
+	it("should force again when a reset run stopped before it recorded and the input reverted", async ({
+		expect,
+		onTestFinished,
+	}) => {
+		expect.assertions(1);
+
+		const workspace = makeWorkspace(onTestFinished);
+		await completeRunAsync(workspace);
+		workspace.write("packages/foo/tests/helpers/fake.ts", "changed");
+		await planSupportForceAsync(workspace);
+		workspace.write("packages/foo/reports/stryker-incremental.json", "{}");
+		workspace.write("packages/foo/tests/helpers/fake.ts", "helper");
+
+		await expect(planSupportForceAsync(workspace)).resolves.toMatchObject({
+			reason: "no stored test-input fingerprint",
+		});
+	});
 });
