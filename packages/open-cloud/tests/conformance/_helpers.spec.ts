@@ -13,14 +13,17 @@ describe(listDeprecatedPropertyNames, () => {
 	}) => {
 		expect.assertions(1);
 
-		expect(listDeprecatedPropertyNames("DeveloperProductConfigV2")).toStrictEqual([
-			"storePageEnabled",
-		]);
+		expect(listDeprecatedPropertyNames("Audio")).toStrictEqual(["audioType"]);
 	});
 });
 
 describe(listDeprecatedMultipartFields, () => {
-	it("should list deprecated properties on the selected multipart operation", ({ expect }) => {
+	it("should list no fields for a multipart operation whose deprecated fields upstream removed", ({
+		expect,
+	}) => {
+		// Upstream dropped the deprecated `isRegionalPricingEnabled` and
+		// `storePageEnabled` fields from this body, and no multipart body
+		// in the spec marks a field deprecated any more.
 		expect.assertions(1);
 
 		expect(
@@ -28,7 +31,7 @@ describe(listDeprecatedMultipartFields, () => {
 				"/developer-products/v2/universes/{universeId}/developer-products/{productId}",
 				"patch",
 			),
-		).toStrictEqual(["isRegionalPricingEnabled", "storePageEnabled"]);
+		).toStrictEqual([]);
 	});
 });
 
@@ -135,7 +138,7 @@ describe(getAjv, () => {
 
 		expect(validator).toBeFunction();
 
-		const isValid = validator!({ visibility: "PRIVATE" });
+		const isValid = validator!({ displayName: "Renamed" });
 
 		expect(isValid).toBeFalse();
 	});

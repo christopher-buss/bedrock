@@ -6,7 +6,7 @@ import { applyPatchesToText, findObsoletePatchDescriptions } from "./apply-schem
 
 const VENDOR_SPEC_PATH = fileURLToPath(new URL("../vendor/roblox-openapi.json", import.meta.url));
 const PUBLISH_SCHEMA_UPSTREAM =
-	'"CreatePlaceVersionOperationResponse": {\n        "type": "object",\n        "properties": {\n          "versionNumber": {\n            "type": "integer",\n            "format": "int32"\n          }\n        },';
+	'"CreatePlaceVersionOperationResponse": {\n        "type": "object",\n        "properties": {\n          "versionNumber": {\n            "type": "integer",\n            "description": "The version number of the saved or published place.",\n            "format": "int32",\n            "example": 7\n          }\n        },';
 const PUBLISH_SCHEMA_PATCHED = `${PUBLISH_SCHEMA_UPSTREAM}\n        "required": ["versionNumber"],`;
 const QUEUE_REQUIRED_UPSTREAM = '"MemoryStoreQueueItem": {\n        "type": "object",';
 const QUEUE_REQUIRED_PATCHED = `${QUEUE_REQUIRED_UPSTREAM}\n        "required": ["data"],`;

@@ -4,7 +4,7 @@
 
 **File:** `roblox-openapi.json`
 **Upstream:** <https://github.com/Roblox/creator-docs/blob/main/content/en-us/reference/cloud/openapi.json>
-**Pinned commit:** `a23352b27af917e55e165e4d42583580700d1fbf`
+**Pinned commit:** `47ec857d6a0805124d089d3a2f68d970ccbf70d0`
 **Format:** OpenAPI 3.0.4 (JSON)
 
 ### Refresh
@@ -33,7 +33,7 @@ the fix at a position the patch's regex does not look at). That signal
 catches the case where Roblox has fixed a drift upstream: the patch
 becomes obsolete and should be removed before the refresh succeeds.
 
-Active patches as of 2026-11-09:
+Active patches as of 2026-11-30:
 
 1. `components.schemas.MemoryStoreQueueItem.required` includes
    `"data"`. The server returns 400 `INVALID_ARGUMENT` when the
@@ -67,7 +67,9 @@ Active patches as of 2026-11-09:
    to the existing root place in the Bedrock-only test universe;
    `tests/fixtures/places/publish-response.json` and its provenance
    preserve the body, timestamp and hashes. Conformance validates the
-   capture directly.
+   capture directly. Upstream commit `47ec857d` added a `description`
+   and an `example` to the property but still does not mark it
+   required (checked 2026-11-30).
 6. `components.schemas["Roblox.Web.WebAPI.Models.ApiPageResponse_Roblox.Badges.Api.BadgeResponse_"].properties`
    `previousPageCursor` and `nextPageCursor` are `nullable`. The badge
    list sends `"nextPageCursor": null` on the last page and
