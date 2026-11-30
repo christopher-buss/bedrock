@@ -306,6 +306,73 @@ describe(seedIncrementalReportAsync, () => {
 		).toBeFalse();
 	});
 
+	/**
+	 * Gives the sibling report's modified time from a list, one entry per
+	 * read, as if the sibling rewrote the report between reads.
+	 *
+	 * @param times - The modified time to give on each read.
+	 * @returns A `modifiedAt` seam.
+	 */
+	function changingReport(
+		times: ReadonlyArray<number>,
+	): (path: string) => Promise<number | undefined> {
+		const pending = [...times];
+		return async (path) => {
+			return path.endsWith("stryker-incremental.json") ? pending.shift() : undefined;
+		};
+	}
+
+	it.for<[string, ReadonlyArray<number>]>([
+		["while its content is read", [1, 2, 1]],
+		["before its fingerprint is checked", [1, 1, 2]],
+	])(
+		"should seed nothing when the sibling report changes %s",
+		async ([, times], { expect, onTestFinished }) => {
+			expect.assertions(2);
+
+			const layout = makeLayout(onTestFinished);
+			const sibling = layout.siblingWith("sibling", {
+				"stryker-incremental.json": reportMatching(1),
+				"stryker-support.json": '{"fingerprint":"new"}',
+			});
+
+			const seeded = await seedIncrementalReportAsync({
+				listWorktrees: () => [sibling],
+				modifiedAt: changingReport(times),
+				packageDirectory: layout.packageDirectory,
+				workspaceRoot: layout.workspaceRoot,
+			});
+
+			expect(seeded).toBeUndefined();
+			expect(existsSync(join(layout.packageDirectory, "reports"))).toBeFalse();
+		},
+	);
+
+	it("should seed when the sibling report keeps its modified time", async ({
+		expect,
+		onTestFinished,
+	}) => {
+		expect.assertions(2);
+
+		const layout = makeLayout(onTestFinished);
+		const sibling = layout.siblingWith("sibling", {
+			"stryker-incremental.json": reportMatching(1),
+			"stryker-support.json": '{"fingerprint":"new"}',
+		});
+
+		const seeded = await seedIncrementalReportAsync({
+			listWorktrees: () => [sibling],
+			modifiedAt: changingReport([1, 1, 1]),
+			packageDirectory: layout.packageDirectory,
+			workspaceRoot: layout.workspaceRoot,
+		});
+
+		expect(seeded).toBe(sibling);
+		expect(
+			readFileSync(join(layout.packageDirectory, "reports", "stryker-support.json"), "utf8"),
+		).toBe('{"fingerprint":"new"}');
+	});
+
 	it("should keep a local report", async ({ expect, onTestFinished }) => {
 		expect.assertions(2);
 

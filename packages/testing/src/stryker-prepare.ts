@@ -24,6 +24,7 @@ export const SUPPORT_FILE = join("reports", "stryker-support.json");
 
 interface SiblingReport {
 	readonly content: string;
+	readonly modifiedAt: number | undefined;
 	readonly root: string;
 	readonly score: number;
 }
@@ -112,23 +113,28 @@ export async function removeStrykerSandboxesAsync(packageDirectory: string): Pro
  * sibling report is scored by how many of its files match the local disk;
  * the first best one with a score above zero wins. Its support fingerprint
  * comes along only when it is at least as new as the report; otherwise the
- * local fingerprint is deleted so the next run resets the report. Siblings
- * are only read. Without `git` or a repository, nothing
- * is seeded.
+ * local fingerprint is deleted so the next run resets the report. A sibling
+ * report that changes while it is read is skipped, and one that changes
+ * before its fingerprint is read seeds nothing. Siblings are only read.
+ * Without `git` or a repository, nothing is seeded.
  *
  * @param options - The package to seed.
  * @param options.listWorktrees - Lists every worktree root; defaults to
  *   `git worktree list`.
+ * @param options.modifiedAt - Reads a sibling report's modified time;
+ *   defaults to `modifiedAtAsync`.
  * @param options.packageDirectory - Package that holds the Stryker config.
  * @param options.workspaceRoot - The repository root of this worktree.
  * @returns The sibling root the report came from, or `undefined`.
  */
 export async function seedIncrementalReportAsync({
 	listWorktrees = listGitWorktrees,
+	modifiedAt = modifiedAtAsync,
 	packageDirectory,
 	workspaceRoot,
 }: {
 	readonly listWorktrees?: (workspaceRoot: string) => ReadonlyArray<string>;
+	readonly modifiedAt?: (path: string) => Promise<number | undefined>;
 	readonly packageDirectory: string;
 	readonly workspaceRoot: string;
 }): Promise<string | undefined> {
@@ -139,6 +145,7 @@ export async function seedIncrementalReportAsync({
 
 	const packagePath = relative(workspaceRoot, packageDirectory);
 	const best = await findBestSiblingAsync({
+		modifiedAt,
 		packagePath,
 		readCurrent: packageFileReader(packageDirectory),
 		roots: listWorktrees(workspaceRoot),
@@ -148,16 +155,18 @@ export async function seedIncrementalReportAsync({
 	}
 
 	const siblingPackage = join(best.root, packagePath);
-	const support = pickSeedFingerprint(
-		await modifiedAtAsync(join(siblingPackage, INCREMENTAL_REPORT)),
-		await readTimedAsync(join(siblingPackage, SUPPORT_FILE)),
-	);
+	const support = await readTimedAsync(join(siblingPackage, SUPPORT_FILE));
+	if ((await modifiedAt(join(siblingPackage, INCREMENTAL_REPORT))) !== best.modifiedAt) {
+		return undefined;
+	}
+
+	const fingerprint = pickSeedFingerprint(best.modifiedAt, support);
 	await mkdir(dirname(target), { recursive: true });
 	await writeFileAtomicAsync(target, best.content);
 	const localSupport = join(packageDirectory, SUPPORT_FILE);
-	await (support === undefined
+	await (fingerprint === undefined
 		? rm(localSupport, { force: true })
-		: writeFileAtomicAsync(localSupport, support));
+		: writeFileAtomicAsync(localSupport, fingerprint));
 
 	return best.root;
 }
@@ -197,16 +206,32 @@ async function readTimedAsync(path: string): Promise<TimedContent | undefined> {
 
 async function readSiblingReportAsync(
 	path: string,
-): Promise<undefined | { readonly content: string; readonly report: IncrementalReport }> {
+	modifiedAt: (path: string) => Promise<number | undefined>,
+): Promise<
+	| undefined
+	| {
+			readonly content: string;
+			readonly modifiedAt: number | undefined;
+			readonly report: IncrementalReport;
+	  }
+> {
+	const before = await modifiedAt(path);
 	const content = await readOptionalAsync(path);
+	if ((await modifiedAt(path)) !== before) {
+		return undefined;
+	}
+
 	const report = parseIncrementalReport(String(content));
-	return report === undefined ? undefined : { content: String(content), report };
+	return report === undefined
+		? undefined
+		: { content: String(content), modifiedAt: before, report };
 }
 
 /**
  * Picks the sibling report that best matches the local disk.
  *
  * @param options - Where to look.
+ * @param options.modifiedAt - Reads a report's modified time.
  * @param options.packagePath - The package, relative to a worktree root.
  * @param options.readCurrent - Reads a package-relative local file.
  * @param options.roots - Worktree roots to try.
@@ -214,24 +239,29 @@ async function readSiblingReportAsync(
  *   scores above zero.
  */
 async function findBestSiblingAsync({
+	modifiedAt,
 	packagePath,
 	readCurrent,
 	roots,
 }: {
+	readonly modifiedAt: (path: string) => Promise<number | undefined>;
 	readonly packagePath: string;
 	readonly readCurrent: ReadPackageFile;
 	readonly roots: ReadonlyArray<string>;
 }): Promise<SiblingReport | undefined> {
 	let best: SiblingReport | undefined;
 	for (const root of roots) {
-		const sibling = await readSiblingReportAsync(join(root, packagePath, INCREMENTAL_REPORT));
+		const sibling = await readSiblingReportAsync(
+			join(root, packagePath, INCREMENTAL_REPORT),
+			modifiedAt,
+		);
 		if (sibling === undefined) {
 			continue;
 		}
 
 		const score = scoreSeedReport(sibling.report, readCurrent);
 		if (score > (best?.score ?? 0)) {
-			best = { content: sibling.content, root, score };
+			best = { content: sibling.content, modifiedAt: sibling.modifiedAt, root, score };
 		}
 	}
 
