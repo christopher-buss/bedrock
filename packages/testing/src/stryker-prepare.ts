@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import process from "node:process";
 
@@ -9,7 +9,12 @@ import {
 	parseIncrementalReport,
 	sanitizeIncrementalReport,
 } from "./stryker-incremental.ts";
-import { parseWorktreeList, scoreSeedReport } from "./stryker-seed.ts";
+import {
+	parseWorktreeList,
+	pickSeedFingerprint,
+	scoreSeedReport,
+	type TimedContent,
+} from "./stryker-seed.ts";
 
 const INCREMENTAL_REPORT = join("reports", "stryker-incremental.json");
 const SUPPORT_FILE = join("reports", "stryker-support.json");
@@ -29,6 +34,21 @@ interface SiblingReport {
 export async function readOptionalAsync(path: string): Promise<string | undefined> {
 	try {
 		return await readFile(path, "utf8");
+	} catch {
+		return undefined;
+	}
+}
+
+/**
+ * Reads a file's modified time, treating any failure as absence.
+ *
+ * @param path - File to inspect.
+ * @returns The modified time in milliseconds, or `undefined`.
+ */
+export async function modifiedAtAsync(path: string): Promise<number | undefined> {
+	try {
+		const stats = await stat(path);
+		return stats.mtimeMs;
 	} catch {
 		return undefined;
 	}
@@ -87,8 +107,10 @@ export async function removeStrykerSandboxesAsync(packageDirectory: string): Pro
  * Gives a package without an incremental report a copy of the closest
  * sibling worktree's report, so a new worktree does not start cold. Each
  * sibling report is scored by how many of its files match the local disk;
- * the first best one with a score above zero wins, along with its support
- * fingerprint. Siblings are only read. Without `git` or a repository, nothing
+ * the first best one with a score above zero wins. Its support fingerprint
+ * comes along only when it is at least as new as the report; otherwise the
+ * local fingerprint is deleted so the next run resets the report. Siblings
+ * are only read. Without `git` or a repository, nothing
  * is seeded.
  *
  * @param options - The package to seed.
@@ -122,12 +144,17 @@ export async function seedIncrementalReportAsync({
 		return undefined;
 	}
 
-	const support = await readOptionalAsync(join(best.root, packagePath, SUPPORT_FILE));
+	const siblingPackage = join(best.root, packagePath);
+	const support = pickSeedFingerprint(
+		await modifiedAtAsync(join(siblingPackage, INCREMENTAL_REPORT)),
+		await readTimedAsync(join(siblingPackage, SUPPORT_FILE)),
+	);
 	await mkdir(dirname(target), { recursive: true });
 	await writeFileAtomicAsync(target, best.content);
-	if (support !== undefined) {
-		await writeFileAtomicAsync(join(packageDirectory, SUPPORT_FILE), support);
-	}
+	const localSupport = join(packageDirectory, SUPPORT_FILE);
+	await (support === undefined
+		? rm(localSupport, { force: true })
+		: writeFileAtomicAsync(localSupport, support));
 
 	return best.root;
 }
@@ -153,6 +180,16 @@ async function readIfPresentAsync(path: string): Promise<string | undefined> {
 
 		throw err;
 	}
+}
+
+async function readTimedAsync(path: string): Promise<TimedContent | undefined> {
+	const content = await readOptionalAsync(path);
+	if (content === undefined) {
+		return undefined;
+	}
+
+	const stats = await stat(path);
+	return { content, modifiedAt: stats.mtimeMs };
 }
 
 async function readSiblingReportAsync(

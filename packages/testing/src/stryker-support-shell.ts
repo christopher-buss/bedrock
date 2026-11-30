@@ -1,7 +1,7 @@
-import { readdir, readFile, rm, stat } from "node:fs/promises";
+import { readdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 
-import { readOptionalAsync, writeFileAtomicAsync } from "./stryker-prepare.ts";
+import { modifiedAtAsync, readOptionalAsync, writeFileAtomicAsync } from "./stryker-prepare.ts";
 import {
 	fingerprintSupportInputs,
 	isSupportInput,
@@ -131,15 +131,6 @@ async function collectSupportInputsAsync(
 	}
 
 	return inputs;
-}
-
-async function modifiedAtAsync(path: string): Promise<number | undefined> {
-	try {
-		const stats = await stat(path);
-		return stats.mtimeMs;
-	} catch {
-		return undefined;
-	}
 }
 
 async function readStoredFingerprintAsync(packageDirectory: string): Promise<string | undefined> {

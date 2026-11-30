@@ -8,6 +8,7 @@ import {
 	readFileSync,
 	realpathSync,
 	rmSync,
+	utimesSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -253,7 +254,7 @@ describe(seedIncrementalReportAsync, () => {
 		);
 	});
 
-	it("should seed no fingerprint when the sibling has none", async ({
+	it("should delete the local fingerprint when the sibling has none", async ({
 		expect,
 		onTestFinished,
 	}) => {
@@ -263,6 +264,36 @@ describe(seedIncrementalReportAsync, () => {
 		const sibling = layout.siblingWith("sibling", {
 			"stryker-incremental.json": reportMatching(1),
 		});
+		const local = join(layout.packageDirectory, "reports", "stryker-support.json");
+		mkdirSync(dirname(local));
+		writeFileSync(local, '{"fingerprint":"local"}');
+
+		await seedIncrementalReportAsync({
+			listWorktrees: () => [sibling],
+			packageDirectory: layout.packageDirectory,
+			workspaceRoot: layout.workspaceRoot,
+		});
+
+		expect(existsSync(local)).toBeFalse();
+	});
+
+	it("should seed no fingerprint older than the sibling report", async ({
+		expect,
+		onTestFinished,
+	}) => {
+		expect.assertions(1);
+
+		const layout = makeLayout(onTestFinished);
+		const sibling = layout.siblingWith("sibling", {
+			"stryker-incremental.json": reportMatching(1),
+			"stryker-support.json": '{"fingerprint":"old"}',
+		});
+		const earlier = new Date(Date.now() - 60_000);
+		utimesSync(
+			join(sibling, "packages", "foo", "reports", "stryker-support.json"),
+			earlier,
+			earlier,
+		);
 
 		await seedIncrementalReportAsync({
 			listWorktrees: () => [sibling],

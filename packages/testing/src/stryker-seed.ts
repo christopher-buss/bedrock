@@ -1,5 +1,13 @@
 import type { IncrementalReport } from "./stryker-incremental.ts";
 
+/** A file read from a sibling worktree, with its modified time. */
+export interface TimedContent {
+	/** The file content. */
+	readonly content: string;
+	/** The modified time in milliseconds. */
+	readonly modifiedAt: number;
+}
+
 const LINE_BREAK = /\r?\n/;
 const WORKTREE_PREFIX = "worktree ";
 
@@ -36,4 +44,26 @@ export function scoreSeedReport(
 	return entries.filter(([name, file]) => {
 		return typeof file.source === "string" && readCurrent(name) === file.source;
 	}).length;
+}
+
+/**
+ * The support fingerprint to seed next to a sibling's report. A fingerprint
+ * older than the report does not describe it: the sibling may be mid-run,
+ * with a new report and the old fingerprint. Without a fingerprint that
+ * describes the report, none is seeded, so the next run resets the report.
+ *
+ * @param reportModifiedAt - The sibling report's modified time, or
+ *   `undefined` when it is gone.
+ * @param support - The sibling's support file, or `undefined` when absent.
+ * @returns The fingerprint file content to seed, or `undefined` for none.
+ */
+export function pickSeedFingerprint(
+	reportModifiedAt: number | undefined,
+	support: TimedContent | undefined,
+): string | undefined {
+	if (reportModifiedAt === undefined || support === undefined) {
+		return undefined;
+	}
+
+	return support.modifiedAt < reportModifiedAt ? undefined : support.content;
 }

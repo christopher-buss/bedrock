@@ -1,6 +1,6 @@
 import { describe, it } from "vitest";
 
-import { parseWorktreeList, scoreSeedReport } from "./stryker-seed.ts";
+import { parseWorktreeList, pickSeedFingerprint, scoreSeedReport } from "./stryker-seed.ts";
 
 describe(parseWorktreeList, () => {
 	it("should list every worktree path", ({ expect }) => {
@@ -84,5 +84,37 @@ describe(scoreSeedReport, () => {
 				readCurrent,
 			),
 		).toBe(1);
+	});
+});
+
+describe(pickSeedFingerprint, () => {
+	it("should seed a fingerprint written after the report", ({ expect }) => {
+		expect.assertions(1);
+
+		expect(pickSeedFingerprint(1, { content: "f", modifiedAt: 2 })).toBe("f");
+	});
+
+	it("should seed a fingerprint written with the report", ({ expect }) => {
+		expect.assertions(1);
+
+		expect(pickSeedFingerprint(1, { content: "f", modifiedAt: 1 })).toBe("f");
+	});
+
+	it("should seed no fingerprint older than the report", ({ expect }) => {
+		expect.assertions(1);
+
+		expect(pickSeedFingerprint(2, { content: "f", modifiedAt: 1 })).toBeUndefined();
+	});
+
+	it("should seed no fingerprint when the sibling has none", ({ expect }) => {
+		expect.assertions(1);
+
+		expect(pickSeedFingerprint(1, undefined)).toBeUndefined();
+	});
+
+	it("should seed no fingerprint when the report is gone", ({ expect }) => {
+		expect.assertions(1);
+
+		expect(pickSeedFingerprint(undefined, { content: "f", modifiedAt: 1 })).toBeUndefined();
 	});
 });
