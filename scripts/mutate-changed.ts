@@ -11,6 +11,7 @@ import {
 import {
 	prepareIncrementalReportAsync,
 	removeStrykerSandboxesAsync,
+	seedIncrementalReportAsync,
 } from "@bedrock-rbx/testing/stryker-prepare";
 import { planSupportForceAsync } from "@bedrock-rbx/testing/stryker-support";
 
@@ -118,6 +119,11 @@ async function runPackageAsync({
 }): Promise<number | undefined> {
 	const packagePath = path.resolve(packageDirectory);
 	await removeStrykerSandboxesAsync(packagePath);
+	const seed = await seedIncrementalReportAsync({ packageDirectory: packagePath, workspaceRoot });
+	if (seed !== undefined) {
+		console.log(`${packageDirectory}: seeded the incremental report from ${seed}`);
+	}
+
 	await prepareIncrementalReportAsync(packagePath);
 	const support = await planSupportForceAsync({ packageDirectory: packagePath, workspaceRoot });
 	const note = support.reason === undefined ? "" : ` (--force: ${support.reason})`;

@@ -1,7 +1,7 @@
 import { readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 
-import { writeFileAtomicAsync } from "./stryker-prepare.ts";
+import { readOptionalAsync, writeFileAtomicAsync } from "./stryker-prepare.ts";
 import {
 	fingerprintSupportInputs,
 	isSupportInput,
@@ -74,14 +74,6 @@ export async function planSupportForceAsync({
 			);
 		},
 	};
-}
-
-async function readOptionalAsync(path: string): Promise<string | undefined> {
-	try {
-		return await readFile(path, "utf8");
-	} catch {
-		return undefined;
-	}
 }
 
 /**

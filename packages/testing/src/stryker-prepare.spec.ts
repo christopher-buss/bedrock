@@ -1,17 +1,25 @@
+// cspell:ignore NOSYSTEM
+import { spawnSync } from "node:child_process";
 import {
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
 	readdirSync,
 	readFileSync,
+	realpathSync,
 	rmSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { describe, it, type TestContext } from "vitest";
+import process from "node:process";
+import { describe, it, type TestContext, vi } from "vitest";
 
-import { prepareIncrementalReportAsync, removeStrykerSandboxesAsync } from "./stryker-prepare.ts";
+import {
+	prepareIncrementalReportAsync,
+	removeStrykerSandboxesAsync,
+	seedIncrementalReportAsync,
+} from "./stryker-prepare.ts";
 
 function makeScratch(onTestFinished: TestContext["onTestFinished"]): string {
 	const scratch = mkdtempSync(join(tmpdir(), "stryker-prepare-"));
@@ -19,6 +27,35 @@ function makeScratch(onTestFinished: TestContext["onTestFinished"]): string {
 		rmSync(scratch, { force: true, recursive: true });
 	});
 	return scratch;
+}
+
+/**
+ * Runs git in a scratch repository with `GIT_*` dropped and empty global and
+ * system config, so neither a hook nor a developer setup reaches it.
+ *
+ * @param root - Scratch directory that holds the empty global config.
+ * @returns A git runner that throws on failure.
+ */
+function scratchGit(root: string): (cwd: string, args: ReadonlyArray<string>) => void {
+	const globalConfig = join(root, "gitconfig");
+	writeFileSync(globalConfig, "");
+	const environment = {
+		...Object.fromEntries(
+			Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")),
+		),
+		GIT_CONFIG_GLOBAL: globalConfig,
+		GIT_CONFIG_NOSYSTEM: "1",
+	};
+	return (cwd, args) => {
+		const result = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], {
+			cwd,
+			encoding: "utf8",
+			env: environment,
+		});
+		if (result.status !== 0) {
+			throw new Error(`git ${args.join(" ")} failed: ${result.stderr}`);
+		}
+	};
 }
 
 describe(removeStrykerSandboxesAsync, () => {
@@ -141,5 +178,211 @@ describe(prepareIncrementalReportAsync, () => {
 		});
 
 		await expect(prepareIncrementalReportAsync(packageDirectory)).rejects.toThrow("EISDIR");
+	});
+});
+
+describe(seedIncrementalReportAsync, () => {
+	interface Layout {
+		readonly packageDirectory: string;
+		readonly root: string;
+		siblingWith(name: string, files: Record<string, string>): string;
+		readonly workspaceRoot: string;
+	}
+
+	function makeLayout(onTestFinished: TestContext["onTestFinished"]): Layout {
+		const root = makeScratch(onTestFinished);
+		const workspaceRoot = join(root, "local");
+		const packageDirectory = join(workspaceRoot, "packages", "foo");
+		mkdirSync(join(packageDirectory, "src"), { recursive: true });
+		writeFileSync(join(packageDirectory, "src", "a.ts"), "source a");
+		writeFileSync(join(packageDirectory, "src", "a.spec.ts"), "spec a");
+		function siblingWith(name: string, files: Record<string, string>): string {
+			const sibling = join(root, name);
+			for (const [path, content] of Object.entries(files)) {
+				const target = join(sibling, "packages", "foo", "reports", path);
+				mkdirSync(dirname(target), { recursive: true });
+				writeFileSync(target, content);
+			}
+
+			return sibling;
+		}
+
+		return { packageDirectory, root, siblingWith, workspaceRoot };
+	}
+
+	function reportMatching(count: number): string {
+		const entries: Array<[string, string]> = [
+			["src/a.ts", "source a"],
+			["src/a.spec.ts", "spec a"],
+		];
+		return JSON.stringify({
+			files: Object.fromEntries(
+				entries.slice(0, count).map(([name, source]) => [name, { mutants: [], source }]),
+			),
+		});
+	}
+
+	it("should copy the sibling report that best matches the disk", async ({
+		expect,
+		onTestFinished,
+	}) => {
+		expect.assertions(3);
+
+		const layout = makeLayout(onTestFinished);
+		const weak = layout.siblingWith("weak", { "stryker-incremental.json": reportMatching(1) });
+		const best = layout.siblingWith("best", {
+			"stryker-incremental.json": reportMatching(2),
+			"stryker-support.json": '{"fingerprint":"best"}',
+		});
+		const tie = layout.siblingWith("tie", { "stryker-incremental.json": reportMatching(2) });
+
+		const seeded = await seedIncrementalReportAsync({
+			listWorktrees: () => [layout.workspaceRoot, weak, best, tie],
+			packageDirectory: layout.packageDirectory,
+			workspaceRoot: layout.workspaceRoot,
+		});
+
+		const reports = join(layout.packageDirectory, "reports");
+
+		expect(seeded).toBe(best);
+		expect(readFileSync(join(reports, "stryker-incremental.json"), "utf8")).toBe(
+			reportMatching(2),
+		);
+		expect(readFileSync(join(reports, "stryker-support.json"), "utf8")).toBe(
+			'{"fingerprint":"best"}',
+		);
+	});
+
+	it("should seed no fingerprint when the sibling has none", async ({
+		expect,
+		onTestFinished,
+	}) => {
+		expect.assertions(1);
+
+		const layout = makeLayout(onTestFinished);
+		const sibling = layout.siblingWith("sibling", {
+			"stryker-incremental.json": reportMatching(1),
+		});
+
+		await seedIncrementalReportAsync({
+			listWorktrees: () => [sibling],
+			packageDirectory: layout.packageDirectory,
+			workspaceRoot: layout.workspaceRoot,
+		});
+
+		expect(
+			existsSync(join(layout.packageDirectory, "reports", "stryker-support.json")),
+		).toBeFalse();
+	});
+
+	it("should keep a local report", async ({ expect, onTestFinished }) => {
+		expect.assertions(2);
+
+		const layout = makeLayout(onTestFinished);
+		const sibling = layout.siblingWith("sibling", {
+			"stryker-incremental.json": reportMatching(2),
+		});
+		const local = join(layout.packageDirectory, "reports", "stryker-incremental.json");
+		mkdirSync(dirname(local));
+		writeFileSync(local, "local");
+
+		const seeded = await seedIncrementalReportAsync({
+			listWorktrees: () => [sibling],
+			packageDirectory: layout.packageDirectory,
+			workspaceRoot: layout.workspaceRoot,
+		});
+
+		expect(seeded).toBeUndefined();
+		expect(readFileSync(local, "utf8")).toBe("local");
+	});
+
+	it("should seed nothing when no sibling report matches", async ({ expect, onTestFinished }) => {
+		expect.assertions(2);
+
+		const layout = makeLayout(onTestFinished);
+		const unrelated = layout.siblingWith("unrelated", {
+			"stryker-incremental.json": reportMatching(0),
+		});
+		const corrupt = layout.siblingWith("corrupt", { "stryker-incremental.json": "{ broken" });
+		const empty = join(layout.root, "empty");
+
+		const seeded = await seedIncrementalReportAsync({
+			listWorktrees: () => [unrelated, corrupt, empty],
+			packageDirectory: layout.packageDirectory,
+			workspaceRoot: layout.workspaceRoot,
+		});
+
+		expect(seeded).toBeUndefined();
+		expect(existsSync(join(layout.packageDirectory, "reports"))).toBeFalse();
+	});
+
+	it("should seed nothing outside a git repository", async ({ expect, onTestFinished }) => {
+		expect.assertions(1);
+
+		const layout = makeLayout(onTestFinished);
+
+		await expect(
+			seedIncrementalReportAsync({
+				packageDirectory: layout.packageDirectory,
+				workspaceRoot: layout.workspaceRoot,
+			}),
+		).resolves.toBeUndefined();
+	});
+
+	it("should create the reports directory next to existing reports", async ({
+		expect,
+		onTestFinished,
+	}) => {
+		expect.assertions(1);
+
+		const layout = makeLayout(onTestFinished);
+		mkdirSync(join(layout.packageDirectory, "reports", "mutation"), { recursive: true });
+		const sibling = layout.siblingWith("sibling", {
+			"stryker-incremental.json": reportMatching(1),
+		});
+
+		await expect(
+			seedIncrementalReportAsync({
+				listWorktrees: () => [sibling],
+				packageDirectory: layout.packageDirectory,
+				workspaceRoot: layout.workspaceRoot,
+			}),
+		).resolves.toBe(sibling);
+	});
+
+	it("should seed from a sibling git worktree", async ({ expect, onTestFinished }) => {
+		expect.assertions(1);
+
+		const root = makeScratch(onTestFinished);
+		const main = join(root, "main");
+		const linked = join(root, "linked");
+		const decoy = join(root, "decoy");
+		const git = scratchGit(root);
+
+		for (const repo of [main, decoy]) {
+			mkdirSync(join(repo, "packages", "foo", "src"), { recursive: true });
+			writeFileSync(join(repo, "packages", "foo", "src", "a.ts"), "source a");
+			git(repo, ["init", "--quiet"]);
+			git(repo, ["add", "."]);
+			git(repo, ["commit", "--quiet", "-m", "init"]);
+		}
+
+		git(main, ["worktree", "add", "--quiet", linked]);
+		const report = JSON.stringify({
+			files: { "src/a.ts": { mutants: [], source: "source a" } },
+		});
+		mkdirSync(join(main, "packages", "foo", "reports"));
+		writeFileSync(join(main, "packages", "foo", "reports", "stryker-incremental.json"), report);
+		vi.stubEnv("GIT_DIR", join(decoy, ".git"));
+		onTestFinished(() => {
+			vi.unstubAllEnvs();
+		});
+
+		const seeded = await seedIncrementalReportAsync({
+			packageDirectory: join(linked, "packages", "foo"),
+			workspaceRoot: linked,
+		});
+
+		expect(seeded).toBe(realpathSync.native(main).replaceAll("\\", "/"));
 	});
 });

@@ -36,6 +36,22 @@ export interface IncrementalReport {
 const TEST_TIMEOUT_REASON = /^Test timed out in \d+ms/;
 
 /**
+ * Parses an incremental report, rejecting content that is not JSON or has no
+ * `files` object.
+ *
+ * @param content - The report file content.
+ * @returns The report, or `undefined` when the content is not one.
+ */
+export function parseIncrementalReport(content: string): IncrementalReport | undefined {
+	try {
+		const value = JSON.parse(content);
+		return isIncrementalReport(value) ? value : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+/**
  * Removes the parts of an incremental report Stryker would wrongly reuse.
  *
  * Stryker only compares test bodies, so an edit to a spec's helpers, hooks or
@@ -69,6 +85,14 @@ export function sanitizeIncrementalReport(
 		}),
 	);
 	return { ...report, files, testFiles };
+}
+
+function isIncrementalReport(value: JSONValue): value is IncrementalReport & JSONValue {
+	if (typeof value !== "object" || !value || !("files" in value)) {
+		return false;
+	}
+
+	return typeof value["files"] === "object" && !!value["files"];
 }
 
 function isLoadInduced(mutant: IncrementalMutant): boolean {
