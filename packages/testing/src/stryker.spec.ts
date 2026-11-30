@@ -1,3 +1,4 @@
+// cspell:ignore Instrumenter
 import {
 	type Mutant,
 	type MutantTestPlan,
@@ -56,6 +57,35 @@ type PlannerConstructor = new (
 ) => { makePlan(mutants: ReadonlyArray<Mutant>): Promise<ReadonlyArray<MutantTestPlan>> };
 
 type PlannerModule = Record<typeof PLANNER_EXPORT, PlannerConstructor>;
+
+interface InjectorLike {
+	injectClass(constructor: { readonly name: string }): unknown;
+	injectFunction(factory: { readonly name: string }): unknown;
+	provideClass(): never;
+	resolve(token: string): unknown;
+}
+
+interface StrykerRunArgs {
+	readonly cliOptions: object;
+	readonly targetMutatePatterns: undefined;
+}
+
+interface StrykerModule {
+	readonly Stryker: {
+		run(injector: InjectorLike, args: StrykerRunArgs): Promise<ReadonlyArray<unknown>>;
+	};
+}
+
+type InstrumenterExecutorConstructor = new (
+	injector: InjectorLike,
+	project: { files: Map<string, never>; filesToMutate: Map<string, never> },
+	options: { ignorers: Array<string>; mutator: object },
+	pluginCreator: { create(): object },
+) => object;
+
+interface InstrumenterExecutorModule {
+	readonly MutantInstrumenterExecutor: InstrumenterExecutorConstructor;
+}
 
 const PLANNER_EXPORT = "MutantTestPlanner";
 const require = createRequire(import.meta.url);
@@ -123,6 +153,70 @@ describe("stryker static mutant planning patch", () => {
 	});
 });
 
+describe("stryker zero-mutant patch", () => {
+	it("should skip checkers, sandbox and dry run when instrumentation yields no mutants", async ({
+		expect,
+	}) => {
+		expect.assertions(3);
+
+		const { Stryker } = await loadCoreModule("dist/src/stryker.js", isStrykerModule);
+		const { MutantInstrumenterExecutor } = await loadCoreModule(
+			"dist/src/process/2-mutant-instrumenter-executor.js",
+			isInstrumenterExecutorModule,
+		);
+		const created: Array<string> = [];
+		const logged: Array<string> = [];
+		const logger = {
+			debug: () => {},
+			error: () => {},
+			info: (message: string) => {
+				logged.push(message);
+			},
+			isTraceEnabled: () => false,
+		};
+		const executorInjector: InjectorLike = {
+			injectClass: () => {
+				throw new Error("should not create anything past instrumentation");
+			},
+			injectFunction: (factory) => {
+				created.push(factory.name);
+				return { instrument: async () => ({ files: [], mutants: [] }) };
+			},
+			provideClass: () => {
+				throw new Error("should not provide checkers or a sandbox");
+			},
+			resolve: () => ({ removeDuringDisposal: true }),
+		};
+		const prepared: InjectorLike = {
+			...executorInjector,
+			injectClass: (constructor) => {
+				created.push(constructor.name);
+				return new MutantInstrumenterExecutor(
+					executorInjector,
+					{ files: new Map(), filesToMutate: new Map() },
+					{ ignorers: [], mutator: {} },
+					{ create: () => ({}) },
+				);
+			},
+			resolve: () => ({ cleanTempDir: "always" }),
+		};
+		const runInjector: InjectorLike = {
+			...executorInjector,
+			injectClass: () => ({ execute: async () => prepared }),
+			resolve: () => () => logger,
+		};
+
+		const results = await Stryker.run(runInjector, {
+			cliOptions: {},
+			targetMutatePatterns: undefined,
+		});
+
+		expect(results).toStrictEqual([]);
+		expect(created).toStrictEqual(["MutantInstrumenterExecutor", "createInstrumenter"]);
+		expect(logged).toContainEqual(expect.stringContaining("No mutants"));
+	});
+});
+
 function isPlannerModule(value: unknown): value is PlannerModule {
 	if (typeof value !== "object" || !value) {
 		return false;
@@ -140,6 +234,33 @@ async function loadPlannerModule(): Promise<PlannerModule> {
 
 	if (!isPlannerModule(module)) {
 		throw new Error("Could not load Stryker MutantTestPlanner");
+	}
+
+	return module;
+}
+
+function hasFunction(value: unknown, key: string): boolean {
+	return typeof value === "object" && value !== null && key in value;
+}
+
+function isStrykerModule(value: unknown): value is StrykerModule {
+	return hasFunction(value, "Stryker");
+}
+
+function isInstrumenterExecutorModule(value: unknown): value is InstrumenterExecutorModule {
+	return hasFunction(value, "MutantInstrumenterExecutor");
+}
+
+async function loadCoreModule<T>(
+	relativePath: string,
+	guard: (value: unknown) => value is T,
+): Promise<T> {
+	const packageJsonPath = require.resolve("@stryker-mutator/core/package.json");
+	// The patched files are internal to Stryker; load the exact dist file.
+	const modulePath = join(dirname(packageJsonPath), relativePath);
+	const module: unknown = await import(pathToFileURL(modulePath).href);
+	if (!guard(module)) {
+		throw new Error(`Could not load Stryker ${relativePath}`);
 	}
 
 	return module;

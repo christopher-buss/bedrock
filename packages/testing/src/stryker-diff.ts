@@ -151,10 +151,9 @@ export function filterMutableFiles(files: ReadonlyArray<FileChange>): Array<File
  * source has no local runtime logic worth mutating: interfaces, type
  * aliases, type-only imports/exports, and pure re-export declarations
  * that forward to another module without adding behavior. Such files
- * are useless mutation targets; Stryker's vitest runner also crashes
- * when it finds zero mutants and vitest's `related` query returns no
- * test files, so they must be filtered out before `stryker run` is
- * invoked.
+ * are useless mutation targets. Stryker (patched) exits early when a
+ * run yields zero mutants, but filtering them here still saves a
+ * process spawn.
  *
  * @param source - Raw TypeScript source as a string.
  * @returns `true` if the module has no local runtime logic to mutate.
