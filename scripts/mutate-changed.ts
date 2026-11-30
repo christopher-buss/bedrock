@@ -4,12 +4,14 @@ import {
 	buildGitDiffArgs,
 	buildMutateArgs,
 	filterMutableFiles,
-	findPackagesWithChangedSpecs,
 	groupByPackage,
 	isTypesOnlyModule,
 	parseDiff,
 } from "@bedrock-rbx/testing/stryker-diff";
-import { removeStrykerSandboxesAsync } from "@bedrock-rbx/testing/stryker-prepare";
+import {
+	prepareIncrementalReportAsync,
+	removeStrykerSandboxesAsync,
+} from "@bedrock-rbx/testing/stryker-prepare";
 
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -94,7 +96,6 @@ async function runStrykerForEachAsync(
 		string,
 		Array<{ hunks: Array<{ endLine: number; startLine: number }>; path: string }>
 	>,
-	packagesWithSpecChanges: ReadonlySet<string>,
 ): Promise<boolean> {
 	const workspaceRoot = path.resolve(import.meta.dirname, "..");
 	const budget = openStrykerBudget(workspaceRoot);
@@ -103,13 +104,12 @@ async function runStrykerForEachAsync(
 		// Runs stay serial; each one leases its own workers from the budget.
 		for (const [packageDirectory, files] of grouped) {
 			const args = buildMutateArgs(files);
-			const force = packagesWithSpecChanges.has(packageDirectory) ? ["--force"] : [];
-			const note = force.length > 0 ? " (--force: specs changed)" : "";
-			console.log(`\n→ Running Stryker in ${packageDirectory}${note}`);
+			console.log(`\n→ Running Stryker in ${packageDirectory}`);
 			await removeStrykerSandboxesAsync(packageDirectory);
+			await prepareIncrementalReportAsync(packageDirectory);
 			statuses.push(
 				await runStrykerInPackageAsync({
-					args: ["run", "stryker.config.ts", ...force, ...args],
+					args: ["run", "stryker.config.ts", ...args],
 					budget,
 					packageDirectory: path.resolve(packageDirectory),
 					workspaceRoot,
@@ -171,8 +171,7 @@ async function main(): Promise<void> {
 	}
 
 	await assertLuteAvailableAsync(grouped.keys());
-	const packagesWithSpecChanges = findPackagesWithChangedSpecs(parsed.files, packageDirectories);
-	const hasFailed = await runStrykerForEachAsync(grouped, packagesWithSpecChanges);
+	const hasFailed = await runStrykerForEachAsync(grouped);
 	if (hasFailed) {
 		process.exit(1);
 	}
