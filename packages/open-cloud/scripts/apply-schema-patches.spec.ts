@@ -219,6 +219,16 @@ describe(classifyUnmatchedPatches, () => {
 			value: ["id", "universeId", "name"],
 		},
 		{
+			description: PLACE_MODEL_LINE,
+			path: ["Roblox.Api.Develop.Models.IPlaceModel", "properties", "name", "type"],
+			value: "integer",
+		},
+		{
+			description: PLACE_MODEL_LINE,
+			path: ["Roblox.Api.Develop.Models.IPlaceModel", "properties", "id", "format"],
+			value: "int32",
+		},
+		{
 			description: PLACE_PAGE_LINE,
 			path: [PLACE_PAGE_SCHEMA, "properties", "previousPageCursor", "nullable"],
 		},

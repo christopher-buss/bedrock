@@ -44,7 +44,16 @@ interface ResolvedPatch {
 	readonly schema: JSONValue | undefined;
 }
 
-const PLACE_MODEL_KEYS = ["id", "universeId", "name", "description"];
+const PLACE_MODEL_FIELDS: ReadonlyArray<{
+	readonly format?: string;
+	readonly key: string;
+	readonly type: string;
+}> = [
+	{ key: "id", format: "int64", type: "integer" },
+	{ key: "universeId", format: "int64", type: "integer" },
+	{ key: "name", type: "string" },
+	{ key: "description", type: "string" },
+];
 
 const PATCHES: ReadonlyArray<Patch> = [
 	{
@@ -418,15 +427,18 @@ function hasNonNullableCursor(schema: JSONObject): boolean {
 }
 
 /**
- * Checks the place model for the four fields the list always sends.
+ * Checks the place model for the four fields the list always sends, with
+ * the types and formats the patch declares.
  *
  * @param schema - Upstream `IPlaceModel` schema.
- * @returns Whether any field is undeclared or not required.
+ * @returns Whether any field is missing, not required, or has another type or format.
  */
 function lacksPlaceModelFields(schema: JSONObject): boolean {
-	return PLACE_MODEL_KEYS.some((key) => {
+	return PLACE_MODEL_FIELDS.some(({ key, format, type }) => {
 		return (
-			at(schema, "properties", key) === undefined || !includes(at(schema, "required"), key)
+			at(schema, "properties", key, "type") !== type ||
+			at(schema, "properties", key, "format") !== format ||
+			!includes(at(schema, "required"), key)
 		);
 	});
 }
