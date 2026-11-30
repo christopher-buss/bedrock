@@ -39,6 +39,14 @@ export interface IncrementalReport {
 	readonly testFiles?: Readonly<Record<string, IncrementalTestFile>>;
 }
 
+/**
+ * Reads a package-relative file.
+ *
+ * @param relativePath - Path relative to the package, with `/` separators.
+ * @returns The content, or `undefined` when the file does not exist.
+ */
+export type ReadPackageFile = (relativePath: string) => string | undefined;
+
 const TEST_TIMEOUT_REASON = /^Test timed out in \d+ms/;
 
 /**
@@ -79,7 +87,7 @@ export function parseIncrementalReport(content: string): IncrementalReport | und
  */
 export function sanitizeIncrementalReport(
 	report: IncrementalReport,
-	readCurrent: (relativePath: string) => string | undefined,
+	readCurrent: ReadPackageFile,
 ): IncrementalReport {
 	const suspect = testsInChangedSources(report, readCurrent);
 	const files = Object.fromEntries(
@@ -130,7 +138,7 @@ function addAll(target: Set<string>, ids: ReadonlyArray<string> | undefined): vo
  */
 function testsInChangedSources(
 	report: IncrementalReport,
-	readCurrent: (relativePath: string) => string | undefined,
+	readCurrent: ReadPackageFile,
 ): Set<string> {
 	const ids = new Set<string>();
 	for (const [name, file] of Object.entries(report.files)) {

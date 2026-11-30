@@ -21,7 +21,7 @@
 		"./stryker-adaptive": "./src/stryker-adaptive.ts",
 		"./stryker-diff": "./src/stryker-diff.ts",
 		"./stryker-prepare": "./src/stryker-prepare.ts",
-		"./stryker-support": "./src/stryker-support-shell.ts"
+		"./stryker-support-shell": "./src/stryker-support-shell.ts"
 	},
 	"scripts": {
 		"test": "vp test",

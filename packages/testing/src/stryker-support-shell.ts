@@ -1,7 +1,13 @@
 import { readdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 
-import { modifiedAtAsync, readOptionalAsync, writeFileAtomicAsync } from "./stryker-prepare.ts";
+import {
+	INCREMENTAL_REPORT,
+	modifiedAtAsync,
+	readOptionalAsync,
+	SUPPORT_FILE,
+	writeFileAtomicAsync,
+} from "./stryker-prepare.ts";
 import {
 	fingerprintSupportInputs,
 	isSupportInput,
@@ -30,8 +36,6 @@ const SKIPPED_DIRECTORIES = new Set([
 const SHARED_SOURCES = ["packages/testing/src", "packages/vite-config/src"];
 const ROOT_FILES = ["pnpm-lock.yaml"];
 const SPEC_FILE = /\.(?:spec|spec-d|test)\.ts$/;
-const SUPPORT_FILE = join("reports", "stryker-support.json");
-const INCREMENTAL_FILE = join("reports", "stryker-incremental.json");
 
 /**
  * Resets a package's incremental report when a test input that the report
@@ -57,7 +61,7 @@ export async function planSupportForceAsync({
 	);
 	const stored = await readStoredFingerprintAsync(packageDirectory);
 	const reason = supportForceReason(stored, fingerprint);
-	const reportPath = join(packageDirectory, INCREMENTAL_FILE);
+	const reportPath = join(packageDirectory, INCREMENTAL_REPORT);
 	if (reason !== undefined) {
 		await rm(reportPath, { force: true });
 	}

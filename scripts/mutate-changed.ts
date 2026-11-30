@@ -3,6 +3,7 @@ import { openStrykerBudget, runStrykerInPackageAsync } from "@bedrock-rbx/testin
 import {
 	buildGitDiffArgs,
 	buildMutateArgs,
+	type FileChange,
 	filterMutableFiles,
 	groupByPackage,
 	isTypesOnlyModule,
@@ -13,7 +14,7 @@ import {
 	removeStrykerSandboxesAsync,
 	seedIncrementalReportAsync,
 } from "@bedrock-rbx/testing/stryker-prepare";
-import { planSupportForceAsync } from "@bedrock-rbx/testing/stryker-support";
+import { planSupportForceAsync } from "@bedrock-rbx/testing/stryker-support-shell";
 
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -23,8 +24,6 @@ import process from "node:process";
 
 const LUTE_HELPER_SPECIFIER = "@bedrock-rbx/testing/lute";
 const MUTATE_REMOTE_SCRIPT = path.join(import.meta.dirname, "mutate-remote.ts");
-
-type ChangedFiles = Array<{ hunks: Array<{ endLine: number; startLine: number }>; path: string }>;
 
 function readGitDiff(): string {
 	// The remote-offload runner ships a precomputed diff via this env
@@ -113,7 +112,7 @@ async function runPackageAsync({
 	workspaceRoot,
 }: {
 	budget: ReturnType<typeof openStrykerBudget>;
-	files: ChangedFiles;
+	files: Array<FileChange>;
 	packageDirectory: string;
 	workspaceRoot: string;
 }): Promise<number | undefined> {
@@ -138,7 +137,7 @@ async function runPackageAsync({
 	return status;
 }
 
-async function runStrykerForEachAsync(grouped: Map<string, ChangedFiles>): Promise<boolean> {
+async function runStrykerForEachAsync(grouped: Map<string, Array<FileChange>>): Promise<boolean> {
 	const workspaceRoot = path.resolve(import.meta.dirname, "..");
 	const budget = openStrykerBudget(workspaceRoot);
 	try {

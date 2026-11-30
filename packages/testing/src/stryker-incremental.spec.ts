@@ -1,6 +1,10 @@
 import { describe, it } from "vitest";
 
-import { type IncrementalReport, sanitizeIncrementalReport } from "./stryker-incremental.ts";
+import {
+	type IncrementalReport,
+	type ReadPackageFile,
+	sanitizeIncrementalReport,
+} from "./stryker-incremental.ts";
 
 function report(overrides: Partial<IncrementalReport> = {}): IncrementalReport {
 	return {
@@ -23,7 +27,7 @@ function report(overrides: Partial<IncrementalReport> = {}): IncrementalReport {
 	};
 }
 
-function onDisk(files: Record<string, string>): (relativePath: string) => string | undefined {
+function onDisk(files: Record<string, string>): ReadPackageFile {
 	return (relativePath) => files[relativePath];
 }
 

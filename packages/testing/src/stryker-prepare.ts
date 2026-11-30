@@ -7,6 +7,7 @@ import process from "node:process";
 import {
 	type IncrementalReport,
 	parseIncrementalReport,
+	type ReadPackageFile,
 	sanitizeIncrementalReport,
 } from "./stryker-incremental.ts";
 import {
@@ -16,8 +17,10 @@ import {
 	type TimedContent,
 } from "./stryker-seed.ts";
 
-const INCREMENTAL_REPORT = join("reports", "stryker-incremental.json");
-const SUPPORT_FILE = join("reports", "stryker-support.json");
+/** A package's Stryker incremental report, relative to the package. */
+export const INCREMENTAL_REPORT = join("reports", "stryker-incremental.json");
+/** A package's stored test-input fingerprint, relative to the package. */
+export const SUPPORT_FILE = join("reports", "stryker-support.json");
 
 interface SiblingReport {
 	readonly content: string;
@@ -159,7 +162,7 @@ export async function seedIncrementalReportAsync({
 	return best.root;
 }
 
-function packageFileReader(packageDirectory: string): (relativePath: string) => string | undefined {
+function packageFileReader(packageDirectory: string): ReadPackageFile {
 	return (relativePath) => {
 		const path = join(packageDirectory, relativePath);
 		return existsSync(path) ? readFileSync(path, "utf8") : undefined;
@@ -216,7 +219,7 @@ async function findBestSiblingAsync({
 	roots,
 }: {
 	readonly packagePath: string;
-	readonly readCurrent: (relativePath: string) => string | undefined;
+	readonly readCurrent: ReadPackageFile;
 	readonly roots: ReadonlyArray<string>;
 }): Promise<SiblingReport | undefined> {
 	let best: SiblingReport | undefined;

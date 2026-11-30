@@ -1,4 +1,4 @@
-import type { IncrementalReport } from "./stryker-incremental.ts";
+import type { IncrementalReport, ReadPackageFile } from "./stryker-incremental.ts";
 
 /** A file read from a sibling worktree, with its modified time. */
 export interface TimedContent {
@@ -36,10 +36,7 @@ export function parseWorktreeList(porcelain: string | undefined): Array<string> 
  *   when it does not exist.
  * @returns The number of matching files.
  */
-export function scoreSeedReport(
-	report: IncrementalReport,
-	readCurrent: (relativePath: string) => string | undefined,
-): number {
+export function scoreSeedReport(report: IncrementalReport, readCurrent: ReadPackageFile): number {
 	const entries = [...Object.entries(report.files), ...Object.entries(report.testFiles ?? {})];
 	return entries.filter(([name, file]) => {
 		return typeof file.source === "string" && readCurrent(name) === file.source;
