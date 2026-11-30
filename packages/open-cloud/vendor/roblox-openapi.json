@@ -100782,7 +100782,7 @@
             "example": "3s",
             "type": "string",
             "description": "Limit for how long the script can run.\n\nThe task fails if the script does not complete within the\nspecified duration.\n\nDefaults to 5 minutes.",
-            "format": "duration",
+            "pattern": "^\\d+(\\.\\d+)?s$",
             "x-immutable": true
           },
           "error": {

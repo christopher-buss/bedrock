@@ -19,6 +19,10 @@ const QUEUE_PATH_PATCHED = `${QUEUE_PATH_UPSTREAM}\n            "readOnly": true
 const QUEUE_PATH_EXAMPLE =
 	'"example": "cloud/v2/universes/123/memory-store/queues/some-memory-store-queue-id/items/some-memory-store-queue-item-id"';
 const QUEUE_PATH_EXAMPLE_READ_ONLY = `${QUEUE_PATH_EXAMPLE},\n            "readOnly": true`;
+const LUAU_TIMEOUT_DESCRIPTION =
+	'"description": "Limit for how long the script can run.\\n\\nThe task fails if the script does not complete within the\\nspecified duration.\\n\\nDefaults to 5 minutes.",\n            ';
+const LUAU_TIMEOUT_UPSTREAM = `${LUAU_TIMEOUT_DESCRIPTION}"format": "duration",`;
+const LUAU_TIMEOUT_PATCHED = `${LUAU_TIMEOUT_DESCRIPTION}"pattern": "^\\\\d+(\\\\.\\\\d+)?s$",`;
 const BADGE_PAGE_PATCH = "Badges page response cursors become nullable";
 const PUBLISH_PATCH = "CreatePlaceVersionOperationResponse.required gains 'versionNumber'";
 const PUBLISH_PATCH_ERROR = `failed to apply patch: ${PUBLISH_PATCH}`;
@@ -56,6 +60,8 @@ const BADGE_PAGE_LINE = `${BADGE_PAGE_PATCH} (schema ${BADGE_PAGE_SCHEMA})`;
 const PUBLISH_LINE = `${PUBLISH_PATCH} (schema CreatePlaceVersionOperationResponse)`;
 const PLACE_MODEL_LINE = `${PLACE_MODEL_PATCH} (schema Roblox.Api.Develop.Models.IPlaceModel)`;
 const PLACE_PAGE_LINE = `${PLACE_PAGE_PATCH} (schema ${PLACE_PAGE_SCHEMA})`;
+const LUAU_TIMEOUT_LINE =
+	"LuauExecutionSessionTask.timeout takes the protobuf duration pattern (schema LuauExecutionSessionTask)";
 const ALL_PATCHES = [
 	QUEUE_REQUIRED_LINE,
 	QUEUE_PATH_LINE,
@@ -65,6 +71,7 @@ const ALL_PATCHES = [
 	PUBLISH_LINE,
 	PLACE_MODEL_LINE,
 	PLACE_PAGE_LINE,
+	LUAU_TIMEOUT_LINE,
 ];
 
 interface DriftCase {
@@ -236,6 +243,11 @@ describe(classifyUnmatchedPatches, () => {
 			description: PLACE_PAGE_LINE,
 			path: [PLACE_PAGE_SCHEMA, "properties", "nextPageCursor", "nullable"],
 		},
+		{
+			description: LUAU_TIMEOUT_LINE,
+			path: ["LuauExecutionSessionTask", "properties", "timeout", "format"],
+			value: "duration",
+		},
 	])(
 		"should report $description as reshaped when $path still has the drift",
 		({ description, path, value }, { expect }) => {
@@ -301,7 +313,7 @@ describe(applyPatchesToText, () => {
 
 		const text = readFileSync(VENDOR_SPEC_PATH, "utf8");
 
-		expect(applyPatchesToText(text)).toStrictEqual({ already: 8, applied: 0, text });
+		expect(applyPatchesToText(text)).toStrictEqual({ already: 9, applied: 0, text });
 	});
 
 	it("should re-apply reverted patches and reproduce the committed spec byte-for-byte", ({
@@ -322,7 +334,7 @@ describe(applyPatchesToText, () => {
 			.replace(QUEUE_REQUIRED_PATCHED, () => QUEUE_REQUIRED_UPSTREAM)
 			.replace(QUEUE_PATH_PATCHED, () => QUEUE_PATH_UPSTREAM);
 
-		expect(applyPatchesToText(reverted)).toStrictEqual({ already: 6, applied: 2, text });
+		expect(applyPatchesToText(reverted)).toStrictEqual({ already: 7, applied: 2, text });
 	});
 
 	it("should re-apply the reverted game-icon and badge awarder patches byte-for-byte", ({
@@ -341,7 +353,7 @@ describe(applyPatchesToText, () => {
 				'          "type": {\n            "format": "int32",\n            "description": " [\'Place\' = 1]",\n            "enum": [1],\n            "type": "integer"',
 			);
 
-		expect(applyPatchesToText(reverted)).toStrictEqual({ already: 6, applied: 2, text });
+		expect(applyPatchesToText(reverted)).toStrictEqual({ already: 7, applied: 2, text });
 	});
 
 	it("should re-apply the reverted badge page cursor patch byte-for-byte", ({ expect }) => {
@@ -354,7 +366,7 @@ describe(applyPatchesToText, () => {
 		);
 
 		expect(reverted).not.toBe(text);
-		expect(applyPatchesToText(reverted)).toStrictEqual({ already: 7, applied: 1, text });
+		expect(applyPatchesToText(reverted)).toStrictEqual({ already: 8, applied: 1, text });
 	});
 
 	it("should re-apply the reverted publish versionNumber required patch byte-for-byte", ({
@@ -370,7 +382,7 @@ describe(applyPatchesToText, () => {
 			fixed: ALL_PATCHES.filter((line) => line !== PUBLISH_LINE),
 			reshaped: [],
 		});
-		expect(applyPatchesToText(reverted)).toStrictEqual({ already: 7, applied: 1, text });
+		expect(applyPatchesToText(reverted)).toStrictEqual({ already: 8, applied: 1, text });
 	});
 
 	it("should re-apply the reverted develop places list patches byte-for-byte", ({ expect }) => {
@@ -387,7 +399,25 @@ describe(applyPatchesToText, () => {
 				'IPlaceModel_": {\n        "type": "object",\n        "properties": {\n          "previousPageCursor": {\n            "type": "string"\n          },\n          "nextPageCursor": {\n            "type": "string"\n',
 			);
 
-		expect(applyPatchesToText(reverted)).toStrictEqual({ already: 6, applied: 2, text });
+		expect(applyPatchesToText(reverted)).toStrictEqual({ already: 7, applied: 2, text });
+	});
+
+	it("should re-apply the reverted luau task timeout patch byte-for-byte", ({ expect }) => {
+		expect.assertions(2);
+
+		const text = readFileSync(VENDOR_SPEC_PATH, "utf8");
+		const reverted = text.replace(LUAU_TIMEOUT_PATCHED, () => LUAU_TIMEOUT_UPSTREAM);
+
+		expect(reverted).not.toBe(text);
+		expect(applyPatchesToText(reverted)).toStrictEqual({ already: 8, applied: 1, text });
+	});
+
+	it("should leave the other duration-format schemas untouched", ({ expect }) => {
+		expect.assertions(1);
+
+		const text = readFileSync(VENDOR_SPEC_PATH, "utf8");
+
+		expect(text.match(/"format": "duration"/g)).toHaveLength(2);
 	});
 
 	it("should reject an unexpected publish versionNumber type instead of adding required", ({

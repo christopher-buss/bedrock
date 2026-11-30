@@ -151,6 +151,19 @@ const PATCHES: ReadonlyArray<Patch> = [
 		replace: '$1,\n            "nullable": true$2,\n            "nullable": true$3',
 		schema: "Roblox.Web.WebAPI.Models.ApiPageResponse_Roblox.Api.Develop.Models.IPlaceModel_",
 	},
+	{
+		// The server accepts and returns only the protobuf duration form
+		// `<decimal>s`; ajv-formats reads `format: "duration"` as ISO 8601
+		// and rejects it. The negative lookahead keeps the gap inside this
+		// schema.
+		appliedMarker:
+			'specified duration.\\n\\nDefaults to 5 minutes.",\n            "pattern": "^\\\\d+(\\\\.\\\\d+)?s$",',
+		description: "LuauExecutionSessionTask.timeout takes the protobuf duration pattern",
+		find: /("LuauExecutionSessionTask": \{(?:(?!\n {6}")[\s\S])*?\n {10}"timeout": \{\n {12}"example": "3s",\n {12}"type": "string",\n {12}"description": "[^"]*",\n {12})"format": "duration",/,
+		isDriftPresent: (schema) => at(schema, "properties", "timeout", "format") === "duration",
+		replace: '$1"pattern": "^\\\\d+(\\\\.\\\\d+)?s$",',
+		schema: "LuauExecutionSessionTask",
+	},
 ];
 
 // Matches a JSON string (group 1, plus group 2 when it is an object key)
