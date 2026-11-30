@@ -1,4 +1,12 @@
-import { mkdirSync, mkdtempSync, renameSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	renameSync,
+	rmSync,
+	utimesSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, it, type TestContext } from "vitest";
@@ -33,13 +41,14 @@ function makeWorkspace(onTestFinished: TestContext["onTestFinished"]): Workspace
 }
 
 /**
- * Plans, moves the report's modified time as a Stryker rewrite does, then
- * records: one completed run.
+ * Plans, writes the report with a later modified time as a Stryker run does,
+ * then records: one completed run.
  *
  * @param workspace - The workspace to run in.
  */
 async function completeRunAsync(workspace: Workspace): Promise<void> {
 	const plan = await planSupportForceAsync(workspace);
+	workspace.write("packages/foo/reports/stryker-incremental.json", "{}");
 	const later = new Date(Date.now() + 60_000);
 	utimesSync(join(workspace.packageDirectory, "reports/stryker-incremental.json"), later, later);
 	await plan.recordAsync();
@@ -54,10 +63,7 @@ describe(planSupportForceAsync, () => {
 
 		const plan = await planSupportForceAsync(makeWorkspace(onTestFinished));
 
-		expect(plan).toMatchObject({
-			args: ["--force"],
-			reason: "no stored test-input fingerprint",
-		});
+		expect(plan.reason).toBe("no stored test-input fingerprint");
 	});
 
 	it("should not force after a completed run with no changes", async ({
@@ -70,7 +76,6 @@ describe(planSupportForceAsync, () => {
 		await completeRunAsync(workspace);
 
 		await expect(planSupportForceAsync(workspace)).resolves.toMatchObject({
-			args: [],
 			reason: undefined,
 		});
 	});
@@ -86,7 +91,7 @@ describe(planSupportForceAsync, () => {
 		await plan.recordAsync();
 
 		await expect(planSupportForceAsync(workspace)).resolves.toMatchObject({
-			args: ["--force"],
+			reason: "no stored test-input fingerprint",
 		});
 	});
 
@@ -99,7 +104,7 @@ describe(planSupportForceAsync, () => {
 		await plan.recordAsync();
 
 		await expect(planSupportForceAsync(workspace)).resolves.toMatchObject({
-			args: ["--force"],
+			reason: "no stored test-input fingerprint",
 		});
 	});
 
@@ -112,7 +117,9 @@ describe(planSupportForceAsync, () => {
 		workspace.write("packages/foo/reports/stryker-incremental.json", "{}");
 		await plan.recordAsync();
 
-		await expect(planSupportForceAsync(workspace)).resolves.toMatchObject({ args: [] });
+		await expect(planSupportForceAsync(workspace)).resolves.toMatchObject({
+			reason: undefined,
+		});
 	});
 
 	it.for([
@@ -129,7 +136,6 @@ describe(planSupportForceAsync, () => {
 		workspace.write(path, "changed");
 
 		await expect(planSupportForceAsync(workspace)).resolves.toMatchObject({
-			args: ["--force"],
 			reason: "test inputs changed",
 		});
 	});
@@ -145,7 +151,7 @@ describe(planSupportForceAsync, () => {
 		renameSync(join(workspace.workspaceRoot, from), join(workspace.workspaceRoot, to));
 
 		await expect(planSupportForceAsync(workspace)).resolves.toMatchObject({
-			args: ["--force"],
+			reason: "test inputs changed",
 		});
 	});
 
@@ -154,12 +160,14 @@ describe(planSupportForceAsync, () => {
 
 		const workspace = makeWorkspace(onTestFinished);
 		const plan = await planSupportForceAsync(workspace);
-		rmSync(join(workspace.packageDirectory, "reports", "stryker-incremental.json"));
+		rmSync(join(workspace.packageDirectory, "reports", "stryker-incremental.json"), {
+			force: true,
+		});
 		await plan.recordAsync();
 		workspace.write("packages/foo/reports/stryker-incremental.json", "{}");
 
 		await expect(planSupportForceAsync(workspace)).resolves.toMatchObject({
-			args: ["--force"],
+			reason: "no stored test-input fingerprint",
 		});
 	});
 
@@ -181,7 +189,9 @@ describe(planSupportForceAsync, () => {
 		await completeRunAsync(workspace);
 		workspace.write(path, "changed");
 
-		await expect(planSupportForceAsync(workspace)).resolves.toMatchObject({ args: [] });
+		await expect(planSupportForceAsync(workspace)).resolves.toMatchObject({
+			reason: undefined,
+		});
 	});
 
 	it.for(["{ broken", "1", "null", "{}", '{"fingerprint":1}'])(
@@ -205,6 +215,34 @@ describe(planSupportForceAsync, () => {
 		rmSync(join(workspace.workspaceRoot, "pnpm-lock.yaml"));
 		await completeRunAsync(workspace);
 
-		await expect(planSupportForceAsync(workspace)).resolves.toMatchObject({ args: [] });
+		await expect(planSupportForceAsync(workspace)).resolves.toMatchObject({
+			reason: undefined,
+		});
+	});
+
+	it("should delete the report when it resets the package", async ({
+		expect,
+		onTestFinished,
+	}) => {
+		expect.assertions(1);
+
+		const workspace = makeWorkspace(onTestFinished);
+		await planSupportForceAsync(workspace);
+
+		expect(
+			existsSync(join(workspace.packageDirectory, "reports/stryker-incremental.json")),
+		).toBeFalse();
+	});
+
+	it("should keep the report when nothing changed", async ({ expect, onTestFinished }) => {
+		expect.assertions(1);
+
+		const workspace = makeWorkspace(onTestFinished);
+		await completeRunAsync(workspace);
+		await planSupportForceAsync(workspace);
+
+		expect(
+			existsSync(join(workspace.packageDirectory, "reports/stryker-incremental.json")),
+		).toBeTrue();
 	});
 });

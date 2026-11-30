@@ -52,11 +52,12 @@ export function isSupportInput(relativePath: string): boolean {
 }
 
 /**
- * Why a package needs `--force`, judged from its support fingerprint.
+ * Why a package's incremental report must be reset, judged from its support
+ * fingerprint.
  *
  * @param stored - The fingerprint of the last completed run, if any.
  * @param current - The fingerprint of the files on disk now.
- * @returns The reason to force, or `undefined` to reuse the report.
+ * @returns The reason to reset, or `undefined` to reuse the report.
  */
 export function supportForceReason(
 	stored: string | undefined,

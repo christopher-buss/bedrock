@@ -1,4 +1,4 @@
-import { readdir, readFile, stat } from "node:fs/promises";
+import { readdir, readFile, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 
 import { readOptionalAsync, writeFileAtomicAsync } from "./stryker-prepare.ts";
@@ -9,11 +9,9 @@ import {
 	type SupportInput,
 } from "./stryker-support.ts";
 
-/** Whether to force a package, and how to remember a completed run. */
+/** Whether a package was reset, and how to remember a completed run. */
 export interface SupportForcePlan {
-	/** Extra Stryker CLI arguments: `--force` or nothing. */
-	readonly args: ReadonlyArray<string>;
-	/** Why the package is forced, or `undefined` when it is not. */
+	/** Why the package's report was reset, or `undefined` when it was not. */
 	readonly reason: string | undefined;
 	/**
 	 * Stores the current fingerprint, but only when Stryker rewrote the
@@ -36,9 +34,11 @@ const SUPPORT_FILE = join("reports", "stryker-support.json");
 const INCREMENTAL_FILE = join("reports", "stryker-incremental.json");
 
 /**
- * Decides whether a package's run needs `--force` because a test input that
- * Stryker's incremental report cannot see changed: a helper, fixture, config,
- * the shared test setup, or the lockfile.
+ * Resets a package's incremental report when a test input that the report
+ * cannot see changed: a helper, fixture, config, the shared test setup, or the
+ * lockfile. The whole report is deleted, not only the mutants in this run's
+ * `--mutate` range: Stryker's `--force` keeps the old results for the rest of
+ * the report, and the new fingerprint would then vouch for them.
  *
  * @param options - The package to plan for.
  * @param options.packageDirectory - Package that holds the Stryker config.
@@ -58,9 +58,12 @@ export async function planSupportForceAsync({
 	const stored = await readStoredFingerprintAsync(packageDirectory);
 	const reason = supportForceReason(stored, fingerprint);
 	const reportPath = join(packageDirectory, INCREMENTAL_FILE);
+	if (reason !== undefined) {
+		await rm(reportPath, { force: true });
+	}
+
 	const before = await modifiedAtAsync(reportPath);
 	return {
-		args: reason === undefined ? [] : ["--force"],
 		reason,
 		recordAsync: async () => {
 			const after = await modifiedAtAsync(reportPath);

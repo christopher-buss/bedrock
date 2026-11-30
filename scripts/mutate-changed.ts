@@ -126,10 +126,10 @@ async function runPackageAsync({
 
 	await prepareIncrementalReportAsync(packagePath);
 	const support = await planSupportForceAsync({ packageDirectory: packagePath, workspaceRoot });
-	const note = support.reason === undefined ? "" : ` (--force: ${support.reason})`;
+	const note = support.reason === undefined ? "" : ` (cold start: ${support.reason})`;
 	console.log(`\n→ Running Stryker in ${packageDirectory}${note}`);
 	const status = await runStrykerInPackageAsync({
-		args: ["run", "stryker.config.ts", ...support.args, ...buildMutateArgs(files)],
+		args: ["run", "stryker.config.ts", ...buildMutateArgs(files)],
 		budget,
 		packageDirectory: packagePath,
 		workspaceRoot,
