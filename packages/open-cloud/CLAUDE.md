@@ -244,9 +244,11 @@ this order:
    loads it (see [Captured responses](#captured-responses)), and change the
    parser until it passes.
 
-The patch entry stays as the record of the drift. When Roblox fixes the spec
-upstream, `refresh-openapi` fails and names the obsolete patch, which is then
-removed.
+The patch entry stays as the record of the drift. When upstream changes a
+patched schema, `refresh-openapi` fails and lists the patch as fixed (the drift
+is gone: remove the patch) or reshaped (the drift remains, or the schema is
+missing: update its `find` regex and `appliedMarker`). Check the upstream diff
+for the named schema before removing a patch.
 
 Example: the sorted-map fixture spec linked above pins three drifts the parser
 absorbs, each stated in its header comment and asserted against a captured body.

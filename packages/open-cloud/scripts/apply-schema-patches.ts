@@ -13,13 +13,32 @@
 
 const SPEC_PATH = "vendor/roblox-openapi.json";
 
+/** Patches flagged by {@link classifyUnmatchedPatches}, by cause. */
+export interface UnmatchedPatches {
+	/** Upstream no longer has the drift: remove these patches. */
+	readonly fixed: ReadonlyArray<string>;
+	/**
+	 * The drift is still present, or its schema is gone, but the regex
+	 * no longer finds it: update `find` and `appliedMarker`.
+	 */
+	readonly reshaped: ReadonlyArray<string>;
+}
+
+type JSONObject = Readonly<Record<string, JSONValue>>;
+
 interface Patch {
 	/** Marker that the patched output produces; idempotency check. */
 	readonly appliedMarker: string;
 	readonly description: string;
 	readonly find: RegExp;
+	/** Whether the drift is still present on the named upstream schema. */
+	readonly isDriftPresent: (schema: JSONObject) => boolean;
 	readonly replace: string;
+	/** Key of the patched schema under `components.schemas`. */
+	readonly schema: string;
 }
+
+const PLACE_MODEL_KEYS = ["id", "universeId", "name", "description"];
 
 const PATCHES: ReadonlyArray<Patch> = [
 	{
@@ -29,7 +48,9 @@ const PATCHES: ReadonlyArray<Patch> = [
 			'"MemoryStoreQueueItem": {\n        "type": "object",\n        "required": ["data"],',
 		description: "MemoryStoreQueueItem.required gains 'data'",
 		find: /("MemoryStoreQueueItem": \{\n {8}"type": "object",)(\n {8}"properties": \{)/,
+		isDriftPresent: (schema) => !includes(at(schema, "required"), "data"),
 		replace: '$1\n        "required": ["data"],$2',
+		schema: "MemoryStoreQueueItem",
 	},
 	{
 		// The server generates the path and ignores a client-supplied one.
@@ -38,7 +59,9 @@ const PATCHES: ReadonlyArray<Patch> = [
 			'{memory_store_queue_item_id}`",\n            "nullable": true,\n            "readOnly": true,',
 		description: "MemoryStoreQueueItem.properties.path becomes readOnly",
 		find: /("MemoryStoreQueueItem": \{(?:(?!\n {6}")[\s\S])*?\{memory_store_queue_item_id\}`",\n {12}"nullable": true,)(\n {12}"example":)/,
+		isDriftPresent: (schema) => at(schema, "properties", "path", "readOnly") !== true,
 		replace: '$1\n            "readOnly": true,$2',
+		schema: "MemoryStoreQueueItem",
 	},
 	{
 		// The list response sends `"imageId": null` for a locale still on
@@ -47,7 +70,9 @@ const PATCHES: ReadonlyArray<Patch> = [
 			'"Roblox.GameInternationalization.Api.GetGameIconResponse": {\n        "type": "object",\n        "properties": {\n          "imageId": {\n            "type": "string",\n            "nullable": true',
 		description: "GetGameIconResponse.imageId becomes nullable",
 		find: /("Roblox\.GameInternationalization\.Api\.GetGameIconResponse": \{\n {8}"type": "object",\n {8}"properties": \{\n {10}"imageId": \{\n {12}"type": "string")(\n {10}\})/,
+		isDriftPresent: (schema) => at(schema, "properties", "imageId", "nullable") !== true,
 		replace: '$1,\n            "nullable": true$2',
+		schema: "Roblox.GameInternationalization.Api.GetGameIconResponse",
 	},
 	{
 		// The badge create response sends the awarder kind as the string
@@ -56,7 +81,14 @@ const PATCHES: ReadonlyArray<Patch> = [
 			'"Roblox.Web.Responses.RelatedEntityTypeResponse_Roblox.Platform.Badges.BadgeAwarderType_": {\n        "type": "object",\n        "properties": {\n          "id": {\n            "format": "int64",\n            "type": "integer"\n          },\n          "type": {\n            "enum": ["Place"],\n            "type": "string"\n          },',
 		description: "BadgeAwarder type becomes the string enum Place",
 		find: /("Roblox\.Web\.Responses\.RelatedEntityTypeResponse_Roblox\.Platform\.Badges\.BadgeAwarderType_": \{\n {8}"type": "object",\n {8}"properties": \{\n {10}"id": \{\n {12}"format": "int64",\n {12}"type": "integer"\n {10}\},\n {10}"type": \{\n)( {12})"format": "int32",\n {12}"description": " \['Place' = 1\]",\n {12}"enum": \[1\],\n {12}"type": "integer"/,
+		isDriftPresent: (schema) => {
+			return (
+				at(schema, "properties", "type", "type") !== "string" ||
+				JSON.stringify(at(schema, "properties", "type", "enum")) !== '["Place"]'
+			);
+		},
 		replace: '$1$2"enum": ["Place"],\n$2"type": "string"',
+		schema: "Roblox.Web.Responses.RelatedEntityTypeResponse_Roblox.Platform.Badges.BadgeAwarderType_",
 	},
 	{
 		// The badge list sends `null` for both cursors at the ends of the
@@ -65,7 +97,9 @@ const PATCHES: ReadonlyArray<Patch> = [
 			'"Roblox.Web.WebAPI.Models.ApiPageResponse_Roblox.Badges.Api.BadgeResponse_": {\n        "type": "object",\n        "properties": {\n          "previousPageCursor": {\n            "type": "string",\n            "nullable": true\n          },\n          "nextPageCursor": {\n            "type": "string",\n            "nullable": true\n          },',
 		description: "Badges page response cursors become nullable",
 		find: /("Roblox\.Web\.WebAPI\.Models\.ApiPageResponse_Roblox\.Badges\.Api\.BadgeResponse_": \{\n {8}"type": "object",\n {8}"properties": \{\n {10}"previousPageCursor": \{\n {12}"type": "string")(\n {10}\},\n {10}"nextPageCursor": \{\n {12}"type": "string")(\n {10}\},)/,
+		isDriftPresent: hasNonNullableCursor,
 		replace: '$1,\n            "nullable": true$2,\n            "nullable": true$3',
+		schema: "Roblox.Web.WebAPI.Models.ApiPageResponse_Roblox.Badges.Api.BadgeResponse_",
 	},
 	{
 		// The captured publish 200 always carries versionNumber; upstream
@@ -74,7 +108,9 @@ const PATCHES: ReadonlyArray<Patch> = [
 			'"CreatePlaceVersionOperationResponse": {\n        "type": "object",\n        "properties": {\n          "versionNumber": {\n            "type": "integer",\n            "description": "The version number of the saved or published place.",\n            "format": "int32",\n            "example": 7\n          }\n        },\n        "required": ["versionNumber"],',
 		description: "CreatePlaceVersionOperationResponse.required gains 'versionNumber'",
 		find: /("CreatePlaceVersionOperationResponse": \{\n {8}"type": "object",\n {8}"properties": \{\n {10}"versionNumber": \{\n {12}"type": "integer",\n {12}"description": "The version number of the saved or published place\.",\n {12}"format": "int32",\n {12}"example": 7\n {10}\}\n {8}\},)(\n {8}"additionalProperties": false)/,
+		isDriftPresent: (schema) => !includes(at(schema, "required"), "versionNumber"),
 		replace: '$1\n        "required": ["versionNumber"],$2',
+		schema: "CreatePlaceVersionOperationResponse",
 	},
 	{
 		// The develop places list sends id, universeId, name and description
@@ -84,8 +120,10 @@ const PATCHES: ReadonlyArray<Patch> = [
 			'"Roblox.Api.Develop.Models.IPlaceModel": {\n        "description": "A model containing information about a place",\n        "type": "object",\n        "properties": {',
 		description: "IPlaceModel gains id, universeId, name and description",
 		find: /("Roblox\.Api\.Develop\.Models\.IPlaceModel": \{\n {8}"description": "A model containing information about a place",\n {8}"type": "object",)(\n {8}"additionalProperties": false)/,
+		isDriftPresent: lacksPlaceModelFields,
 		replace:
 			'$1\n        "properties": {\n          "id": {\n            "format": "int64",\n            "type": "integer"\n          },\n          "universeId": {\n            "format": "int64",\n            "type": "integer"\n          },\n          "name": {\n            "type": "string"\n          },\n          "description": {\n            "type": "string"\n          }\n        },\n        "required": ["id", "universeId", "name", "description"],$2',
+		schema: "Roblox.Api.Develop.Models.IPlaceModel",
 	},
 	{
 		// The develop places list sends `null` for the cursor at either end
@@ -94,7 +132,9 @@ const PATCHES: ReadonlyArray<Patch> = [
 			'ApiPageResponse_Roblox.Api.Develop.Models.IPlaceModel_": {\n        "type": "object",\n        "properties": {\n          "previousPageCursor": {\n            "type": "string",\n            "nullable": true',
 		description: "IPlaceModel page cursors become nullable",
 		find: /(ApiPageResponse_Roblox\.Api\.Develop\.Models\.IPlaceModel_": \{\n {8}"type": "object",\n {8}"properties": \{\n {10}"previousPageCursor": \{\n {12}"type": "string")(\n {10}\},\n {10}"nextPageCursor": \{\n {12}"type": "string")(\n {10}\})/,
+		isDriftPresent: hasNonNullableCursor,
 		replace: '$1,\n            "nullable": true$2,\n            "nullable": true$3',
+		schema: "Roblox.Web.WebAPI.Models.ApiPageResponse_Roblox.Api.Develop.Models.IPlaceModel_",
 	},
 ];
 
@@ -104,21 +144,34 @@ const PATCHES: ReadonlyArray<Patch> = [
 const JSON_TOKEN = /("(?:[^"\\]|\\.)*")(\s*:)?|[{}]/g;
 
 /**
- * Returns the descriptions of every patch that is no longer needed on
- * `text`: its pre-patch `find` regex does not match, or applying it
- * would repeat a key the object already has (upstream ships the fix at
- * a position the regex does not look at). Used by
- * {@link verifyPatchesStillNeeded} to surface upstream fixes during the
- * refresh flow, so the corresponding case can be removed.
+ * Sorts every patch whose pre-patch `find` regex misses `text`, or whose
+ * application would repeat a key the object already has, by cause. A
+ * patch is fixed when its schema exists upstream and no longer has the
+ * drift; otherwise, including when the schema is missing, it is
+ * reshaped. Patches whose regex matches cleanly are not reported.
  *
  * @param text - Raw upstream schema text to inspect.
- * @returns Descriptions of patches that look obsolete.
+ * @returns Descriptions of unmatched patches, grouped by cause.
+ * @throws {Error} If `text` is not valid JSON.
  */
-export function findObsoletePatchDescriptions(text: string): Array<string> {
-	return PATCHES.filter((patch) => {
+export function classifyUnmatchedPatches(text: string): UnmatchedPatches {
+	const schemas = at(JSON.parse(text), "components", "schemas");
+	const unmatched = PATCHES.filter((patch) => {
 		const { addsDuplicateKey, next } = applyPatch(text, patch);
 		return next === text || addsDuplicateKey;
-	}).map((patch) => patch.description);
+	});
+	const fixed = unmatched.filter((patch) => isFixed(schemas, patch));
+
+	return {
+		fixed: fixed.map((patch) => patch.description),
+		reshaped: unmatched
+			.filter((patch) => !fixed.includes(patch))
+			.map((patch) => {
+				return isObject(at(schemas, patch.schema))
+					? patch.description
+					: `${patch.description} (schema ${patch.schema} not found upstream)`;
+			}),
+	};
 }
 
 /**
@@ -130,18 +183,26 @@ export function findObsoletePatchDescriptions(text: string): Array<string> {
  * idempotent path inside {@link applySchemaPatches}.
  *
  * @rejects {Error} If any patch's pre-patch shape is absent from the
- *   freshly-pulled spec, listing the patch descriptions to investigate.
+ *   freshly-pulled spec, listing fixed and reshaped patches separately.
  */
 export async function verifyPatchesStillNeeded(): Promise<void> {
 	const text = await Bun.file(SPEC_PATH).text();
-	const obsolete = findObsoletePatchDescriptions(text);
-	if (obsolete.length === 0) {
+	const { fixed, reshaped } = classifyUnmatchedPatches(text);
+	if (fixed.length === 0 && reshaped.length === 0) {
 		return;
 	}
 
-	const list = obsolete.map((description) => `  - ${description}`).join("\n");
+	const sections = [
+		fixed.length > 0
+			? `Fixed upstream (drift gone; remove the PATCHES entry):\n${formatList(fixed)}`
+			: undefined,
+		reshaped.length > 0
+			? `Reshaped upstream (drift still present or schema missing; update find and appliedMarker):\n${formatList(reshaped)}`
+			: undefined,
+	].filter((section) => section !== undefined);
+
 	throw new Error(
-		`apply-schema-patches: pre-patch shape no longer present in fresh upstream; Roblox may have fixed these drifts. Remove the corresponding patch(es) from PATCHES and re-run refresh:\n${list}`,
+		`apply-schema-patches: pre-patch shape no longer present in fresh upstream. Check the upstream diff for each named schema before removing a patch.\n${sections.join("\n")}`,
 	);
 }
 
@@ -224,6 +285,29 @@ export async function applySchemaPatches(): Promise<void> {
 }
 
 /**
+ * Narrows a JSON value to an object.
+ *
+ * @param value - Value to test.
+ * @returns Whether `value` is a non-array object.
+ */
+function isObject(value: JSONValue | undefined): value is JSONObject {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Walks `keys` down nested JSON objects.
+ *
+ * @param value - Root value.
+ * @param keys - Object keys to follow.
+ * @returns The value at the path, or `undefined` when any step is absent.
+ */
+function at(value: JSONValue | undefined, ...keys: ReadonlyArray<string>): JSONValue | undefined {
+	return keys.reduce<JSONValue | undefined>((node, key) => {
+		return isObject(node) ? node[key] : undefined;
+	}, value);
+}
+
+/**
  * Counts keys that repeat an earlier key of the same JSON object.
  * `JSON.parse` keeps the last duplicate silently, so a patch that inserts
  * a key upstream already ships would otherwise go unnoticed.
@@ -270,6 +354,65 @@ function applyPatch(
 	const next = text.replace(patch.find, patch.replace);
 	const addsDuplicateKey = next !== text && countDuplicateKeys(next) > countDuplicateKeys(text);
 	return { addsDuplicateKey, next };
+}
+
+/**
+ * Tests a JSON value for array membership.
+ *
+ * @param value - JSON value expected to be an array.
+ * @param item - String to look for.
+ * @returns Whether `value` is an array containing `item`.
+ */
+function includes(value: JSONValue | undefined, item: string): boolean {
+	return Array.isArray(value) && value.includes(item);
+}
+
+/**
+ * Decides whether upstream has fixed a patch's drift.
+ *
+ * @param schemas - Upstream `components.schemas`.
+ * @param patch - Patch to check.
+ * @returns Whether the named schema exists and no longer has the drift.
+ */
+function isFixed(schemas: JSONValue | undefined, patch: Patch): boolean {
+	const schema = at(schemas, patch.schema);
+	return isObject(schema) && !patch.isDriftPresent(schema);
+}
+
+/**
+ * Formats patch descriptions as an indented bullet list.
+ *
+ * @param descriptions - Patch descriptions.
+ * @returns One `  - ` line per description.
+ */
+function formatList(descriptions: ReadonlyArray<string>): string {
+	return descriptions.map((description) => `  - ${description}`).join("\n");
+}
+
+/**
+ * Checks the two page cursors of a list response schema.
+ *
+ * @param schema - Page response schema.
+ * @returns Whether either cursor is not marked nullable.
+ */
+function hasNonNullableCursor(schema: JSONObject): boolean {
+	return ["previousPageCursor", "nextPageCursor"].some((cursor) => {
+		return at(schema, "properties", cursor, "nullable") !== true;
+	});
+}
+
+/**
+ * Checks the place model for the four fields the list always sends.
+ *
+ * @param schema - Upstream `IPlaceModel` schema.
+ * @returns Whether any field is undeclared or not required.
+ */
+function lacksPlaceModelFields(schema: JSONObject): boolean {
+	return PLACE_MODEL_KEYS.some((key) => {
+		return (
+			at(schema, "properties", key) === undefined || !includes(at(schema, "required"), key)
+		);
+	});
 }
 
 if (import.meta.main) {

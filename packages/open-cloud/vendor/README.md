@@ -28,10 +28,12 @@ patch is idempotent against an already-patched file (re-runs on the
 same vendored copy are a no-op), but the refresh flow first calls
 `verifyPatchesStillNeeded` against the freshly-pulled upstream and
 fails loudly if any patch's pre-patch shape is absent, or if applying
-the patch would repeat a key the object already has (Roblox shipped
-the fix at a position the patch's regex does not look at). That signal
-catches the case where Roblox has fixed a drift upstream: the patch
-becomes obsolete and should be removed before the refresh succeeds.
+the patch would repeat a key the object already has. Each failing
+patch is checked against the parsed schema it names. If the drift is
+gone, it is listed as fixed: remove the patch. If the drift is still
+present, or the schema no longer exists, it is listed as reshaped:
+update the patch's `find` regex and `appliedMarker`. Check the
+upstream diff for the named schema before removing a patch.
 
 Active patches as of 2026-11-30:
 
@@ -159,8 +161,9 @@ Drift is caught in three places, each with a different failure mode:
    fixture or parser drift introduced by the new spec. The refresh
    itself fails loudly via `verifyPatchesStillNeeded` when an
    upstream change has removed the pre-patch shape of one of the
-   active drift patches; the message names the obsolete patch so the
-   case can be removed before the refresh re-runs.
+   active drift patches. The message lists fixed patches (remove
+   them) apart from reshaped ones (update their `find` regex and
+   `appliedMarker`).
 3. **End-to-end (deferred).** Scenario tests that hit the real Open
    Cloud API with throwaway resources will catch runtime behavior that
    the schema cannot describe (e.g. silent field rename, changed error
