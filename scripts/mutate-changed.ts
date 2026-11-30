@@ -9,6 +9,7 @@ import {
 	isTypesOnlyModule,
 	parseDiff,
 } from "@bedrock-rbx/testing/stryker-diff";
+import { removeStrykerSandboxesAsync } from "@bedrock-rbx/testing/stryker-prepare";
 
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -105,6 +106,7 @@ async function runStrykerForEachAsync(
 			const force = packagesWithSpecChanges.has(packageDirectory) ? ["--force"] : [];
 			const note = force.length > 0 ? " (--force: specs changed)" : "";
 			console.log(`\n→ Running Stryker in ${packageDirectory}${note}`);
+			await removeStrykerSandboxesAsync(packageDirectory);
 			statuses.push(
 				await runStrykerInPackageAsync({
 					args: ["run", "stryker.config.ts", ...force, ...args],

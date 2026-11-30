@@ -19,7 +19,8 @@
 		"./since-tags": "./src/since-tags.ts",
 		"./stryker": "./src/stryker.ts",
 		"./stryker-adaptive": "./src/stryker-adaptive.ts",
-		"./stryker-diff": "./src/stryker-diff.ts"
+		"./stryker-diff": "./src/stryker-diff.ts",
+		"./stryker-prepare": "./src/stryker-prepare.ts"
 	},
 	"scripts": {
 		"test": "vp test",

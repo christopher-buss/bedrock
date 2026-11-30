@@ -1,6 +1,6 @@
 import { describe, it } from "vitest";
 
-import { sortExports } from "./index.ts";
+import { sharedConfig, sortExports } from "./index.ts";
 
 describe(sortExports, () => {
 	it("should pin the root export as the first entry", ({ expect }) => {
@@ -69,5 +69,21 @@ describe(sortExports, () => {
 		const result = sortExports({ ".": { default: "./dist/index.mjs" } });
 
 		expect(Object.keys(result)).toStrictEqual(["."]);
+	});
+});
+
+describe("sharedConfig", () => {
+	it("should keep the default test excludes", ({ expect }) => {
+		expect.assertions(1);
+
+		expect(sharedConfig.test.exclude).toStrictEqual(
+			expect.arrayContaining(["**/node_modules/**", "**/.git/**"]),
+		);
+	});
+
+	it("should exclude leftover Stryker sandboxes from test collection", ({ expect }) => {
+		expect.assertions(1);
+
+		expect(sharedConfig.test.exclude).toContain("**/.stryker-tmp/**");
 	});
 });
