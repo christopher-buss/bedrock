@@ -166,7 +166,7 @@ describe(planImport, () => {
 		});
 
 		expect(plan.items.map(({ icon }) => icon)).toStrictEqual([
-			{ assetId: ICON_ID, path: "assets/passes/vip.png" },
+			{ assetId: ICON_ID, path: ".bedrock/assets/passes/vip.png" },
 			undefined,
 		]);
 	});
@@ -190,7 +190,7 @@ describe(planImport, () => {
 				entry: {
 					name: "VIP Pass",
 					description: "Perks.",
-					icon: { "en-us": "assets/passes/vip-pass.png" },
+					icon: { "en-us": ".bedrock/assets/passes/vip-pass.png" },
 					price: 100,
 				},
 				kind: "addEntry",
@@ -299,7 +299,7 @@ describe(planImport, () => {
 				entry: {
 					name: "Coins",
 					description: "Gold.",
-					icon: { "en-us": "assets/products/coins.png" },
+					icon: { "en-us": ".bedrock/assets/products/coins.png" },
 					isManagedPricingEnabled: true,
 					price: 50,
 				},
@@ -365,7 +365,7 @@ describe(planImport, () => {
 				entry: {
 					name: "Winner",
 					description: "Won.",
-					icon: { "en-us": "assets/badges/winner.png" },
+					icon: { "en-us": ".bedrock/assets/badges/winner.png" },
 				},
 				kind: "addEntry",
 			},
@@ -376,7 +376,7 @@ describe(planImport, () => {
 					name: "Loser",
 					description: "Won.",
 					enabled: false,
-					icon: { "en-us": "assets/badges/loser.png" },
+					icon: { "en-us": ".bedrock/assets/badges/loser.png" },
 				},
 				kind: "addEntry",
 			},

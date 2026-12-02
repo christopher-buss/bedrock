@@ -46,7 +46,7 @@ export interface ImportSelection {
 	readonly key?: string;
 	/**
 	 * The item's icon file. Defaults to the stored icon downloaded to
-	 * `assets/<collection>/<key>.png`.
+	 * `.bedrock/assets/<collection>/<key>.png`.
 	 */
 	readonly icon?: ImportIcon;
 	/** Kind of the item. */
@@ -124,6 +124,7 @@ export interface ImportItemIcon {
  */
 export type ImportRefusalReason =
 	| "defaultImage"
+	| "iconFileExists"
 	| "invalidKey"
 	| "keyTaken"
 	| "linkUnavailable"

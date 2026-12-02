@@ -39,6 +39,7 @@ const EMPTY_OUTCOME: ImportItemsOutcome = {
 	configWritten: false,
 	edits: [],
 	iconFallbacks: [],
+	iconsWritten: [],
 	links: [],
 	redacted: [],
 	refused: [],
@@ -203,6 +204,7 @@ describe(importCommand, () => {
 							robloxId: PASS_ID,
 						},
 					],
+					iconsWritten: [".bedrock/assets/badges/first-win.png"],
 					refused: [
 						{
 							kind: "badge",
@@ -223,6 +225,7 @@ describe(importCommand, () => {
 		expect(dependencies.clack!.logSuccess).not.toHaveBeenCalled();
 		expect(vi.mocked(dependencies.clack!.logMessage).mock.calls.flat()).toStrictEqual([
 			'The State of "staging" could not be read, so an item it tracks is not detected.',
+			"Wrote the icon file .bedrock/assets/badges/first-win.png.",
 			"'vip': the stored icon could not be downloaded. Put the icon file at assets/passes/vip.png; the entry declares iconBaseline: \"accept-local-file\".",
 			expect.stringContaining("Error: download failed"),
 			"Paste this into the top level in the config file:\npasses: {}",

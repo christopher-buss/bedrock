@@ -6,6 +6,7 @@ import type {
 	ImportIcon,
 	ImportItem,
 	ImportItemKind,
+	ImportRefusal,
 	ImportSelection,
 } from "../core/import-plan-types.ts";
 import type { DriverRegistry, ResourceDriver } from "../ports/resource-driver.ts";
@@ -26,24 +27,31 @@ export interface IconFallback {
 	readonly robloxId: RobloxAssetId;
 }
 
-/** Writes a downloaded icon. */
+/** Checks and writes the icon files. */
 interface IconWriter {
+	/** Whether a file is at `path`. */
+	readonly fileExists: (path: string) => Promise<boolean>;
 	/** Writes the file at `path`. */
 	readonly writeFile: (path: string, contents: string | Uint8Array) => Promise<void>;
 }
 
-interface DownloadedIcon extends ImportIcon {
+interface DownloadedIcon {
 	readonly cause: OpenCloudError | undefined;
 	readonly item: ImportItem;
+	readonly path: string;
+	readonly source: "exists" | ImportIcon["source"];
 }
 
 /**
  * Download the stored icons of the selected untracked items. An item whose
- * icon cannot be downloaded falls back to a file the user supplies.
+ * icon cannot be downloaded falls back to a file the user supplies. An item
+ * whose icon path already holds a file is refused; the file is never
+ * overwritten.
  *
- * @param options - Writes the downloaded files.
+ * @param options - Checks and writes the icon files.
  * @param inputs - Listed items, live items, Drivers and selections.
- * @returns The fallbacks, and the selections with their icon files.
+ * @returns The fallbacks, the refused items, the written paths, and the
+ *   other selections with their icon files.
  */
 export async function downloadIconsAsync(
 	options: IconWriter,
@@ -60,7 +68,9 @@ export async function downloadIconsAsync(
 	},
 ): Promise<{
 	readonly fallbacks: ReadonlyArray<IconFallback>;
+	readonly refused: ReadonlyArray<ImportRefusal>;
 	readonly selections: ReadonlyArray<ImportSelection>;
+	readonly written: ReadonlyArray<string>;
 }> {
 	const targets = downloadTargets(selections, items);
 	const icons = await downloadAllAsync(options, { live, registry, targets });
@@ -69,19 +79,45 @@ export async function downloadIconsAsync(
 		.map(({ cause, item: { key, kind, robloxId }, path }) => {
 			return { key, cause, kind, path, robloxId };
 		});
+	const all = [...icons.values()];
 	return {
 		fallbacks,
-		selections: selections.map((selection) => {
-			const icon = icons.get(selectionKey(selection));
-			return icon === undefined
-				? selection
-				: { ...selection, icon: { path: icon.path, source: icon.source } };
-		}),
+		refused: all.filter(({ source }) => source === "exists").map(existingFileRefusal),
+		selections: withIcons(selections, icons),
+		written: all.filter(({ source }) => source === "download").map(({ path }) => path),
+	};
+}
+
+function existingFileRefusal({
+	item: { key, kind, robloxId },
+	path,
+}: DownloadedIcon): ImportRefusal {
+	return {
+		kind,
+		message: `'${key}': a file already exists at ${path}. Move or delete it, or choose a different Key; bedrock import does not overwrite files.`,
+		reason: "iconFileExists",
+		robloxId,
 	};
 }
 
 function selectionKey({ kind, robloxId }: Pick<ImportSelection, "kind" | "robloxId">): string {
 	return `${kind}:${robloxId}`;
+}
+
+function withIcons(
+	selections: ReadonlyArray<ImportSelection>,
+	icons: ReadonlyMap<string, DownloadedIcon>,
+): ReadonlyArray<ImportSelection> {
+	return selections.flatMap((selection) => {
+		const icon = icons.get(selectionKey(selection));
+		if (icon === undefined) {
+			return [selection];
+		}
+
+		return icon.source === "exists"
+			? []
+			: [{ ...selection, icon: { path: icon.path, source: icon.source } }];
+	});
 }
 
 function downloadTargets(
@@ -127,6 +163,11 @@ async function downloadKindAsync<K extends ImportKind>(
 		}
 
 		const { path } = item.icon;
+		if (await options.fileExists(path)) {
+			icons.push([key, { cause: undefined, item, path, source: "exists" }]);
+			continue;
+		}
+
 		const stored = await driver.readIcon?.(state);
 		if (stored?.success === true && stored.data !== undefined) {
 			await options.writeFile(path, stored.data);

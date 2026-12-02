@@ -464,6 +464,7 @@ describe("cli program factory", () => {
 					configWritten: false,
 					edits: [],
 					iconFallbacks: [],
+					iconsWritten: [],
 					links: [],
 					redacted: [],
 					refused: [],

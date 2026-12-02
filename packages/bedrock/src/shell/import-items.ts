@@ -72,6 +72,8 @@ export interface ImportItemsOptions {
 	readonly credential?: Credential | undefined;
 	/** The Environment whose live items are imported. */
 	readonly environment: string;
+	/** Whether a file is at a path. An icon is never downloaded over one. */
+	readonly fileExists: (path: string) => Promise<boolean>;
 	/** Reads an environment variable. */
 	readonly getEnv: (name: string) => string | undefined;
 	/**
@@ -115,6 +117,8 @@ export interface ImportItemsOutcome {
 	readonly edits: ReadonlyArray<EditOutcome>;
 	/** Items whose icon file the user must supply. */
 	readonly iconFallbacks: ReadonlyArray<IconFallback>;
+	/** Paths of the icon files written. */
+	readonly iconsWritten: ReadonlyArray<string>;
 	/** How each imported Key links in each other Environment. */
 	readonly links: ReadonlyArray<ImportLink>;
 	/** `kind:key` of the imports the next deploy replaces with placeholders. */
@@ -211,9 +215,10 @@ async function writeChoiceAsync(
 	return {
 		...edited,
 		iconFallbacks: icons.fallbacks,
+		iconsWritten: icons.written,
 		links: plan.links,
 		redacted: redactedImports(items, { refused: plan.refused, selections: icons.selections }),
-		refused: plan.refused,
+		refused: [...icons.refused, ...plan.refused],
 		unreadStates: source.unreadStates,
 	};
 }

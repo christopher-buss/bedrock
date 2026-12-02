@@ -16,7 +16,7 @@ import { createClackPort } from "../clack-port.ts";
 import { buildEnvironmentReader } from "../credential-environment-overrides.ts";
 import { createDefaultImportPromptPort, redactionWarning } from "../default-import-prompt-port.ts";
 import { EXIT_ERROR, EXIT_OK } from "../exit-codes.ts";
-import { nodeReadTextFileAsync, nodeWriteFileAsync } from "../fs-seams.ts";
+import { nodeFileExistsAsync, nodeReadTextFileAsync, nodeWriteFileAsync } from "../fs-seams.ts";
 import type { ImportPromptPort } from "../import-prompt-port.ts";
 import type { ProgDeps } from "../index.ts";
 import {
@@ -47,6 +47,7 @@ const CANCELLED = "cancelled";
 interface ResolvedImport {
 	readonly clack: ClackPort;
 	readonly exit: (code: number) => void;
+	readonly fileExists: (path: string) => Promise<boolean>;
 	readonly importItems: typeof importItemsAsync;
 	readonly loadProject: typeof defaultLoadProject;
 	readonly promptPort: ImportPromptPort;
@@ -82,6 +83,7 @@ export function importCommand(
 	const resolved: ResolvedImport = {
 		clack: deps.clack ?? createClackPort(),
 		exit: deps.exit ?? ((code) => process.exit(code)),
+		fileExists: nodeFileExistsAsync,
 		importItems: deps.importItems ?? importItemsAsync,
 		loadProject: deps.loadProject ?? defaultLoadProject,
 		promptPort: deps.importPromptPort ?? createDefaultImportPromptPort(),
@@ -178,17 +180,25 @@ function renderUnreadStates(outcome: ImportItemsOutcome, clack: RenderPort): voi
 	}
 }
 
-function renderOutcome(
-	outcome: ImportItemsOutcome,
-	{ clack, environment, file }: OutcomeTarget,
-): void {
-	renderUnreadStates(outcome, clack);
+function renderIcons(outcome: ImportItemsOutcome, clack: RenderPort): void {
+	for (const path of outcome.iconsWritten) {
+		clack.logMessage(`Wrote the icon file ${path}.`);
+	}
+
 	for (const fallback of outcome.iconFallbacks) {
 		clack.logMessage(
 			`'${fallback.key}': the stored icon could not be downloaded. Put the icon file at ${fallback.path}; the entry declares iconBaseline: "accept-local-file".`,
 		);
 		renderVerbose(fallback.cause, clack);
 	}
+}
+
+function renderOutcome(
+	outcome: ImportItemsOutcome,
+	{ clack, environment, file }: OutcomeTarget,
+): void {
+	renderUnreadStates(outcome, clack);
+	renderIcons(outcome, clack);
 
 	for (const edit of outcome.edits) {
 		if (edit.status === "notSafe") {
@@ -245,6 +255,7 @@ async function importAsync(
 		config: loaded.config,
 		configFile: loaded.sourceFile,
 		environment,
+		fileExists: resolved.fileExists,
 		getEnv: buildEnvironmentReader(options),
 		kinds: options.kinds,
 		link: options.link,

@@ -192,6 +192,7 @@ function setUp() {
 			config: CONFIG,
 			configFile: CONFIG_FILE,
 			environment: "production",
+			fileExists: async (path: string) => files.has(path),
 			getEnv: environmentFrom({}),
 			linkRegistries: { staging: registryFor(staging, "456") },
 			readFile: async () => new Uint8Array(),

@@ -1,4 +1,4 @@
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 
 /**
@@ -35,6 +35,22 @@ export async function nodeWriteFileAsync(
 ): Promise<void> {
 	await mkdir(dirname(path), { recursive: true });
 	await writeFile(path, contents);
+}
+
+/**
+ * Whether anything is at a path. The default behind the import command's
+ * check that an icon download overwrites no file.
+ *
+ * @param path - Path to check.
+ * @returns `true` when the path exists.
+ */
+export async function nodeFileExistsAsync(path: string): Promise<boolean> {
+	try {
+		await stat(path);
+		return true;
+	} catch {
+		return false;
+	}
 }
 
 /**
