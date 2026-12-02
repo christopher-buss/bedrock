@@ -97,11 +97,37 @@ export interface UntrackEdit {
 }
 
 /**
+ * Add fields to an existing entry: a root place entry, the root `universe`
+ * block, or either one on an Environment's overlay, creating the overlay
+ * entry when it is absent. Refused when the entry already sets one of the
+ * fields; the paste text then holds the fields for the entry itself.
+ *
+ * @since unreleased
+ */
+export interface AddFieldsEdit {
+	/** Key of the place entry; absent for the universe block. */
+	readonly key?: string;
+	/** `places` for a place entry, `universe` for the universe block. */
+	readonly collection: "places" | "universe";
+	/** Environment whose overlay receives the fields; the root if absent. */
+	readonly environment?: string;
+	/** The fields to add, written in this order. */
+	readonly fields: EditFields;
+	/** Tells the edits apart. */
+	readonly kind: "addFields";
+}
+
+/**
  * One change to write into a config file.
  *
  * @since 0.5.0
  */
-export type ConfigEdit = AddEntryEdit | DeclareImportEdit | DeclarePlaceIdEdit | UntrackEdit;
+export type ConfigEdit =
+	| AddEntryEdit
+	| AddFieldsEdit
+	| DeclareImportEdit
+	| DeclarePlaceIdEdit
+	| UntrackEdit;
 
 /** The result of one edit. */
 export type EditOutcome = NotSafeOutcome | WrittenOutcome;
@@ -229,14 +255,20 @@ export function editConfigText({ edits, fileName, text }: EditConfigInput): Edit
 			continue;
 		}
 
-		const paste = {
-			path: change.path,
-			text: syntax.paste(current, [change.key, change.value]),
-		};
+		const paste = pasteText(edit, { change, syntax, text: current });
 		outcomes.push({ edit, paste, reason: applied.reason, status: "notSafe" });
 	}
 
 	return { outcomes, text: current };
+}
+
+function pasteText(edit: ConfigEdit, { change, syntax, text }: Context): PasteText {
+	if (edit.kind !== "addFields") {
+		return { path: change.path, text: syntax.paste(text, [change.key, change.value]) };
+	}
+
+	const members = Object.entries(change.value).map((member) => syntax.paste(text, member));
+	return { path: [...change.path, change.key], text: members.join("\n") };
 }
 
 function syntaxFor(fileName: string): ConfigSyntax {
@@ -251,10 +283,20 @@ function overlayLines(
 	return { key, mode: "merge", path: ["environments", environment, collection], value };
 }
 
+function fieldsChange({ key, collection, environment, fields }: AddFieldsEdit): Change {
+	const root = environment === undefined ? [] : ["environments", environment];
+	return collection === "universe"
+		? { key: "universe", mode: "merge", path: root, value: fields }
+		: { key: String(key), mode: "merge", path: [...root, "places"], value: fields };
+}
+
 function toChange(edit: ConfigEdit): Change {
 	switch (edit.kind) {
 		case "addEntry": {
 			return { key: edit.key, mode: "add", path: [edit.collection], value: edit.entry };
+		}
+		case "addFields": {
+			return fieldsChange(edit);
 		}
 		case "declareImport": {
 			const { key, collection, environment, iconBaseline, importId } = edit;

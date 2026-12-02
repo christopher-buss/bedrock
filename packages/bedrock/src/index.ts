@@ -53,6 +53,7 @@ export {
 export type { CodegenFile, EmitInput, Emitter } from "./core/codegen.ts";
 export type {
 	AddEntryEdit,
+	AddFieldsEdit,
 	ConfigEdit,
 	DeclareImportEdit,
 	DeclarePlaceIdEdit,

@@ -785,5 +785,142 @@ describe(editConfigText, () => {
 				},
 			]);
 		});
+
+		it("should return the missing fields as Luau paste text for the entry itself", ({
+			expect,
+		}) => {
+			expect.assertions(1);
+
+			const edit: ConfigEdit = {
+				collection: "universe",
+				fields: { displayName: "Arena", vrEnabled: false },
+				kind: "addFields",
+			};
+			const result = editConfigText({
+				edits: [edit],
+				fileName: "bedrock.config.luau",
+				text: "return {}\n",
+			});
+
+			expect(result.outcomes).toStrictEqual([
+				{
+					edit,
+					paste: {
+						path: ["universe"],
+						text: 'displayName = "Arena",\nvrEnabled = false,',
+					},
+					reason: "notLiteral",
+					status: "notSafe",
+				},
+			]);
+		});
+	});
+
+	describe("addFields", () => {
+		function editScript(text: string, edits: ReadonlyArray<ConfigEdit>) {
+			return editConfigText({ edits, fileName: "bedrock.config.ts", text });
+		}
+
+		it("should add missing fields to the root universe block and a root place entry", ({
+			expect,
+		}) => {
+			expect.assertions(2);
+
+			const text = [
+				"export default {",
+				'\tuniverse: { universeId: "1" },',
+				"\tplaces: {",
+				'\t\tlobby: { filePath: "lobby.rbxl" },',
+				"\t},",
+				"};",
+				"",
+			].join("\n");
+			const result = editScript(text, [
+				{ collection: "universe", fields: { displayName: "Arena" }, kind: "addFields" },
+				{
+					key: "lobby",
+					collection: "places",
+					fields: { icon: { "en-us": ".bedrock/assets/places/lobby.png" } },
+					kind: "addFields",
+				},
+			]);
+
+			expect(result.text).toBe(
+				[
+					"export default {",
+					'\tuniverse: { universeId: "1", displayName: "Arena" },',
+					"\tplaces: {",
+					'\t\tlobby: { filePath: "lobby.rbxl", icon: { "en-us": ".bedrock/assets/places/lobby.png" } },',
+					"\t},",
+					"};",
+					"",
+				].join("\n"),
+			);
+			expect(result.outcomes.map(({ status }) => status)).toStrictEqual([
+				"written",
+				"written",
+			]);
+		});
+
+		it("should add an icon to an Environment overlay, creating the universe overlay", ({
+			expect,
+		}) => {
+			expect.assertions(1);
+
+			const result = editConfigText({
+				edits: [
+					{
+						collection: "universe",
+						environment: "staging",
+						fields: { icon: { "en-us": "u.png" } },
+						kind: "addFields",
+					},
+					{
+						key: "lobby",
+						collection: "places",
+						environment: "staging",
+						fields: { icon: { "en-us": "l.png" } },
+						kind: "addFields",
+					},
+				],
+				fileName: "bedrock.config.json",
+				text: '{"environments": {"staging": {"places": {"lobby": {"placeId": "9"}}}}}',
+			});
+
+			expect(JSON.parse(result.text)).toStrictEqual({
+				environments: {
+					staging: {
+						places: { lobby: { icon: { "en-us": "l.png" }, placeId: "9" } },
+						universe: { icon: { "en-us": "u.png" } },
+					},
+				},
+			});
+		});
+
+		it("should return paste text for the entry when a field is already in the file", ({
+			expect,
+		}) => {
+			expect.assertions(1);
+
+			const edit: ConfigEdit = {
+				collection: "universe",
+				fields: { displayName: "Arena" },
+				kind: "addFields",
+			};
+			const result = editConfigText({
+				edits: [edit],
+				fileName: "bedrock.config.json",
+				text: '{"universe": {"displayName": "Old"}}',
+			});
+
+			expect(result.outcomes).toStrictEqual([
+				{
+					edit,
+					paste: { path: ["universe"], text: '"displayName": "Arena"' },
+					reason: "conflict",
+					status: "notSafe",
+				},
+			]);
+		});
 	});
 });
