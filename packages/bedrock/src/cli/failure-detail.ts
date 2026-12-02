@@ -54,6 +54,28 @@ export function describeDriverCause(err: OpenCloudError): string {
 }
 
 /**
+ * Describes a refused Open Cloud call: a 403 names the missing scopes and
+ * where to grant them; any other status says the key was rejected.
+ *
+ * @param err - The permission failure.
+ * @returns A single-line, human-readable failure detail.
+ */
+export function permissionDetail(err: PermissionError): string {
+	const isPlural = err.requiredScopes.length > 1;
+	const label = isPlural ? "scopes" : "scope";
+	const scopeList = err.requiredScopes.map((scope) => `'${scope}'`).join(", ");
+	const head = `${apiErrorHead(err)} on ${err.operationKey}${formatCallContext(err)}: `;
+
+	// Only a 403 pins the failure on a missing scope; a 401 is ambiguous.
+	if (err.statusCode !== 403) {
+		return `${head}the API key was rejected. Check that it is enabled, has not expired, and grants ${label} ${scopeList} for this experience at ${CREDENTIALS_URL}`;
+	}
+
+	const pronoun = isPlural ? "them" : "it";
+	return `${head}missing required ${label} ${scopeList}. Grant ${pronoun} on the API key at ${CREDENTIALS_URL}`;
+}
+
+/**
  * Describes one failing apply op for a single diagnostic line. Shared by the
  * terminal summary (`renderDeployError`) and the live per-op progress line so
  * both surfaces show identical detail: permission failures carry the
@@ -162,10 +184,6 @@ function describeNetworkError(err: NetworkError): string {
 	return `${err.message}${because}${formatCallTarget(err.method, err.url)}`;
 }
 
-function onSaleLimitDetail(key: ResourceKey): string {
-	return `game pass '${key}' could not be put on sale because the universe has reached the Roblox limit for game passes on sale at the same time. Take another game pass off-sale, or remove \`price\` from '${key}' so it deploys off-sale, then deploy again.`;
-}
-
 function callPhrase(err: ApiError): string | undefined {
 	const parts = [callTarget(err.method, err.url), elapsedPhrase(err.elapsedMs)].filter(
 		(part) => part !== undefined,
@@ -180,19 +198,8 @@ function formatCallContext(err: ApiError): string {
 	return parts.length === 0 ? "" : ` (${parts.join(", ")})`;
 }
 
-function permissionDetail(err: PermissionError): string {
-	const isPlural = err.requiredScopes.length > 1;
-	const label = isPlural ? "scopes" : "scope";
-	const scopeList = err.requiredScopes.map((scope) => `'${scope}'`).join(", ");
-	const head = `${apiErrorHead(err)} on ${err.operationKey}${formatCallContext(err)}: `;
-
-	// Only a 403 pins the failure on a missing scope; a 401 is ambiguous.
-	if (err.statusCode !== 403) {
-		return `${head}the API key was rejected. Check that it is enabled, has not expired, and grants ${label} ${scopeList} for this experience at ${CREDENTIALS_URL}`;
-	}
-
-	const pronoun = isPlural ? "them" : "it";
-	return `${head}missing required ${label} ${scopeList}. Grant ${pronoun} on the API key at ${CREDENTIALS_URL}`;
+function onSaleLimitDetail(key: ResourceKey): string {
+	return `game pass '${key}' could not be put on sale because the universe has reached the Roblox limit for game passes on sale at the same time. Take another game pass off-sale, or remove \`price\` from '${key}' so it deploys off-sale, then deploy again.`;
 }
 
 function driverFailureDetail(cause: Extract<ApplyError, { kind: "driverFailure" }>): string {

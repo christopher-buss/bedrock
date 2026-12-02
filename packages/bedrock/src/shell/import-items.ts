@@ -7,6 +7,7 @@ import type { ImportLink } from "../core/import-links.ts";
 import type {
 	ImportItem,
 	ImportPlanInput,
+	ImportReadKind,
 	ImportRefusal,
 	ImportSelection,
 	ImportTarget,
@@ -73,6 +74,11 @@ export interface ImportItemsOptions {
 	readonly environment: string;
 	/** Reads an environment variable. */
 	readonly getEnv: (name: string) => string | undefined;
+	/**
+	 * The only Kinds read, in this Environment and the others; every Kind
+	 * when absent. A Kind left out is never read, so its scope is not needed.
+	 */
+	readonly kinds?: ReadonlyArray<ImportReadKind> | undefined;
 	/**
 	 * How `selections` link in the other Environments when there is no
 	 * `choose`: `auto` reads the other Environments and links each to its
@@ -257,6 +263,7 @@ async function readSourceAsync(
 	}
 
 	const live = await readLiveAsync(registry.data.registry, {
+		kinds: options.kinds,
 		listAll: options.choose !== undefined,
 		selections: options.selections ?? [],
 		universeId: registry.data.universeId,

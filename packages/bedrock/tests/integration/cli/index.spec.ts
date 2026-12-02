@@ -318,7 +318,7 @@ describe("cli program factory", () => {
 		expect,
 		onTestFinished,
 	}) => {
-		expect.assertions(2);
+		expect.assertions(3);
 
 		const prog = createProg();
 
@@ -330,10 +330,14 @@ describe("cli program factory", () => {
 		const lines = captured.split("\n");
 
 		expect(captured).toContain("Import live game passes, developer products and badges");
+		expect(captured).toContain(
+			"Only read these kinds, comma-separated: game-pass, developer-product, badge, place, universe",
+		);
 		expect(
 			[
 				["Environment to import from", "--environment"],
 				["<kind>:<id>", "--select"],
+				["Only read these kinds", "--kind"],
 				["same-name item", "--link"],
 				["without prompts", "--yes"],
 				["Config file path", "--config"],
@@ -346,6 +350,7 @@ describe("cli program factory", () => {
 		).toStrictEqual([
 			["--environment", expect.stringMatching(/^--environment\s/)],
 			["--select", expect.stringMatching(/^--select\s/)],
+			["--kind", expect.stringMatching(/^--kind\s/)],
 			["--link", expect.stringMatching(/^--link\s/)],
 			["--yes", expect.stringMatching(/^--yes\s/)],
 			["--config", expect.stringMatching(/^--config\s/)],
@@ -447,7 +452,7 @@ describe("cli program factory", () => {
 		);
 	});
 
-	it("should route 'bedrock import' with each --select to the import action", async ({
+	it("should route 'bedrock import' with each --select and --kind to the import action", async ({
 		expect,
 	}) => {
 		expect.assertions(2);
@@ -492,14 +497,19 @@ describe("cli program factory", () => {
 			"game-pass:1",
 			"--select",
 			"badge:2",
+			"--kind",
+			"game-pass,badge",
 			"--yes",
 		]);
 
 		await expect(exited).resolves.toBe(0);
-		expect(importItems.mock.calls[0]![0].selections).toStrictEqual([
-			{ kind: "gamePass", robloxId: "1" },
-			{ kind: "badge", robloxId: "2" },
-		]);
+		expect(importItems.mock.calls[0]![0]).toMatchObject({
+			kinds: ["gamePass", "badge"],
+			selections: [
+				{ kind: "gamePass", robloxId: "1" },
+				{ kind: "badge", robloxId: "2" },
+			],
+		});
 	});
 
 	it("should route 'bedrock state unlock' to the state-unlock action", async ({ expect }) => {

@@ -1,4 +1,4 @@
-import type { Result } from "@bedrock-rbx/ocale";
+import { OpenCloudError, PermissionError, type Result } from "@bedrock-rbx/ocale";
 import { fromAny } from "@total-typescript/shoehorn";
 
 import process from "node:process";
@@ -148,6 +148,7 @@ describe(importCommand, () => {
 			...SELECT,
 			"api-key": "from-flag",
 			"config": "bedrock.config.yaml",
+			"kind": "game-pass",
 		});
 
 		const [options] = vi.mocked(dependencies.importItems!).mock.calls[0]!;
@@ -159,6 +160,7 @@ describe(importCommand, () => {
 			config: CONFIG,
 			configFile: "/p/bedrock.config.yaml",
 			environment: "production",
+			kinds: ["gamePass"],
 			selections: [{ kind: "gamePass", robloxId: PASS_ID }],
 		});
 		expect(options.getEnv("BEDROCK_API_KEY")).toBe("from-flag");
@@ -235,6 +237,18 @@ describe(importCommand, () => {
 		[{ environment: "production", yes: true }, "missing required flag --select"],
 		[{ ...SELECT, select: "universe:1" }, '--select "universe:1" is not <kind>:<id>'],
 		[{ ...SELECT, env: "production" }, "unknown flag '--env'"],
+		[
+			{ ...SELECT, kind: "pass" },
+			'--kind "pass" is not a kind; the kinds are game-pass, developer-product, badge, place and universe.',
+		],
+		[
+			{ ...SELECT, kind: "place,badge" },
+			'--select "game-pass:11" is a game-pass, which --kind place, badge leaves out.',
+		],
+		[
+			{ ...SELECT, kind: "place", select: "gamePass:11" },
+			'--select "gamePass:11" is a game-pass, which --kind place leaves out.',
+		],
 	] as const)(
 		"should refuse the flags %o before loading the project",
 		async ([raw, line], { expect }) => {
@@ -292,6 +306,72 @@ describe(importCommand, () => {
 			expect.stringContaining("nope"),
 		);
 		expect(failing.exit).toHaveBeenCalledExactlyOnceWith(1);
+	});
+
+	it("should name the missing scope and how to read only some kinds when a list is refused", async ({
+		expect,
+	}) => {
+		expect.assertions(2);
+
+		const cause = new PermissionError("HTTP 403", {
+			operationKey: "game-passes.list",
+			requiredScopes: ["game-pass:read"],
+			statusCode: 403,
+		});
+		const dependencies = makeDependencies({
+			importItems: fakeImport({
+				err: { cause, kind: "liveCheckFailed", resourceKind: "gamePass" },
+				success: false,
+			}),
+		});
+
+		await importCommand(dependencies)({ environment: "production" });
+
+		expect(vi.mocked(dependencies.clack!.logError).mock.calls.flat()).toStrictEqual([
+			"live check failed for gamePass: HTTP 403 on game-passes.list: missing required scope 'game-pass:read'. Grant it on the API key at https://create.roblox.com/credentials",
+		]);
+		expect(dependencies.clack!.logMessage).toHaveBeenCalledExactlyOnceWith(
+			"To import only some kinds, run `bedrock import --kind <kinds>`; kinds are game-pass, developer-product, badge, place, universe.",
+		);
+	});
+
+	it("should give no --kind hint when the API key is rejected", async ({ expect }) => {
+		expect.assertions(1);
+
+		const cause = new PermissionError("HTTP 401", {
+			operationKey: "game-passes.list",
+			requiredScopes: ["game-pass:read"],
+			statusCode: 401,
+		});
+		const dependencies = makeDependencies({
+			importItems: fakeImport({
+				err: { cause, kind: "liveCheckFailed", resourceKind: "gamePass" },
+				success: false,
+			}),
+		});
+
+		await importCommand(dependencies)({ environment: "production" });
+
+		expect(dependencies.clack!.logMessage).not.toHaveBeenCalled();
+	});
+
+	it("should give no --kind hint when a list fails for another reason", async ({ expect }) => {
+		expect.assertions(1);
+
+		const dependencies = makeDependencies({
+			importItems: fakeImport({
+				err: {
+					cause: new OpenCloudError("read failed"),
+					kind: "liveCheckFailed",
+					resourceKind: "gamePass",
+				},
+				success: false,
+			}),
+		});
+
+		await importCommand(dependencies)({ environment: "production" });
+
+		expect(dependencies.clack!.logMessage).not.toHaveBeenCalled();
 	});
 
 	it("should import the picked untracked items under their edited Keys and untrack the cleared ones", async ({

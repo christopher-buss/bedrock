@@ -34,6 +34,7 @@ import type { ImportPromptPort } from "./import-prompt-port.ts";
 import type { SignalSource } from "./interrupt-signals.ts";
 import { withLuauTypesCheck } from "./luau-types-check.ts";
 import type { MigratePromptPort } from "./migrate-prompt-port.ts";
+import { KIND_NAMES } from "./parse-import-options.ts";
 import type { ClackPort } from "./render.ts";
 import type { Spawner } from "./spawner.ts";
 
@@ -291,8 +292,8 @@ export function createProg(deps: ProgDeps = {}): Sade {
 }
 
 /**
- * Register `import`, which takes `--environment`, `--select` and `--yes`
- * beside the credential flags.
+ * Register `import`, which takes `--environment`, `--select`, `--kind`,
+ * `--link` and `--yes` beside the credential flags.
  * @param prog - The sade program being built.
  * @param deps - Dependency overrides passed through to the action.
  */
@@ -301,6 +302,7 @@ function registerImportCommand(prog: Sade, deps: ProgDeps): void {
 		.describe("Import live game passes, developer products and badges into config")
 		.option("--environment", "Environment to import from")
 		.option("--select", "Item to import, as <kind>:<id> (repeat for multiple)")
+		.option("--kind", `Only read these kinds, comma-separated: ${KIND_NAMES.join(", ")}`)
 		.option(
 			"--link",
 			"With --yes: auto links each item to its same-name item in every other Environment; none (the default) links nothing",

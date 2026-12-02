@@ -2,6 +2,7 @@ import type { Credential, Result } from "@bedrock-rbx/ocale";
 
 import { readFile as nodeReadFile } from "node:fs/promises";
 
+import type { ImportReadKind } from "../core/import-plan-types.ts";
 import type { LiveSnapshot } from "../core/live-state.ts";
 import type { Config } from "../core/schema.ts";
 import { selectEnvironment, type SelectEnvironmentError } from "../core/select-environment.ts";
@@ -78,15 +79,19 @@ export function importRegistry(
 
 /**
  * Read every live list of each Environment other than the source, for
- * linking imported Keys there. A Kind whose Driver has no list is left out,
- * so it counts as not checked.
+ * linking imported Keys there. A Kind whose Driver has no list, or outside
+ * `kinds`, is left out, so it counts as not checked.
  *
- * @param options - Config, credential, file reader and source Environment.
+ * @param options - Config, credential, file reader, source Environment and
+ *   the only Kinds to read.
  * @param registries - Drivers per Environment to use instead of building.
  * @returns The live lists by Environment name, or why one failed.
  */
 export async function readLinkLiveAsync(
-	options: ImportRegistryOptions & { readonly environment: string },
+	options: ImportRegistryOptions & {
+		readonly environment: string;
+		readonly kinds?: ReadonlyArray<ImportReadKind> | undefined;
+	},
 	registries: Readonly<Record<string, DriverRegistry>> | undefined,
 ): Promise<Result<Readonly<Record<string, LiveSnapshot>>, ImportRegistryError | LiveCheckError>> {
 	const snapshots: Record<string, LiveSnapshot> = {};
@@ -102,7 +107,11 @@ export async function readLinkLiveAsync(
 			return registry;
 		}
 
-		const live = await readLiveAsync(registry.data.registry, { listAll: true, selections: [] });
+		const live = await readLiveAsync(registry.data.registry, {
+			kinds: options.kinds,
+			listAll: true,
+			selections: [],
+		});
 		if (!live.success) {
 			return live;
 		}

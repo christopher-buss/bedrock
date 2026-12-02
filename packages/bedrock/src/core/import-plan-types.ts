@@ -14,6 +14,12 @@ import type { BedrockState } from "./state.ts";
 export type ImportItemKind = "place" | ImportKind;
 
 /**
+ * A Kind an import can be limited to: an importable Kind, or the universe,
+ * which has nothing importable yet.
+ */
+export type ImportReadKind = "universe" | ImportItemKind;
+
+/**
  * Where the icon file of a selected item comes from.
  *
  * - `download`: the stored icon, downloaded to `path`.

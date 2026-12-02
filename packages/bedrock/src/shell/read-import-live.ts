@@ -1,6 +1,6 @@
 import type { Result } from "@bedrock-rbx/ocale";
 
-import type { ImportItemKind, ImportSelection } from "../core/import-plan-types.ts";
+import type { ImportItemKind, ImportReadKind, ImportSelection } from "../core/import-plan-types.ts";
 import type { ResourceLiveState } from "../core/live-state.ts";
 import type { DriverRegistry, ResourceDriver } from "../ports/resource-driver.ts";
 import { asRobloxAssetId, type RobloxAssetId } from "../types/ids.ts";
@@ -29,6 +29,8 @@ export interface ImportLive {
 
 /** What {@link readLiveAsync} reads. */
 export interface ReadLiveOptions {
+	/** The only Kinds read; every Kind when absent. */
+	readonly kinds?: ReadonlyArray<ImportReadKind> | undefined;
 	/** Whether to list every Kind, selected or not. */
 	readonly listAll: boolean;
 	/** The items to import. */
@@ -40,7 +42,8 @@ export interface ReadLiveOptions {
 /**
  * Read the selected live items of one Environment: list each selected Kind
  * (every Kind with `listAll`), then read any selected item the list did not
- * hold.
+ * hold. A Kind outside `kinds` is never read; the universe is read only for
+ * the root place, so only when places are and `kinds` allows it.
  *
  * @param registry - Read-capable Drivers of the Environment.
  * @param options - The items to import, and whether to list every Kind.
@@ -95,10 +98,10 @@ function idsOf(
 
 async function readKindAsync<K extends ImportItemKind>(
 	driver: ResourceDriver<K>,
-	{ kind, listAll, selections }: ReadLiveOptions & { readonly kind: K },
+	{ kind, kinds, listAll, selections }: ReadLiveOptions & { readonly kind: K },
 ): Promise<Result<LiveItems<K>, LiveCheckError>> {
 	const ids = idsOf(selections, kind);
-	if (!listAll && ids.length === 0) {
+	if ((!listAll && ids.length === 0) || kinds?.includes(kind) === false) {
 		return { data: new Map(), success: true };
 	}
 
@@ -131,6 +134,8 @@ async function readKindAsync<K extends ImportItemKind>(
 
 /**
  * Read the universe when places were listed, so the root place is known.
+ * With `kinds` that leave out the universe it is not read, and no place is
+ * marked root.
  *
  * @param driver - The universe Driver.
  * @param read - The listed places and the universe to read.
@@ -139,11 +144,17 @@ async function readKindAsync<K extends ImportItemKind>(
 async function readRootAsync(
 	driver: ResourceDriver<"universe">,
 	{
+		kinds,
 		places,
 		universeId,
-	}: { readonly places: LiveItems<"place">; readonly universeId: string | undefined },
+	}: Pick<ReadLiveOptions, "kinds" | "universeId"> & { readonly places: LiveItems<"place"> },
 ): Promise<Result<Pick<ImportLive, "universe">, LiveCheckError>> {
-	if (universeId === undefined || places.size === 0 || driver.read === undefined) {
+	if (
+		universeId === undefined ||
+		places.size === 0 ||
+		driver.read === undefined ||
+		kinds?.includes("universe") === false
+	) {
 		return { data: {}, success: true };
 	}
 
@@ -179,6 +190,7 @@ async function readPlacesAsync(
 	}
 
 	const universe = await readRootAsync(registry.universe, {
+		kinds: options.kinds,
 		places: place.data,
 		universeId: options.universeId,
 	});

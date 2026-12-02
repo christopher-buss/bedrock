@@ -2,7 +2,7 @@ import type { Result } from "@bedrock-rbx/ocale";
 
 import process from "node:process";
 
-import type { ImportItemKind, ImportSelection } from "../core/import-plan-types.ts";
+import type { ImportItemKind, ImportReadKind, ImportSelection } from "../core/import-plan-types.ts";
 import { isRobloxAssetId } from "../types/ids.ts";
 import {
 	type CommonOptions,
@@ -18,6 +18,8 @@ export interface ImportOptions extends Pick<
 > {
 	/** The Environment whose live items are imported. */
 	readonly environment: string;
+	/** The Kinds named by `--kind`; `undefined` reads every Kind. */
+	readonly kinds: ReadonlyArray<ImportReadKind> | undefined;
 	/**
 	 * How `--select` items link in the other Environments: `auto` by name,
 	 * `none` not at all; `undefined` when `--link` is not given.
@@ -34,7 +36,14 @@ export interface ImportOptions extends Pick<
 /** Why the import flags were refused. */
 export type ParseImportError =
 	| ParseOptionsError
-	| { readonly kind: "invalidSelection"; readonly received: string };
+	| { readonly kind: "invalidKind"; readonly received: string }
+	| { readonly kind: "invalidSelection"; readonly received: string }
+	| {
+			readonly kind: "selectionOutsideKinds";
+			readonly kinds: ReadonlyArray<ImportReadKind>;
+			readonly received: string;
+			readonly selection: ImportSelection;
+	  };
 
 const RECOGNIZED_FLAGS: ReadonlySet<string> = new Set([
 	"--",
@@ -47,6 +56,7 @@ const RECOGNIZED_FLAGS: ReadonlySet<string> = new Set([
 	"githubToken",
 	"h",
 	"help",
+	"kind",
 	"link",
 	"select",
 	"v",
@@ -55,16 +65,43 @@ const RECOGNIZED_FLAGS: ReadonlySet<string> = new Set([
 	"yes",
 ]);
 
-const KINDS: ReadonlyMap<string, ImportItemKind> = new Map([
-	["badge", "badge"],
-	["developer-product", "developerProduct"],
-	["developerProduct", "developerProduct"],
+/** How `--kind` and `--select` spell each Kind, in help order. */
+const KIND_SPELLINGS: ReadonlyArray<readonly [string, ImportReadKind]> = [
 	["game-pass", "gamePass"],
-	["gamePass", "gamePass"],
+	["developer-product", "developerProduct"],
+	["badge", "badge"],
 	["place", "place"],
+	["universe", "universe"],
+];
+
+/** The `--kind` spellings, in the order help lists them. */
+export const KIND_NAMES: ReadonlyArray<string> = KIND_SPELLINGS.map(([flag]) => flag);
+
+const FLAG_OF: ReadonlyMap<ImportReadKind, string> = new Map(
+	KIND_SPELLINGS.map(([flag, kind]) => [kind, flag]),
+);
+
+/** Each Kind by its flag spelling or its own name. */
+const READ_KINDS: ReadonlyMap<string, ImportReadKind> = new Map([
+	...KIND_SPELLINGS,
+	...KIND_SPELLINGS.map(([, kind]) => [kind, kind] as const),
 ]);
 
+const KINDS: ReadonlyMap<string, ImportItemKind> = new Map(
+	[...READ_KINDS].filter((entry): entry is [string, ImportItemKind] => entry[1] !== "universe"),
+);
+
 const SELECTION = /^([A-Za-z-]+):([^:]+)$/;
+
+/**
+ * How `--kind` and `--select` spell a Kind.
+ *
+ * @param kind - A Kind an import can read.
+ * @returns Its flag spelling, such as `game-pass`.
+ */
+export function kindFlag(kind: ImportReadKind): string {
+	return String(FLAG_OF.get(kind));
+}
 
 /**
  * Translate the raw sade options of `bedrock import` into typed options.
@@ -89,9 +126,9 @@ export function parseImportOptions(
 		return environment;
 	}
 
-	const selections = parseSelections(rawOptions["select"]);
-	if (!selections.success) {
-		return selections;
+	const items = parseItems(rawOptions);
+	if (!items.success) {
+		return items;
 	}
 
 	const switches = resolveSwitches(rawOptions, getEnvironment);
@@ -103,7 +140,7 @@ export function parseImportOptions(
 		data: {
 			...credentialOptions(rawOptions),
 			environment: environment.data,
-			selections: selections.data,
+			...items.data,
 			...switches.data,
 		},
 		success: true,
@@ -152,6 +189,32 @@ function resolveSwitches(
 		: link;
 }
 
+function parseKinds(
+	raw: unknown,
+): Result<ReadonlyArray<ImportReadKind> | undefined, ParseImportError> {
+	if (raw === undefined) {
+		return { data: undefined, success: true };
+	}
+
+	const kinds: Array<ImportReadKind> = [];
+	for (const value of [raw].flat()) {
+		if (typeof value !== "string") {
+			return { err: { flag: "kind", kind: "invalidValue" }, success: false };
+		}
+
+		for (const name of value.split(",")) {
+			const kind = READ_KINDS.get(name);
+			if (kind === undefined) {
+				return { err: { kind: "invalidKind", received: name }, success: false };
+			}
+
+			kinds.push(kind);
+		}
+	}
+
+	return { data: kinds, success: true };
+}
+
 function parseSelection(raw: string): ImportSelection | undefined {
 	const match = SELECTION.exec(raw);
 	if (match === null) {
@@ -163,7 +226,10 @@ function parseSelection(raw: string): ImportSelection | undefined {
 	return kind !== undefined && isRobloxAssetId(robloxId) ? { kind, robloxId } : undefined;
 }
 
-function parseSelections(raw: unknown): Result<ReadonlyArray<ImportSelection>, ParseImportError> {
+function parseSelections(
+	raw: unknown,
+	kinds: ReadonlyArray<ImportReadKind> | undefined,
+): Result<ReadonlyArray<ImportSelection>, ParseImportError> {
 	const values: ReadonlyArray<unknown> = raw === undefined ? [] : [raw].flat();
 	const selections: Array<ImportSelection> = [];
 	for (const value of values) {
@@ -176,8 +242,29 @@ function parseSelections(raw: unknown): Result<ReadonlyArray<ImportSelection>, P
 			return { err: { kind: "invalidSelection", received: value }, success: false };
 		}
 
+		if (kinds !== undefined && !kinds.includes(selection.kind)) {
+			return {
+				err: { kind: "selectionOutsideKinds", kinds, received: value, selection },
+				success: false,
+			};
+		}
+
 		selections.push(selection);
 	}
 
 	return { data: selections, success: true };
+}
+
+function parseItems(
+	rawOptions: Readonly<Record<string, unknown>>,
+): Result<Pick<ImportOptions, "kinds" | "selections">, ParseImportError> {
+	const kinds = parseKinds(rawOptions["kind"]);
+	if (!kinds.success) {
+		return kinds;
+	}
+
+	const selections = parseSelections(rawOptions["select"], kinds.data);
+	return selections.success
+		? { data: { kinds: kinds.data, selections: selections.data }, success: true }
+		: selections;
 }

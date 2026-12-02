@@ -1,8 +1,11 @@
+import { PermissionError } from "@bedrock-rbx/ocale";
+
 import process from "node:process";
 
 import type { ImportLink } from "../../core/import-links.ts";
 import {
 	importItemsAsync,
+	type ImportItemsError,
 	type ImportItemsOptions,
 	type ImportItemsOutcome,
 } from "../../shell/import-items.ts";
@@ -18,6 +21,8 @@ import type { ImportPromptPort } from "../import-prompt-port.ts";
 import type { ProgDeps } from "../index.ts";
 import {
 	type ImportOptions,
+	KIND_NAMES,
+	kindFlag,
 	type ParseImportError,
 	parseImportOptions,
 } from "../parse-import-options.ts";
@@ -31,6 +36,9 @@ import {
 } from "../render.ts";
 
 const COMMAND = "import";
+
+/** How to narrow an import whose key cannot read every Kind. */
+const KIND_HINT = `To import only some kinds, run \`bedrock import --kind <kinds>\`; kinds are ${KIND_NAMES.join(", ")}.`;
 
 /** Exit status of a run the user cancelled; the outro says so. */
 const CANCELLED = "cancelled";
@@ -87,6 +95,22 @@ export function importCommand(
 }
 
 function parseErrorLine(err: ParseImportError, clack: ClackPort): void {
+	if (err.kind === "invalidKind") {
+		clack.logError(
+			`--kind "${err.received}" is not a kind; the kinds are ${KIND_NAMES.slice(0, -1).join(", ")} and ${String(KIND_NAMES.at(-1))}.`,
+		);
+		return;
+	}
+
+	if (err.kind === "selectionOutsideKinds") {
+		clack.logError(
+			`--select "${err.received}" is a ${kindFlag(err.selection.kind)}, which --kind ${err.kinds
+				.map(kindFlag)
+				.join(", ")} leaves out.`,
+		);
+		return;
+	}
+
 	if (err.kind === "invalidSelection") {
 		clack.logError(
 			`--select "${err.received}" is not <kind>:<id>; the kind is game-pass, developer-product, badge or place, and the id is digits.`,
@@ -195,6 +219,20 @@ function chooserOf(picker: ChooseImportInputs): NonNullable<ImportItemsOptions["
 	return async (items, planLinks) => chooseImportAsync(picker, { items, planLinks });
 }
 
+function renderImportError(
+	err: Exclude<ImportItemsError, { readonly kind: "cancelled" }>,
+	clack: RenderPort,
+): void {
+	renderDeployError(err, clack);
+	if (
+		err.kind === "liveCheckFailed" &&
+		err.cause instanceof PermissionError &&
+		err.cause.statusCode === 403
+	) {
+		clack.logMessage(KIND_HINT);
+	}
+}
+
 async function importAsync(
 	options: ImportOptions,
 	{ loaded, resolved }: { readonly loaded: LoadedProject; readonly resolved: ResolvedImport },
@@ -208,6 +246,7 @@ async function importAsync(
 		configFile: loaded.sourceFile,
 		environment,
 		getEnv: buildEnvironmentReader(options),
+		kinds: options.kinds,
 		link: options.link,
 		plugins: loaded.plugins,
 		readTextFile: resolved.readTextFile,
@@ -219,7 +258,7 @@ async function importAsync(
 			return CANCELLED;
 		}
 
-		renderDeployError(imported.err, clack);
+		renderImportError(imported.err, clack);
 		return EXIT_ERROR;
 	}
 

@@ -1,10 +1,17 @@
 import {
 	asRobloxAssetId,
+	createBadgeDriver,
+	createDeveloperProductDriver,
+	createGamePassDriver,
 	createPlaceDriver,
 	createUniverseDriver,
 	deploy,
 	type DriverRegistry,
 } from "@bedrock-rbx/core";
+import { AssetsClient } from "@bedrock-rbx/ocale/assets";
+import { BadgesClient } from "@bedrock-rbx/ocale/badges";
+import { DeveloperProductsClient } from "@bedrock-rbx/ocale/developer-products";
+import { GamePassesClient } from "@bedrock-rbx/ocale/game-passes";
 import { PlacesClient } from "@bedrock-rbx/ocale/places";
 import {
 	createFakeHttpClient,
@@ -83,6 +90,45 @@ function registryFor(http: FakeHttpClient, universeId: string): DriverRegistry {
 			universeId: asRobloxAssetId(universeId),
 		}),
 		universe: createUniverseDriver({ places, universes: new UniversesClient(options) }),
+	};
+}
+
+/**
+ * Real game-pass, developer-product and badge Drivers whose every request
+ * Roblox refuses for a missing scope.
+ *
+ * @returns The Drivers and the client that records their requests.
+ */
+function forbiddenKinds() {
+	const http = createFakeHttpClient();
+	for (let index = 0; index < 6; index++) {
+		http.mockApiError({ statusCode: 403 });
+	}
+
+	const options = {
+		credential: { apiKey: "fake", kind: "apiKey" as const },
+		httpClient: http,
+		sleep: async () => {},
+	};
+	const shared = {
+		assets: new AssetsClient(options),
+		readFile: async () => new Uint8Array(),
+		universeId: asRobloxAssetId("123"),
+	};
+	return {
+		drivers: {
+			badge: createBadgeDriver({
+				...shared,
+				client: new BadgesClient(options),
+				universes: new UniversesClient(options),
+			}),
+			developerProduct: createDeveloperProductDriver({
+				...shared,
+				client: new DeveloperProductsClient(options),
+			}),
+			gamePass: createGamePassDriver({ ...shared, client: new GamePassesClient(options) }),
+		},
+		http,
 	};
 }
 
@@ -463,5 +509,143 @@ describe("importItemsAsync places", () => {
 		});
 		expect(created.success).toBeTrue();
 		expect(gone.requests.map(({ request }) => request.method)).toStrictEqual(["GET", "PATCH"]);
+	});
+
+	it("should read only places with kinds place in the picker and its link screens", async ({
+		expect,
+	}) => {
+		expect.hasAssertions();
+
+		const { options } = setUp();
+		const forbidden = forbiddenKinds();
+		const result = await importItemsAsync({
+			...options,
+			choose: async (items) => {
+				expect(items).toMatchObject([{ kind: "place", robloxId: LOBBY }]);
+
+				return { data: { selections: [], untrack: [] }, success: true };
+			},
+			kinds: ["place"],
+			linkRegistries: {
+				staging: { ...options.linkRegistries.staging, ...forbiddenKinds().drivers },
+			},
+			registry: { ...options.registry, ...forbidden.drivers },
+		});
+		assert(result.success, JSON.stringify(result));
+
+		expect(forbidden.http.requests).toBeEmpty();
+	});
+
+	it("should read only places with kinds place and link auto", async ({ expect }) => {
+		expect.hasAssertions();
+
+		const { files, options } = setUp();
+		const forbidden = forbiddenKinds();
+		const result = await importItemsAsync({
+			...options,
+			kinds: ["place"],
+			link: "auto",
+			linkRegistries: {
+				staging: { ...options.linkRegistries.staging, ...forbidden.drivers },
+			},
+			registry: { ...options.registry, ...forbidden.drivers },
+			selections: [{ kind: "place", robloxId: LOBBY }],
+		});
+		assert(result.success, JSON.stringify(result));
+
+		expect(forbidden.http.requests).toBeEmpty();
+		expect(JSON.parse(String(files.get(CONFIG_FILE)))).toMatchObject({
+			environments: { staging: { places: { lobby: { placeId: STAGING_LOBBY } } } },
+		});
+	});
+
+	it("should not read the universe with kinds place", async ({ expect }) => {
+		expect.hasAssertions();
+
+		const { files, options } = setUp();
+		const refused = createFakeHttpClient().mockApiError({ statusCode: 403 });
+		const refusedOptions = {
+			credential: { apiKey: "fake", kind: "apiKey" as const },
+			httpClient: refused,
+			sleep: async () => {},
+		};
+		const universes = new UniversesClient(refusedOptions);
+		const result = await importItemsAsync({
+			...options,
+			choose: async (items) => {
+				expect(items).toMatchObject([{ kind: "place", robloxId: LOBBY }]);
+				expect(items[0]).not.toHaveProperty("root");
+
+				return {
+					data: {
+						selections: [
+							{
+								key: "lobby",
+								kind: "place",
+								links: { staging: STAGING_LOBBY },
+								robloxId: LOBBY,
+							},
+						],
+						untrack: [],
+					},
+					success: true,
+				};
+			},
+			kinds: ["place"],
+			registry: {
+				...options.registry,
+				universe: createUniverseDriver({
+					places: new PlacesClient(refusedOptions),
+					universes,
+				}),
+			},
+		});
+		assert(result.success, JSON.stringify(result));
+
+		expect(refused.requests).toBeEmpty();
+		expect(JSON.parse(String(files.get(CONFIG_FILE)))).toMatchObject({
+			environments: { production: { places: { lobby: { placeId: LOBBY } } } },
+		});
+	});
+
+	it("should read nothing and offer nothing with kinds universe", async ({ expect }) => {
+		expect.hasAssertions();
+
+		const { options, production } = setUp();
+		const forbidden = forbiddenKinds();
+		const result = await importItemsAsync({
+			...options,
+			choose: async (items) => {
+				expect(items).toBeEmpty();
+
+				return { data: { selections: [], untrack: [] }, success: true };
+			},
+			kinds: ["universe"],
+			linkRegistries: { staging: { ...options.linkRegistries.staging, place: trap } },
+			registry: { ...options.registry, ...forbidden.drivers },
+		});
+		assert(result.success, JSON.stringify(result));
+
+		expect(forbidden.http.requests).toBeEmpty();
+		expect(production.requests).toBeEmpty();
+	});
+
+	it("should stop with the refused Kind when a chosen Kind cannot be listed", async ({
+		expect,
+	}) => {
+		expect.hasAssertions();
+
+		const { options } = setUp();
+		const result = await importItemsAsync({
+			...options,
+			choose: async () => ({ data: { selections: [], untrack: [] }, success: true }),
+			kinds: ["gamePass"],
+			registry: { ...options.registry, ...forbiddenKinds().drivers },
+		});
+
+		expect(result).toMatchObject({
+			err: { cause: { statusCode: 403 }, kind: "liveCheckFailed", resourceKind: "gamePass" },
+			success: false,
+		});
 	});
 });
