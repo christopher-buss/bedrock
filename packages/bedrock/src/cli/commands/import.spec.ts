@@ -331,6 +331,26 @@ describe(importCommand, () => {
 		);
 	});
 
+	it("should give no --kind hint when the API key is rejected", async ({ expect }) => {
+		expect.assertions(1);
+
+		const cause = new PermissionError("HTTP 401", {
+			operationKey: "game-passes.list",
+			requiredScopes: ["game-pass:read"],
+			statusCode: 401,
+		});
+		const dependencies = makeDependencies({
+			importItems: fakeImport({
+				err: { cause, kind: "liveCheckFailed", resourceKind: "gamePass" },
+				success: false,
+			}),
+		});
+
+		await importCommand(dependencies)({ environment: "production" });
+
+		expect(dependencies.clack!.logMessage).not.toHaveBeenCalled();
+	});
+
 	it("should give no --kind hint when a list fails for another reason", async ({ expect }) => {
 		expect.assertions(1);
 

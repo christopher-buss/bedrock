@@ -234,7 +234,11 @@ function renderImportError(
 	clack: RenderPort,
 ): void {
 	renderDeployError(err, clack);
-	if (err.kind === "liveCheckFailed" && err.cause instanceof PermissionError) {
+	if (
+		err.kind === "liveCheckFailed" &&
+		err.cause instanceof PermissionError &&
+		err.cause.statusCode === 403
+	) {
 		clack.logMessage(KIND_HINT);
 	}
 }
