@@ -6,6 +6,7 @@ import { describe, it, type TestContext } from "vitest";
 import {
 	nodeFileExistsAsync,
 	nodeMkdirAsync,
+	nodeReadFileAsync,
 	nodeReadOptionalTextFileAsync,
 	nodeReadTextFileAsync,
 	nodeRemoveFileAsync,
@@ -89,6 +90,19 @@ describe(nodeRenameFileAsync, () => {
 
 		await expect(nodeReadTextFileAsync(to)).resolves.toBe("return { new = true }");
 		expect(existsSync(from)).toBeFalse();
+	});
+});
+
+describe(nodeReadFileAsync, () => {
+	it("should read back the bytes written", async ({ expect, onTestFinished }) => {
+		expect.assertions(1);
+
+		const directory = temporaryDirectory(onTestFinished);
+		await nodeWriteFileAsync(join(directory, "vip.png"), new Uint8Array([137, 80]));
+
+		const bytes = await nodeReadFileAsync(join(directory, "vip.png"));
+
+		expect([...bytes]).toStrictEqual([137, 80]);
 	});
 });
 

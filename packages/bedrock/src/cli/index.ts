@@ -87,6 +87,11 @@ export interface ProgDeps {
 	 */
 	readonly fetch?: StateBackendFetch;
 	/**
+	 * File-check seam used by `import` so an icon download overwrites no
+	 * file; defaults to `node:fs/promises.stat`.
+	 */
+	readonly fileExists?: (path: string) => Promise<boolean>;
+	/**
 	 * Takes an environment's hold away; defaults to the public
 	 * `forceReleaseStateLockAsync`.
 	 */
@@ -161,6 +166,11 @@ export interface ProgDeps {
 	 * public `publish`.
 	 */
 	readonly publish?: typeof defaultPublish;
+	/**
+	 * File-read seam used by `import` to compare a root icon file with a
+	 * live icon; defaults to `node:fs/promises.readFile`.
+	 */
+	readonly readFile?: (path: string) => Promise<Uint8Array>;
 	/**
 	 * File-read seam used by `setup` for files that may be absent; defaults
 	 * to `node:fs/promises.readFile` in UTF-8, resolving `undefined` for a

@@ -1,3 +1,4 @@
+import { adoptLabel } from "../core/import-adopt-request.ts";
 import type { AdoptFieldStatus, AdoptItem } from "../core/import-plan-types.ts";
 
 /** Every status an adopted resource reports, in print order. */
@@ -24,8 +25,9 @@ export function adoptLines(
 	adopted: ReadonlyArray<AdoptItem>,
 	environment: string,
 ): ReadonlyArray<string> {
-	return adopted.flatMap(({ key, fields, kind }) => {
-		const label = kind === "universe" ? "universe" : `place:${key}`;
+	return adopted.flatMap((item) => {
+		const { fields } = item;
+		const label = adoptLabel(item);
 		return STATUSES.flatMap((status) => {
 			const named = fields
 				.filter((field) => field.status === status)

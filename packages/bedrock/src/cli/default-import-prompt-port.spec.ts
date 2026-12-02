@@ -5,10 +5,8 @@ import { assert, describe, it, vi } from "vitest";
 import type { ImportLink } from "../core/import-links.ts";
 import type { AdoptItem, ImportItem } from "../core/import-plan-types.ts";
 import { asRobloxAssetId } from "../types/ids.ts";
-import {
-	createDefaultImportPromptPort,
-	type ImportPromptClackHelpers,
-} from "./default-import-prompt-port.ts";
+import { createDefaultImportPromptPort } from "./default-import-prompt-port.ts";
+import type { ImportPromptClackHelpers } from "./import-prompt-clack-helpers.ts";
 
 const CANCEL_SENTINEL = Symbol("clack-cancel");
 

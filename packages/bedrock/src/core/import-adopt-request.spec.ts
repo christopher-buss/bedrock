@@ -1,8 +1,14 @@
 import { describe, it } from "vitest";
 
-import type { AdoptItem, ImportPlanInput } from "../core/import-plan-types.ts";
 import { asRobloxAssetId } from "../types/ids.ts";
-import { readSelections, redactedAdopts, splitAdopts, wantsUniverse } from "./import-adopt.ts";
+import {
+	adoptLabel,
+	readSelections,
+	redactedAdopts,
+	splitAdopts,
+	wantsUniverse,
+} from "./import-adopt-request.ts";
+import type { AdoptItem, ImportPlanInput } from "./import-plan-types.ts";
 
 const UNIVERSE = asRobloxAssetId("1");
 const ARENA = asRobloxAssetId("12");
@@ -128,5 +134,16 @@ describe(redactedAdopts, () => {
 				adoptItem("place", { robloxId: "13" }),
 			]),
 		).toStrictEqual(["universe", "place:arena"]);
+	});
+});
+
+describe(adoptLabel, () => {
+	it("should label the universe by its Kind and a place by its Key", ({ expect }) => {
+		expect.assertions(1);
+
+		expect([
+			adoptLabel({ key: "universe", kind: "universe" }),
+			adoptLabel({ key: "arena", kind: "place" }),
+		]).toStrictEqual(["universe", "place:arena"]);
 	});
 });

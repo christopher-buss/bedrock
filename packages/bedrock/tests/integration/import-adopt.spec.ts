@@ -404,7 +404,6 @@ describe("importItemsAsync adopt", () => {
 		const result = await importItemsAsync({
 			...options,
 			kinds: ["place"],
-			readFile: undefined,
 			registry: live.registry,
 			selections: [{ kind: "place", robloxId: asRobloxAssetId("12") }],
 		});

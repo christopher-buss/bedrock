@@ -54,6 +54,18 @@ export async function nodeFileExistsAsync(path: string): Promise<boolean> {
 }
 
 /**
+ * Read a file's bytes. The default behind the import command's read of a
+ * root icon file, to compare it with a live icon.
+ *
+ * @param path - File to read.
+ * @returns The file's bytes.
+ * @rejects When the file cannot be read.
+ */
+export async function nodeReadFileAsync(path: string): Promise<Uint8Array> {
+	return readFile(path);
+}
+
+/**
  * Read a UTF-8 text file. The default behind the CLI's `readTextFile`
  * dependency slot.
  *

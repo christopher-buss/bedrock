@@ -1,18 +1,9 @@
+import { adoptLabel } from "../core/import-adopt-request.ts";
 import type { AdoptItem } from "../core/import-plan-types.ts";
-import type { ImportPromptClackHelpers } from "./default-import-prompt-port.ts";
+import type { ImportPromptClackHelpers } from "./import-prompt-clack-helpers.ts";
 import type { ImportPromptResult } from "./import-prompt-port.ts";
 
 const CANCELLED = { err: { kind: "cancelled" }, success: false } as const;
-
-/**
- * The label of a resource to adopt.
- *
- * @param item - The resource.
- * @returns `universe`, or `place:<key>`.
- */
-export function adoptLabel({ key, kind }: AdoptItem): string {
-	return kind === "universe" ? "universe" : `place:${key}`;
-}
 
 /**
  * The fields adopting a resource writes.

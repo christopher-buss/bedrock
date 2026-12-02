@@ -100,6 +100,13 @@ export interface AdoptSelection {
 }
 
 /**
+ * A universe or place whose unmanaged fields to adopt.
+ *
+ * @since unreleased
+ */
+export type AdoptTarget = Pick<AdoptSelection, "kind" | "robloxId">;
+
+/**
  * What an adopt does with one field.
  *
  * - `adopt`: writes the live value.

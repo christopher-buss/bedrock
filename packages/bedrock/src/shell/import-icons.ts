@@ -42,6 +42,26 @@ interface DownloadedIcon {
 }
 
 /**
+ * The refusal of an item whose icon path already holds a file.
+ *
+ * @param item - Key, Kind and Roblox ID of the item.
+ * @param file - The icon path, and whether a different Key would avoid it.
+ * @returns The `iconFileExists` refusal.
+ */
+export function existingFileRefusal(
+	{ key, kind, robloxId }: Pick<ImportRefusal, "kind" | "robloxId"> & { readonly key: string },
+	{ path, rekey }: { readonly path: string; readonly rekey: boolean },
+): ImportRefusal {
+	const choose = rekey ? ", or choose a different Key" : "";
+	return {
+		kind,
+		message: `'${key}': a file already exists at ${path}. Move or delete it${choose}; bedrock import does not overwrite files.`,
+		reason: "iconFileExists",
+		robloxId,
+	};
+}
+
+/**
  * Download the stored icons of the selected untracked items. An item whose
  * icon cannot be downloaded falls back to a file the user supplies. An item
  * whose icon path already holds a file is refused; the file is never
@@ -81,21 +101,11 @@ export async function downloadIconsAsync(
 	const all = [...icons.values()];
 	return {
 		fallbacks,
-		refused: all.filter(({ source }) => source === "exists").map(existingFileRefusal),
+		refused: all
+			.filter(({ source }) => source === "exists")
+			.map(({ item, path }) => existingFileRefusal(item, { path, rekey: true })),
 		selections: withIcons(selections, icons),
 		written: all.filter(({ source }) => source === "download").map(({ path }) => path),
-	};
-}
-
-function existingFileRefusal({
-	item: { key, kind, robloxId },
-	path,
-}: DownloadedIcon): ImportRefusal {
-	return {
-		kind,
-		message: `'${key}': a file already exists at ${path}. Move or delete it, or choose a different Key; bedrock import does not overwrite files.`,
-		reason: "iconFileExists",
-		robloxId,
 	};
 }
 

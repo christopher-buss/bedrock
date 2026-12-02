@@ -33,11 +33,11 @@ const NOTHING: ImportChoice = { selections: [], untrack: [] };
 export async function chooseImportAsync(
 	inputs: ChooseImportInputs,
 	{
-		adoptable = [],
+		adoptable,
 		items,
 		planLinks,
 	}: {
-		readonly adoptable?: ReadonlyArray<AdoptItem>;
+		readonly adoptable: ReadonlyArray<AdoptItem>;
 		readonly items: ReadonlyArray<ImportItem>;
 		readonly planLinks: PlanImportLinks;
 	},

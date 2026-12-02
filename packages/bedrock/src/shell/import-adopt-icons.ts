@@ -5,14 +5,16 @@ import { isDeepStrictEqual } from "node:util";
 import type {
 	AdoptIcon,
 	AdoptItem,
+	AdoptKind,
 	AdoptSelection,
+	AdoptTarget,
 	ImportRefusal,
 } from "../core/import-plan-types.ts";
-import type { DriverRegistry } from "../ports/resource-driver.ts";
+import type { ResourceLiveState } from "../core/live-state.ts";
+import type { DriverRegistry, ResourceDriver } from "../ports/resource-driver.ts";
+import type { RobloxAssetId } from "../types/ids.ts";
+import { existingFileRefusal } from "./import-icons.ts";
 import type { ImportLive } from "./read-import-live.ts";
-
-/** A universe or place whose unmanaged fields to adopt. */
-export type AdoptTarget = Pick<AdoptSelection, "kind" | "robloxId">;
 
 /** What {@link adoptIconsAsync} did. */
 export interface AdoptedIcons {
@@ -79,7 +81,7 @@ export async function adoptIconsAsync(
 		if (outcome === undefined) {
 			selections.push(target);
 		} else if (outcome.icon === "exists") {
-			refused.push(existingFileRefusal(outcome.item, outcome.path));
+			refused.push(existingFileRefusal(outcome.item, { path: outcome.path, rekey: false }));
 		} else {
 			selections.push({ ...target, icon: outcome.icon });
 		}
@@ -103,22 +105,30 @@ function wantedIcons(
 	);
 }
 
+function kindReads<K extends AdoptKind>(
+	driver: ResourceDriver<K>,
+	{
+		kind,
+		live,
+	}: {
+		readonly kind: K;
+		readonly live: ReadonlyMap<RobloxAssetId, ResourceLiveState<K>> | undefined;
+	},
+): ReadonlyArray<readonly [string, IconRead]> {
+	return Array.from(live ?? [], ([robloxId, state]) => {
+		async function readAsync(): ReturnType<IconRead> {
+			return driver.readIcon?.(state);
+		}
+
+		return [keyOf({ kind, robloxId }), readAsync] as const;
+	});
+}
+
 function iconReads(registry: DriverRegistry, live: ImportLive): ReadonlyMap<string, IconRead> {
-	const universes = Array.from(live.universe ?? [], ([robloxId, state]) => {
-		async function readAsync(): ReturnType<IconRead> {
-			return registry.universe.readIcon?.(state);
-		}
-
-		return [keyOf({ kind: "universe", robloxId }), readAsync] as const;
-	});
-	const places = Array.from(live.place, ([robloxId, state]) => {
-		async function readAsync(): ReturnType<IconRead> {
-			return registry.place.readIcon?.(state);
-		}
-
-		return [keyOf({ kind: "place", robloxId }), readAsync] as const;
-	});
-	return new Map([...universes, ...places]);
+	return new Map([
+		...kindReads(registry.universe, { kind: "universe", live: live.universe }),
+		...kindReads(registry.place, { kind: "place", live: live.place }),
+	]);
 }
 
 function bytesOf(
@@ -182,13 +192,4 @@ async function iconOutcomesAsync(
 	}
 
 	return outcomes;
-}
-
-function existingFileRefusal({ key, kind, robloxId }: AdoptItem, path: string): ImportRefusal {
-	return {
-		kind,
-		message: `'${key}': a file already exists at ${path}. Move or delete it; bedrock import does not overwrite files.`,
-		reason: "iconFileExists",
-		robloxId,
-	};
 }

@@ -204,6 +204,27 @@ describe(importCommand, () => {
 		expect(dependencies.exit).toHaveBeenCalledExactlyOnceWith(0);
 	});
 
+	it("should pass the injected file check and file reader to the import", async ({ expect }) => {
+		expect.assertions(2);
+
+		async function fileExists(): Promise<boolean> {
+			return true;
+		}
+
+		async function readFile(): Promise<Uint8Array> {
+			return new Uint8Array([1]);
+		}
+
+		const dependencies = makeDependencies({ fileExists, readFile });
+
+		await importCommand(dependencies)(SELECT);
+
+		const [options] = vi.mocked(dependencies.importItems!).mock.calls[0]!;
+
+		expect(options.fileExists).toBe(fileExists);
+		expect(options.readFile).toBe(readFile);
+	});
+
 	it("should report unread States, icons to supply, text to paste and refusals, then exit 1", async ({
 		expect,
 	}) => {

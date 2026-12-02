@@ -1,12 +1,19 @@
 import type { Credential, Result } from "@bedrock-rbx/ocale";
 
-import { readFile as nodeReadFile } from "node:fs/promises";
 import { basename } from "node:path";
 
 import type { EditOutcome } from "../core/config-editor/edit-config.ts";
+import {
+	adoptableOfKinds,
+	readSelections,
+	redactedAdopts,
+	splitAdopts,
+	wantsUniverse,
+} from "../core/import-adopt-request.ts";
 import type { ImportLink } from "../core/import-links.ts";
 import type {
 	AdoptItem,
+	AdoptTarget,
 	ImportItem,
 	ImportPlanInput,
 	ImportReadKind,
@@ -21,14 +28,7 @@ import type { Config } from "../core/schema.ts";
 import type { BedrockState } from "../core/state.ts";
 import type { DriverRegistry } from "../ports/resource-driver.ts";
 import type { StatePort } from "../ports/state-port.ts";
-import { adoptIconsAsync, type AdoptTarget } from "./import-adopt-icons.ts";
-import {
-	adoptableOfKinds,
-	readSelections,
-	redactedAdopts,
-	splitAdopts,
-	wantsUniverse,
-} from "./import-adopt.ts";
+import { adoptIconsAsync } from "./import-adopt-icons.ts";
 import { downloadIconsAsync, type IconFallback } from "./import-icons.ts";
 import { createEnvironmentStateReader } from "./read-environment-state.ts";
 import { type ImportLive, readLiveAsync } from "./read-import-live.ts";
@@ -114,10 +114,10 @@ export interface ImportItemsOptions {
 	/** What the loaded plugins declared, for plugin State backends. */
 	readonly plugins?: PluginRegistry | undefined;
 	/**
-	 * Reads a file for the default Drivers; `node:fs/promises.readFile` when
-	 * absent.
+	 * Reads a file: a root icon file, to compare it with a live icon, and
+	 * any file the default Drivers read.
 	 */
-	readonly readFile?: ((path: string) => Promise<Uint8Array>) | undefined;
+	readonly readFile: (path: string) => Promise<Uint8Array>;
 	/** Reads the config file's text. */
 	readonly readTextFile: (path: string) => Promise<string>;
 	/** Read-capable Drivers of the source Environment; built when absent. */
@@ -252,10 +252,11 @@ async function writeChoiceAsync(
 		items,
 		selections: choice.selections,
 	});
-	const adoptIcons = await adoptIconsAsync(
-		{ ...options, readFile: options.readFile ?? nodeReadFile },
-		{ ...source, adoptable, targets: choice.adopt ?? [] },
-	);
+	const adoptIcons = await adoptIconsAsync(options, {
+		...source,
+		adoptable,
+		targets: choice.adopt ?? [],
+	});
 	const plan = planImport({
 		...source.input,
 		adopt: adoptIcons.selections,

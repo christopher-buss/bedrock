@@ -2,8 +2,7 @@ import type { Result } from "@bedrock-rbx/ocale";
 
 import process from "node:process";
 
-import type { ImportReadKind, ImportSelection } from "../core/import-plan-types.ts";
-import type { AdoptTarget } from "../shell/import-adopt-icons.ts";
+import type { AdoptTarget, ImportReadKind, ImportSelection } from "../core/import-plan-types.ts";
 import { isRobloxAssetId } from "../types/ids.ts";
 import {
 	type CommonOptions,

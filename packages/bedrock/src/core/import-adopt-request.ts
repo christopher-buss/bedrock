@@ -1,11 +1,11 @@
-import { declaredPlaceIds } from "../core/import-places.ts";
+import { declaredPlaceIds } from "./import-places.ts";
 import type {
 	AdoptItem,
+	AdoptTarget,
 	ImportPlanInput,
 	ImportReadKind,
 	ImportSelection,
-} from "../core/import-plan-types.ts";
-import type { AdoptTarget } from "./import-adopt-icons.ts";
+} from "./import-plan-types.ts";
 
 /** What to adopt when the import runs without a picker. */
 export interface AdoptRequest {
@@ -93,19 +93,23 @@ export function splitAdopts(
 }
 
 /**
+ * The label of a universe or place to adopt.
+ *
+ * @param item - The resource.
+ * @returns `universe`, or `place:<key>`.
+ */
+export function adoptLabel({ key, kind }: Pick<AdoptItem, "key" | "kind">): string {
+	return kind === "universe" ? "universe" : `place:${key}`;
+}
+
+/**
  * `kind:key` of each adopted resource its Environment redacts.
  *
  * @param adopted - The adopted universe and places.
  * @returns `universe` or `place:<key>` for each redacted one.
  */
 export function redactedAdopts(adopted: ReadonlyArray<AdoptItem>): ReadonlyArray<string> {
-	return adopted.flatMap(({ key, kind, redacted }) => {
-		if (redacted !== true) {
-			return [];
-		}
-
-		return [kind === "universe" ? "universe" : `place:${key}`];
-	});
+	return adopted.filter(({ redacted }) => redacted === true).map(adoptLabel);
 }
 
 function adoptTargets(

@@ -17,7 +17,12 @@ import { createClackPort } from "../clack-port.ts";
 import { buildEnvironmentReader } from "../credential-environment-overrides.ts";
 import { createDefaultImportPromptPort, redactionWarning } from "../default-import-prompt-port.ts";
 import { EXIT_ERROR, EXIT_OK } from "../exit-codes.ts";
-import { nodeFileExistsAsync, nodeReadTextFileAsync, nodeWriteFileAsync } from "../fs-seams.ts";
+import {
+	nodeFileExistsAsync,
+	nodeReadFileAsync,
+	nodeReadTextFileAsync,
+	nodeWriteFileAsync,
+} from "../fs-seams.ts";
 import type { ImportPromptPort } from "../import-prompt-port.ts";
 import type { ProgDeps } from "../index.ts";
 import {
@@ -52,6 +57,7 @@ interface ResolvedImport {
 	readonly importItems: typeof importItemsAsync;
 	readonly loadProject: typeof defaultLoadProject;
 	readonly promptPort: ImportPromptPort;
+	readonly readFile: (path: string) => Promise<Uint8Array>;
 	readonly readTextFile: (path: string) => Promise<string>;
 	readonly writeFile: (path: string, contents: string | Uint8Array) => Promise<void>;
 }
@@ -84,10 +90,11 @@ export function importCommand(
 	const resolved: ResolvedImport = {
 		clack: deps.clack ?? createClackPort(),
 		exit: deps.exit ?? ((code) => process.exit(code)),
-		fileExists: nodeFileExistsAsync,
+		fileExists: deps.fileExists ?? nodeFileExistsAsync,
 		importItems: deps.importItems ?? importItemsAsync,
 		loadProject: deps.loadProject ?? defaultLoadProject,
 		promptPort: deps.importPromptPort ?? createDefaultImportPromptPort(),
+		readFile: deps.readFile ?? nodeReadFileAsync,
 		readTextFile: deps.readTextFile ?? nodeReadTextFileAsync,
 		writeFile: nodeWriteFileAsync,
 	};
@@ -257,11 +264,10 @@ async function importAsync(
 ): Promise<number | typeof CANCELLED> {
 	const clack = withVerbosity(resolved.clack, options.verbose);
 	const { adopt, environment, selections, yes } = options;
-	const picker = { clack, environment, port: resolved.promptPort };
 	const imported = await resolved.importItems({
 		...(yes
 			? { adopt: adopt.length === 0 && selections.length === 0 ? ("all" as const) : adopt }
-			: { choose: chooserOf(picker) }),
+			: { choose: chooserOf({ clack, environment, port: resolved.promptPort }) }),
 		config: loaded.config,
 		configFile: loaded.sourceFile,
 		environment,
@@ -270,6 +276,7 @@ async function importAsync(
 		kinds: options.kinds,
 		link: options.link,
 		plugins: loaded.plugins,
+		readFile: resolved.readFile,
 		readTextFile: resolved.readTextFile,
 		selections,
 		writeFile: resolved.writeFile,

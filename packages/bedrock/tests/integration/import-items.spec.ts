@@ -712,7 +712,7 @@ describe(importItemsAsync, () => {
 		expect.hasAssertions();
 
 		const { options } = setUp({ http: createFakeHttpClient() });
-		const { readFile: _readFile, registry: _registry, ...withoutRegistry } = options;
+		const { registry: _registry, ...withoutRegistry } = options;
 		const failing = setUp({
 			http: createFakeHttpClient()
 				.mockApiError({ statusCode: 500 })
