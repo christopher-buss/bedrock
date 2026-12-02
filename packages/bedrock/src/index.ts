@@ -98,6 +98,12 @@ export type {
 	ImportLinkCandidate,
 } from "./core/import-plan-types.ts";
 export type {
+	AdoptField,
+	AdoptFieldStatus,
+	AdoptIcon,
+	AdoptItem,
+	AdoptKind,
+	AdoptSelection,
 	ImportIcon,
 	ImportItem,
 	ImportItemIcon,

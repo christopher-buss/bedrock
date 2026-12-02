@@ -1,5 +1,6 @@
 import { isResourceKey, type RobloxAssetId } from "../types/ids.ts";
 import type { ConfigEdit } from "./config-editor/edit-config.ts";
+import { adoptableItems, planAdopt } from "./import-adopt.ts";
 import { acceptedEdits, type SelectedItem, untrackEdits } from "./import-edits.ts";
 import { importIconPath, suggestImportKey, takenKeys } from "./import-key.ts";
 import { IMPORT_ITEM_KINDS, IMPORT_KIND_NAMES } from "./import-kinds.ts";
@@ -101,8 +102,23 @@ export function planImport(input: ImportPlanInput): ImportPlan {
 	}
 
 	const items = listed.map(({ item }) => item);
-	const untrack = untrackEdits(items, input.untrack ?? []);
-	return { edits: [...edits, ...untrack], items, links: linker.links(), refused };
+	edits.push(...untrackEdits(items, input.untrack ?? []));
+	return withAdopt(input, { edits, items, links: linker.links(), refused });
+}
+
+function withAdopt(
+	input: ImportPlanInput,
+	plan: Pick<ImportPlan, "edits" | "items" | "links" | "refused">,
+): ImportPlan {
+	const adoptable = adoptableItems(input);
+	const adopt = planAdopt(input, adoptable);
+	return {
+		...plan,
+		adoptable,
+		adopted: adopt.adopted,
+		edits: [...plan.edits, ...adopt.edits],
+		refused: [...plan.refused, ...adopt.refused],
+	};
 }
 
 function takenByKind(input: ImportPlanInput): Readonly<Record<ImportItemKind, Set<string>>> {

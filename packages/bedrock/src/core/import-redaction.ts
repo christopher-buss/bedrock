@@ -93,6 +93,6 @@ export function hasPlaceholderName(
 
 function sameItem(
 	one: Pick<ImportItem, "kind" | "robloxId">,
-): (other: Pick<ImportItem, "kind" | "robloxId">) => boolean {
+): (other: Pick<ImportRefusal, "kind" | "robloxId">) => boolean {
 	return ({ kind, robloxId }) => kind === one.kind && robloxId === one.robloxId;
 }
