@@ -1,8 +1,11 @@
+import { PermissionError } from "@bedrock-rbx/ocale";
+
 import process from "node:process";
 
 import type { ImportLink } from "../../core/import-links.ts";
 import {
 	importItemsAsync,
+	type ImportItemsError,
 	type ImportItemsOptions,
 	type ImportItemsOutcome,
 } from "../../shell/import-items.ts";
@@ -32,6 +35,10 @@ import {
 } from "../render.ts";
 
 const COMMAND = "import";
+
+/** How to narrow an import whose key cannot read every Kind. */
+const KIND_HINT =
+	"To import only some kinds, run `bedrock import --kind <kinds>`; kinds are game-pass, developer-product, badge, place, universe.";
 
 /** How `--kind` and `--select` spell each Kind. */
 const KIND_FLAGS: Readonly<Record<ImportReadKind, string>> = {
@@ -222,6 +229,16 @@ function chooserOf(picker: ChooseImportInputs): NonNullable<ImportItemsOptions["
 	return async (items, planLinks) => chooseImportAsync(picker, { items, planLinks });
 }
 
+function renderImportError(
+	err: Exclude<ImportItemsError, { readonly kind: "cancelled" }>,
+	clack: RenderPort,
+): void {
+	renderDeployError(err, clack);
+	if (err.kind === "liveCheckFailed" && err.cause instanceof PermissionError) {
+		clack.logMessage(KIND_HINT);
+	}
+}
+
 async function importAsync(
 	options: ImportOptions,
 	{ loaded, resolved }: { readonly loaded: LoadedProject; readonly resolved: ResolvedImport },
@@ -247,7 +264,7 @@ async function importAsync(
 			return CANCELLED;
 		}
 
-		renderDeployError(imported.err, clack);
+		renderImportError(imported.err, clack);
 		return EXIT_ERROR;
 	}
 

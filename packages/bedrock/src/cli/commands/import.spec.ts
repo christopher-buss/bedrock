@@ -1,4 +1,4 @@
-import type { Result } from "@bedrock-rbx/ocale";
+import { OpenCloudError, PermissionError, type Result } from "@bedrock-rbx/ocale";
 import { fromAny } from "@total-typescript/shoehorn";
 
 import process from "node:process";
@@ -302,6 +302,52 @@ describe(importCommand, () => {
 			expect.stringContaining("nope"),
 		);
 		expect(failing.exit).toHaveBeenCalledExactlyOnceWith(1);
+	});
+
+	it("should name the missing scope and how to read only some kinds when a list is refused", async ({
+		expect,
+	}) => {
+		expect.assertions(2);
+
+		const cause = new PermissionError("HTTP 403", {
+			operationKey: "game-passes.list",
+			requiredScopes: ["game-pass:read"],
+			statusCode: 403,
+		});
+		const dependencies = makeDependencies({
+			importItems: fakeImport({
+				err: { cause, kind: "liveCheckFailed", resourceKind: "gamePass" },
+				success: false,
+			}),
+		});
+
+		await importCommand(dependencies)({ environment: "production" });
+
+		expect(vi.mocked(dependencies.clack!.logError).mock.calls.flat()).toStrictEqual([
+			"live check failed for gamePass: HTTP 403 on game-passes.list: missing required scope 'game-pass:read'. Grant it on the API key at https://create.roblox.com/credentials",
+		]);
+		expect(dependencies.clack!.logMessage).toHaveBeenCalledExactlyOnceWith(
+			"To import only some kinds, run `bedrock import --kind <kinds>`; kinds are game-pass, developer-product, badge, place, universe.",
+		);
+	});
+
+	it("should give no --kind hint when a list fails for another reason", async ({ expect }) => {
+		expect.assertions(1);
+
+		const dependencies = makeDependencies({
+			importItems: fakeImport({
+				err: {
+					cause: new OpenCloudError("read failed"),
+					kind: "liveCheckFailed",
+					resourceKind: "gamePass",
+				},
+				success: false,
+			}),
+		});
+
+		await importCommand(dependencies)({ environment: "production" });
+
+		expect(dependencies.clack!.logMessage).not.toHaveBeenCalled();
 	});
 
 	it("should import the picked untracked items under their edited Keys and untrack the cleared ones", async ({
