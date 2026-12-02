@@ -323,9 +323,21 @@ universe and its places:
 pnpm bedrock import --kind universe,place
 ```
 
-To pick one place, add `--select place:<id>`. Import writes only fields that
-your config omits and never changes a declared field. It saves downloaded icons
-under `.bedrock/assets/`. Commit that directory with the config change.
+To adopt the universe and every place without the picker, add `--yes`:
+
+```sh
+pnpm bedrock import --yes --kind universe,place
+```
+
+To adopt one place, name it with `--select`, which needs `--yes`:
+
+```sh
+pnpm bedrock import --yes --select place:<id>
+```
+
+Import writes only fields that your config omits and never changes a declared
+field. It saves downloaded icons under `.bedrock/assets/`. Commit that directory
+with the config change.
 
 ### Take a stuck lock away
 

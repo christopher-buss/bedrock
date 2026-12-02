@@ -203,8 +203,8 @@ also select the tracked universe and the tracked places (#1126). For them it
 writes only the fields that config leaves unmanaged:
 
 - Universe: `displayName`, `visibility`, the console, desktop, mobile, tablet
-  and VR `enabled` flags, `voiceChatEnabled`, `privateServerPriceRobux`, the six
-  social links, and `icon`.
+  and VR `enabled` flags, `voiceChatEnabled`, `privateServerPriceRobux`, the
+  seven social links, and `icon`.
 - Place: `displayName`, `description`, `serverSize` and `icon`.
 
 Import never changes a field that config declares, because config still owns
