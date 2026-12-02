@@ -29,6 +29,7 @@ describe(parseImportOptions, () => {
 				configFile: "bedrock.config.yaml",
 				environment: "production",
 				githubToken: "token",
+				kinds: undefined,
 				link: undefined,
 				selections: [
 					{ kind: "gamePass", robloxId: asRobloxAssetId("11") },
@@ -80,6 +81,7 @@ describe(parseImportOptions, () => {
 		expect(parseImportOptions({ environment: "production" }, noEnvironment)).toStrictEqual({
 			data: {
 				environment: "production",
+				kinds: undefined,
 				link: undefined,
 				selections: [],
 				verbose: false,
@@ -140,5 +142,47 @@ describe(parseImportOptions, () => {
 			err: { flag: "link", kind: "invalidValue" },
 			success: false,
 		});
+	});
+
+	it("should read --kind as a comma list or repeated flag in either spelling", ({ expect }) => {
+		expect.assertions(1);
+
+		const parsed = parseImportOptions(
+			{ environment: "production", kind: ["game-pass,developerProduct", "universe"] },
+			noEnvironment,
+		);
+
+		expect(parsed).toMatchObject({
+			data: { kinds: ["gamePass", "developerProduct", "universe"] },
+			success: true,
+		});
+	});
+
+	it.for([
+		[
+			{ environment: "production", kind: "gamepass" },
+			{ kind: "invalidKind", received: "gamepass" },
+		],
+		[
+			{ environment: "production", kind: "place," },
+			{ kind: "invalidKind", received: "" },
+		],
+		[
+			{ environment: "production", kind: true },
+			{ flag: "kind", kind: "invalidValue" },
+		],
+		[
+			{
+				environment: "production",
+				kind: "place",
+				select: ["place:1", "game-pass:2"],
+				yes: true,
+			},
+			{ kind: "selectionOutsideKinds", kinds: ["place"], received: "game-pass:2" },
+		],
+	] as const)("should refuse the kinds %o", ([raw, err], { expect }) => {
+		expect.assertions(1);
+
+		expect(parseImportOptions(raw, noEnvironment)).toStrictEqual({ err, success: false });
 	});
 });

@@ -302,6 +302,10 @@ function registerImportCommand(prog: Sade, deps: ProgDeps): void {
 		.option("--environment", "Environment to import from")
 		.option("--select", "Item to import, as <kind>:<id> (repeat for multiple)")
 		.option(
+			"--kind",
+			"Only read these kinds, comma-separated: game-pass, developer-product, badge, place, universe",
+		)
+		.option(
 			"--link",
 			"With --yes: auto links each item to its same-name item in every other Environment; none (the default) links nothing",
 		)

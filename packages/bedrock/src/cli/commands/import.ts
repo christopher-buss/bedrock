@@ -8,6 +8,7 @@ import {
 } from "../../shell/import-items.ts";
 import type { LoadedProject } from "../../shell/load-config.ts";
 import { loadProjectAsync as defaultLoadProject } from "../../shell/load-config.ts";
+import type { ImportReadKind } from "../../shell/read-import-live.ts";
 import { chooseImportAsync, type ChooseImportInputs } from "../choose-import.ts";
 import { createClackPort } from "../clack-port.ts";
 import { buildEnvironmentReader } from "../credential-environment-overrides.ts";
@@ -31,6 +32,15 @@ import {
 } from "../render.ts";
 
 const COMMAND = "import";
+
+/** How `--kind` and `--select` spell each Kind. */
+const KIND_FLAGS: Readonly<Record<ImportReadKind, string>> = {
+	badge: "badge",
+	developerProduct: "developer-product",
+	gamePass: "game-pass",
+	place: "place",
+	universe: "universe",
+};
 
 /** Exit status of a run the user cancelled; the outro says so. */
 const CANCELLED = "cancelled";
@@ -87,6 +97,23 @@ export function importCommand(
 }
 
 function parseErrorLine(err: ParseImportError, clack: ClackPort): void {
+	if (err.kind === "invalidKind") {
+		clack.logError(
+			`--kind "${err.received}" is not a kind; the kinds are game-pass, developer-product, badge, place and universe.`,
+		);
+		return;
+	}
+
+	if (err.kind === "selectionOutsideKinds") {
+		const [kind] = err.received.split(":", 1);
+		clack.logError(
+			`--select "${err.received}" is a ${String(kind)}, which --kind ${err.kinds
+				.map((name) => KIND_FLAGS[name])
+				.join(", ")} leaves out.`,
+		);
+		return;
+	}
+
 	if (err.kind === "invalidSelection") {
 		clack.logError(
 			`--select "${err.received}" is not <kind>:<id>; the kind is game-pass, developer-product, badge or place, and the id is digits.`,
@@ -208,6 +235,7 @@ async function importAsync(
 		configFile: loaded.sourceFile,
 		environment,
 		getEnv: buildEnvironmentReader(options),
+		kinds: options.kinds,
 		link: options.link,
 		plugins: loaded.plugins,
 		readTextFile: resolved.readTextFile,

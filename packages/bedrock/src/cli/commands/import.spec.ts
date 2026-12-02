@@ -148,6 +148,7 @@ describe(importCommand, () => {
 			...SELECT,
 			"api-key": "from-flag",
 			"config": "bedrock.config.yaml",
+			"kind": "game-pass",
 		});
 
 		const [options] = vi.mocked(dependencies.importItems!).mock.calls[0]!;
@@ -159,6 +160,7 @@ describe(importCommand, () => {
 			config: CONFIG,
 			configFile: "/p/bedrock.config.yaml",
 			environment: "production",
+			kinds: ["gamePass"],
 			selections: [{ kind: "gamePass", robloxId: PASS_ID }],
 		});
 		expect(options.getEnv("BEDROCK_API_KEY")).toBe("from-flag");
@@ -235,6 +237,14 @@ describe(importCommand, () => {
 		[{ environment: "production", yes: true }, "missing required flag --select"],
 		[{ ...SELECT, select: "universe:1" }, '--select "universe:1" is not <kind>:<id>'],
 		[{ ...SELECT, env: "production" }, "unknown flag '--env'"],
+		[
+			{ ...SELECT, kind: "pass" },
+			'--kind "pass" is not a kind; the kinds are game-pass, developer-product, badge, place and universe.',
+		],
+		[
+			{ ...SELECT, kind: "place,badge" },
+			'--select "game-pass:11" is a game-pass, which --kind place, badge leaves out.',
+		],
 	] as const)(
 		"should refuse the flags %o before loading the project",
 		async ([raw, line], { expect }) => {

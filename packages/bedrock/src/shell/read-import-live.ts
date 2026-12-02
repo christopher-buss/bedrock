@@ -13,6 +13,12 @@ import type { LiveCheckError } from "./read-live-state.ts";
  */
 export type LiveItems<K extends ImportItemKind> = ReadonlyMap<RobloxAssetId, ResourceLiveState<K>>;
 
+/**
+ * A Kind an import can be limited to: an importable Kind, or the universe,
+ * which has nothing importable yet.
+ */
+export type ImportReadKind = "universe" | ImportItemKind;
+
 /** The live items of every importable Kind, empty for a Kind not selected. */
 export interface ImportLive {
 	/** Live badges. */
@@ -29,6 +35,8 @@ export interface ImportLive {
 
 /** What {@link readLiveAsync} reads. */
 export interface ReadLiveOptions {
+	/** The only Kinds read; every Kind when absent. */
+	readonly kinds?: ReadonlyArray<ImportReadKind> | undefined;
 	/** Whether to list every Kind, selected or not. */
 	readonly listAll: boolean;
 	/** The items to import. */
@@ -40,7 +48,8 @@ export interface ReadLiveOptions {
 /**
  * Read the selected live items of one Environment: list each selected Kind
  * (every Kind with `listAll`), then read any selected item the list did not
- * hold.
+ * hold. A Kind outside `kinds` is never read; the universe is read only for
+ * the root place, so only when places are.
  *
  * @param registry - Read-capable Drivers of the Environment.
  * @param options - The items to import, and whether to list every Kind.
@@ -95,10 +104,10 @@ function idsOf(
 
 async function readKindAsync<K extends ImportItemKind>(
 	driver: ResourceDriver<K>,
-	{ kind, listAll, selections }: ReadLiveOptions & { readonly kind: K },
+	{ kind, kinds, listAll, selections }: ReadLiveOptions & { readonly kind: K },
 ): Promise<Result<LiveItems<K>, LiveCheckError>> {
 	const ids = idsOf(selections, kind);
-	if (!listAll && ids.length === 0) {
+	if ((!listAll && ids.length === 0) || kinds?.includes(kind) === false) {
 		return { data: new Map(), success: true };
 	}
 

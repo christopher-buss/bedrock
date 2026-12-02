@@ -20,7 +20,7 @@ import type { DriverRegistry } from "../ports/resource-driver.ts";
 import type { StatePort } from "../ports/state-port.ts";
 import { downloadIconsAsync, type IconFallback } from "./import-icons.ts";
 import { createEnvironmentStateReader } from "./read-environment-state.ts";
-import { type ImportLive, readLiveAsync } from "./read-import-live.ts";
+import { type ImportLive, type ImportReadKind, readLiveAsync } from "./read-import-live.ts";
 import { importRegistry, type ImportRegistryError, readLinkLiveAsync } from "./read-link-live.ts";
 import type { LiveCheckError } from "./read-live-state.ts";
 
@@ -73,6 +73,11 @@ export interface ImportItemsOptions {
 	readonly environment: string;
 	/** Reads an environment variable. */
 	readonly getEnv: (name: string) => string | undefined;
+	/**
+	 * The only Kinds read, in this Environment and the others; every Kind
+	 * when absent. A Kind left out is never read, so its scope is not needed.
+	 */
+	readonly kinds?: ReadonlyArray<ImportReadKind> | undefined;
 	/**
 	 * How `selections` link in the other Environments when there is no
 	 * `choose`: `auto` reads the other Environments and links each to its
@@ -257,6 +262,7 @@ async function readSourceAsync(
 	}
 
 	const live = await readLiveAsync(registry.data.registry, {
+		kinds: options.kinds,
 		listAll: options.choose !== undefined,
 		selections: options.selections ?? [],
 		universeId: registry.data.universeId,
