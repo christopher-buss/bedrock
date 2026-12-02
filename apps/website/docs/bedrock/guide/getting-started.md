@@ -313,6 +313,20 @@ translate a Mantle state file into a Bedrock project.
 backend can report one, a diff computed while a deploy holds the environment
 says who holds it and that the answer may already be out of date.
 
+### Adopt fields set on the Creator Hub
+
+A field your config omits is unmanaged: Bedrock leaves it as it is on Roblox. To
+bring such fields, such as an icon set by hand, under management, import the
+universe and its places:
+
+```sh
+pnpm bedrock import --kind universe,place
+```
+
+To pick one place, add `--select place:<id>`. Import writes only fields that
+your config omits and never changes a declared field. It saves downloaded icons
+under `.bedrock/assets/`. Commit that directory with the config change.
+
 ### Take a stuck lock away
 
 A deploy killed between taking its lock and giving it up leaves the environment
