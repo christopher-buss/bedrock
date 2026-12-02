@@ -559,6 +559,55 @@ describe("importItemsAsync places", () => {
 		});
 	});
 
+	it("should not read the universe with kinds place", async ({ expect }) => {
+		expect.hasAssertions();
+
+		const { files, options } = setUp();
+		const refused = createFakeHttpClient().mockApiError({ statusCode: 403 });
+		const refusedOptions = {
+			credential: { apiKey: "fake", kind: "apiKey" as const },
+			httpClient: refused,
+			sleep: async () => {},
+		};
+		const universes = new UniversesClient(refusedOptions);
+		const result = await importItemsAsync({
+			...options,
+			choose: async (items) => {
+				expect(items).toMatchObject([{ kind: "place", robloxId: LOBBY }]);
+				expect(items[0]).not.toHaveProperty("root");
+
+				return {
+					data: {
+						selections: [
+							{
+								key: "lobby",
+								kind: "place",
+								links: { staging: STAGING_LOBBY },
+								robloxId: LOBBY,
+							},
+						],
+						untrack: [],
+					},
+					success: true,
+				};
+			},
+			kinds: ["place"],
+			registry: {
+				...options.registry,
+				universe: createUniverseDriver({
+					places: new PlacesClient(refusedOptions),
+					universes,
+				}),
+			},
+		});
+		assert(result.success, JSON.stringify(result));
+
+		expect(refused.requests).toBeEmpty();
+		expect(JSON.parse(String(files.get(CONFIG_FILE)))).toMatchObject({
+			environments: { production: { places: { lobby: { placeId: LOBBY } } } },
+		});
+	});
+
 	it("should read nothing and offer nothing with kinds universe", async ({ expect }) => {
 		expect.hasAssertions();
 
