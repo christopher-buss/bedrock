@@ -11,6 +11,7 @@ import {
 } from "../../shell/import-items.ts";
 import type { LoadedProject } from "../../shell/load-config.ts";
 import { loadProjectAsync as defaultLoadProject } from "../../shell/load-config.ts";
+import { adoptLines } from "../adopt-report.ts";
 import { chooseImportAsync, type ChooseImportInputs } from "../choose-import.ts";
 import { createClackPort } from "../clack-port.ts";
 import { buildEnvironmentReader } from "../credential-environment-overrides.ts";
@@ -115,7 +116,7 @@ function parseErrorLine(err: ParseImportError, clack: ClackPort): void {
 
 	if (err.kind === "invalidSelection") {
 		clack.logError(
-			`--select "${err.received}" is not <kind>:<id>; the kind is game-pass, developer-product, badge or place, and the id is digits.`,
+			`--select "${err.received}" is not <kind>:<id>; the kind is game-pass, developer-product, badge, place or universe, and the id is digits.`,
 		);
 		return;
 	}
@@ -133,20 +134,22 @@ function checkOptions(
 		return undefined;
 	}
 
-	const { link, selections, yes } = parsed.data;
+	const { adopt, kinds, link, selections, yes } = parsed.data;
 	if (!yes && link !== undefined) {
 		clack.logError("--link needs --yes; the picker asks for each link instead.");
 		return undefined;
 	}
 
-	if (!yes && selections.length > 0) {
+	const named = selections.length + adopt.length;
+	if (!yes && named > 0) {
 		clack.logError(
 			"--select needs --yes; without both, bedrock import shows a picker of the live items.",
 		);
 		return undefined;
 	}
 
-	if (yes && selections.length === 0) {
+	const adoptsAll = kinds?.some((kind) => kind === "place" || kind === "universe") === true;
+	if (yes && named === 0 && !adoptsAll) {
 		renderParseError({ flag: "select", kind: "missingRequired" }, clack);
 		return undefined;
 	}
@@ -199,6 +202,9 @@ function renderOutcome(
 ): void {
 	renderUnreadStates(outcome, clack);
 	renderIcons(outcome, clack);
+	for (const line of adoptLines(outcome.adopted, environment)) {
+		clack.logMessage(line);
+	}
 
 	for (const edit of outcome.edits) {
 		if (edit.status === "notSafe") {
@@ -248,10 +254,12 @@ async function importAsync(
 	{ loaded, resolved }: { readonly loaded: LoadedProject; readonly resolved: ResolvedImport },
 ): Promise<number | typeof CANCELLED> {
 	const clack = withVerbosity(resolved.clack, options.verbose);
-	const { environment, selections, yes } = options;
+	const { adopt, environment, selections, yes } = options;
 	const picker = { clack, environment, port: resolved.promptPort };
 	const imported = await resolved.importItems({
-		...(yes ? {} : { choose: chooserOf(picker) }),
+		...(yes
+			? { adopt: adopt.length === 0 && selections.length === 0 ? ("all" as const) : adopt }
+			: { choose: chooserOf(picker) }),
 		config: loaded.config,
 		configFile: loaded.sourceFile,
 		environment,

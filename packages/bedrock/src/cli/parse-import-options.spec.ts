@@ -16,7 +16,13 @@ describe(parseImportOptions, () => {
 				"config": "bedrock.config.yaml",
 				"environment": "production",
 				"github-token": "token",
-				"select": ["game-pass:11", "developerProduct:22", "badge:33", "place:44"],
+				"select": [
+					"game-pass:11",
+					"developerProduct:22",
+					"badge:33",
+					"place:44",
+					"universe:55",
+				],
 				"verbose": true,
 				"yes": true,
 			},
@@ -25,6 +31,7 @@ describe(parseImportOptions, () => {
 
 		expect(parsed).toStrictEqual({
 			data: {
+				adopt: [{ kind: "universe", robloxId: asRobloxAssetId("55") }],
 				apiKey: "key",
 				configFile: "bedrock.config.yaml",
 				environment: "production",
@@ -80,6 +87,7 @@ describe(parseImportOptions, () => {
 
 		expect(parseImportOptions({ environment: "production" }, noEnvironment)).toStrictEqual({
 			data: {
+				adopt: [],
 				environment: "production",
 				kinds: undefined,
 				link: undefined,
@@ -108,8 +116,8 @@ describe(parseImportOptions, () => {
 			{ flag: "verbose", kind: "switchGivenValue" },
 		],
 		[
-			{ environment: "production", select: "universe:1" },
-			{ kind: "invalidSelection", received: "universe:1" },
+			{ environment: "production", select: "universe:x" },
+			{ kind: "invalidSelection", received: "universe:x" },
 		],
 		[
 			{ environment: "production", select: "badge:x1" },
@@ -183,6 +191,15 @@ describe(parseImportOptions, () => {
 				kinds: ["place"],
 				received: "game-pass:2",
 				selection: { kind: "gamePass", robloxId: "2" },
+			},
+		],
+		[
+			{ environment: "production", kind: "place", select: "universe:1", yes: true },
+			{
+				kind: "selectionOutsideKinds",
+				kinds: ["place"],
+				received: "universe:1",
+				selection: { kind: "universe", robloxId: "1" },
 			},
 		],
 	] as const)("should refuse the kinds %o", ([raw, err], { expect }) => {

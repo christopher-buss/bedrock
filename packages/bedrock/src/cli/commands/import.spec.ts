@@ -243,7 +243,15 @@ describe(importCommand, () => {
 	it.for([
 		[{ environment: "production", select: "game-pass:11" }, "--select needs --yes"],
 		[{ environment: "production", yes: true }, "missing required flag --select"],
-		[{ ...SELECT, select: "universe:1" }, '--select "universe:1" is not <kind>:<id>'],
+		[
+			{ ...SELECT, select: "universe:x" },
+			'--select "universe:x" is not <kind>:<id>; the kind is game-pass, developer-product, badge, place or universe',
+		],
+		[{ environment: "production", select: "universe:1" }, "--select needs --yes"],
+		[
+			{ environment: "production", kind: "game-pass", yes: true },
+			"missing required flag --select",
+		],
 		[{ ...SELECT, env: "production" }, "unknown flag '--env'"],
 		[
 			{ ...SELECT, kind: "pass" },
@@ -274,6 +282,120 @@ describe(importCommand, () => {
 			expect(dependencies.exit).toHaveBeenCalledExactlyOnceWith(1);
 		},
 	);
+
+	it.for([
+		[
+			"adopt every resource for --kind universe,place without --select",
+			{ environment: "production", kind: "universe,place", yes: true },
+			{ adopt: "all", kinds: ["universe", "place"], selections: [] },
+		],
+		[
+			"adopt every place for --kind game-pass,place without --select",
+			{ environment: "production", kind: "game-pass,place", yes: true },
+			{ adopt: "all", kinds: ["gamePass", "place"] },
+		],
+		[
+			"adopt the universe for --kind universe without --select",
+			{ environment: "production", kind: "universe", yes: true },
+			{ adopt: "all", kinds: ["universe"] },
+		],
+		[
+			"adopt the universe named by --select",
+			{ environment: "production", select: "universe:1", yes: true },
+			{ adopt: [{ kind: "universe", robloxId: "1" }], selections: [] },
+		],
+		[
+			"adopt nothing for --select of an item",
+			SELECT,
+			{ adopt: [], selections: [{ kind: "gamePass", robloxId: "11" }] },
+		],
+	] as const)("should %s", async ([, raw, expected], { expect }) => {
+		expect.assertions(2);
+
+		const dependencies = makeDependencies();
+
+		await importCommand(dependencies)(raw);
+
+		expect(vi.mocked(dependencies.importItems!).mock.calls[0]![0]).toMatchObject(expected);
+		expect(dependencies.exit).toHaveBeenCalledExactlyOnceWith(0);
+	});
+
+	it("should report what each adopted resource writes and leaves", async ({ expect }) => {
+		expect.assertions(1);
+
+		const dependencies = makeDependencies({
+			importItems: fakeImport({
+				data: {
+					adopted: [
+						{
+							key: "universe",
+							name: "Arena Wars",
+							fields: [
+								{ field: "displayName", status: "adopt", value: "Arena Wars" },
+								{ field: "visibility", status: "unspecified" },
+								{ field: "vrEnabled", status: "declared" },
+								{ field: "consoleEnabled", status: "declared" },
+								{ field: "discordSocialLink", status: "noLiveValue" },
+								{ field: "icon", status: "adopt", value: { "en-us": "u.png" } },
+							],
+							icon: undefined,
+							kind: "universe",
+							robloxId: asRobloxAssetId("1"),
+						},
+						{
+							key: "lobby",
+							name: "Lobby",
+							fields: [
+								{ field: "displayName", status: "placeholder" },
+								{ field: "icon", status: "startPlaceIcon" },
+							],
+							icon: undefined,
+							kind: "place",
+							robloxId: asRobloxAssetId("2"),
+						},
+						{
+							key: "arena",
+							name: "Arena",
+							fields: [
+								{ field: "description", status: "noLiveValue" },
+								{ field: "icon", status: "sameIcon" },
+							],
+							icon: undefined,
+							kind: "place",
+							robloxId: asRobloxAssetId("3"),
+						},
+						{
+							key: "shop",
+							name: "Shop",
+							fields: [{ field: "icon", status: "notDownloaded" }],
+							icon: undefined,
+							kind: "place",
+							robloxId: asRobloxAssetId("4"),
+						},
+					],
+				},
+				success: true,
+			}),
+		});
+
+		await importCommand(dependencies)({
+			environment: "production",
+			kind: "universe,place",
+			yes: true,
+		});
+
+		expect(vi.mocked(dependencies.clack!.logMessage).mock.calls.flat()).toStrictEqual([
+			"universe: adopted displayName, icon.",
+			"universe: already declared, so unchanged: vrEnabled, consoleEnabled.",
+			"universe: no live value, so nothing written: discordSocialLink.",
+			"universe: Roblox reports the visibility as unspecified, so it was skipped.",
+			'place:lobby: the live value is the redaction placeholder of "production", so it was not written: displayName.',
+			"place:lobby: the icon of the start place is the experience icon; adopt it as universe.icon.",
+			"place:arena: no live value, so nothing written: description.",
+			"place:arena: the live icon matches the root icon file, so no overlay icon was written.",
+			"place:shop: the live icon could not be downloaded, so it was not written.",
+		]);
+	});
 
 	it("should open with the command name and close with its success", async ({ expect }) => {
 		expect.assertions(3);

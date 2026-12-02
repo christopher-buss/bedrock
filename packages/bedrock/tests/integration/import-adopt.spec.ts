@@ -175,6 +175,20 @@ function liveFixture(live: {
 	};
 }
 
+/**
+ * A Driver whose every read throws, so a list or read of its Kind fails the
+ * test.
+ */
+const READ_TRAP = {
+	...UNUSED_DRIVER,
+	list: () => {
+		throw new Error("Unexpected list");
+	},
+	read: () => {
+		throw new Error("Unexpected read");
+	},
+};
+
 function setUp(config: Config = CONFIG) {
 	const files = new Map<string, string | Uint8Array>([
 		[CONFIG_FILE, JSON.stringify(config, undefined, "\t")],
@@ -208,7 +222,7 @@ function configOf(files: ReadonlyMap<string, string | Uint8Array>): Config {
 }
 
 describe("importItemsAsync adopt", () => {
-	it("should write universe.icon and the place icon with their files under .bedrock/assets", async ({
+	it("should write universe.icon and the place icon with their files under .bedrock/assets, reading no other Kind", async ({
 		expect,
 	}) => {
 		expect.hasAssertions();
@@ -219,7 +233,12 @@ describe("importItemsAsync adopt", () => {
 			...options,
 			adopt: "all",
 			kinds: ["universe", "place"],
-			registry: live.registry,
+			registry: {
+				...live.registry,
+				badge: READ_TRAP,
+				developerProduct: READ_TRAP,
+				gamePass: READ_TRAP,
+			},
 		});
 		assert(result.success, JSON.stringify(result));
 

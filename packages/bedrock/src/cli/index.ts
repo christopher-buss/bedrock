@@ -299,9 +299,12 @@ export function createProg(deps: ProgDeps = {}): Sade {
  */
 function registerImportCommand(prog: Sade, deps: ProgDeps): void {
 	prog.command("import")
-		.describe("Import live game passes, developer products and badges into config")
+		.describe("Import live items into config and adopt unmanaged universe and place fields")
 		.option("--environment", "Environment to import from")
-		.option("--select", "Item to import, as <kind>:<id> (repeat for multiple)")
+		.option(
+			"--select",
+			"Item to import or universe or place to adopt, as <kind>:<id> (repeat for multiple)",
+		)
 		.option("--kind", `Only read these kinds, comma-separated: ${KIND_NAMES.join(", ")}`)
 		.option(
 			"--link",
