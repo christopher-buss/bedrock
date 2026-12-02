@@ -474,7 +474,26 @@ describe("importItemsAsync adopt", () => {
 		expect(configOf(files)).not.toHaveProperty("universe");
 	});
 
-	it("should warn about a redacted source Environment and skip an icon it cannot download", async ({
+	it("should skip an icon it cannot download", async ({ expect }) => {
+		expect.hasAssertions();
+
+		const { files, options } = setUp();
+		const live = liveFixture({ failArenaDownload: true, ids: ["11", "12"], universeId: "123" });
+		const result = await importItemsAsync({
+			...options,
+			adopt: "all",
+			registry: live.registry,
+		});
+		assert(result.success, JSON.stringify(result));
+
+		expect(result.data.adopted[1]!.fields.at(-1)).toStrictEqual({
+			field: "icon",
+			status: "notDownloaded",
+		});
+		expect(configOf(files)).not.toHaveProperty("places.arena.icon");
+	});
+
+	it("should warn about a redacted source Environment and adopt no icon from it", async ({
 		expect,
 	}) => {
 		expect.hasAssertions();
@@ -487,7 +506,7 @@ describe("importItemsAsync adopt", () => {
 			},
 		} satisfies Config;
 		const { files, options } = setUp(config);
-		const live = liveFixture({ failArenaDownload: true, ids: ["11", "12"], universeId: "123" });
+		const live = liveFixture({ ids: ["11", "12"], universeId: "123" });
 		const result = await importItemsAsync({
 			...options,
 			adopt: "all",
@@ -496,10 +515,13 @@ describe("importItemsAsync adopt", () => {
 		assert(result.success, JSON.stringify(result));
 
 		expect(result.data.redacted).toStrictEqual(["universe", "place:arena", "place:lobby"]);
-		expect(result.data.adopted[1]!.fields.at(-1)).toStrictEqual({
-			field: "icon",
-			status: "notDownloaded",
-		});
+		expect(result.data.adopted.map(({ fields }) => fields.at(-1))).toStrictEqual([
+			{ field: "icon", status: "placeholder" },
+			{ field: "icon", status: "placeholder" },
+			{ field: "icon", status: "startPlaceIcon" },
+		]);
+		expect(result.data.iconsWritten).toBeEmpty();
+		expect(configOf(files)).not.toHaveProperty("universe.icon");
 		expect(configOf(files)).not.toHaveProperty("places.arena.icon");
 	});
 

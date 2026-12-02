@@ -32,6 +32,8 @@ interface AdoptSource {
 		readonly displayName?: string | undefined;
 	};
 	readonly prefix: string;
+	/** Whether the Environment redacts; its live icon is then never adopted. */
+	readonly redacted: boolean;
 }
 
 const UNIVERSE_FLAGS = [
@@ -92,8 +94,8 @@ export function planAdopt(
 	return { adopted, edits, refused };
 }
 
-function iconPlan({ declared, iconId, paths }: AdoptSource): AdoptIcon | undefined {
-	if (iconId === undefined || declared.overlay["icon"] !== undefined) {
+function iconPlan({ declared, iconId, paths, redacted }: AdoptSource): AdoptIcon | undefined {
+	if (iconId === undefined || redacted || declared.overlay["icon"] !== undefined) {
 		return undefined;
 	}
 
@@ -116,7 +118,9 @@ function sourceOf(
 		typeof redacted === "object"
 			? { description: redacted.description, displayName: redacted.displayName }
 			: {};
-	return { ...parts, environment, placeholders, prefix: environmentPrefix(config, environment) };
+	const prefix = environmentPrefix(config, environment);
+	const marked = redactionMark(config, environment).redacted === true;
+	return { ...parts, environment, placeholders, prefix, redacted: marked };
 }
 
 function fieldsOf(entry: object | undefined): Readonly<Record<string, unknown>> {
@@ -173,8 +177,12 @@ function textField(
 
 function iconField(source: AdoptSource, icon: AdoptIcon | undefined): AdoptField {
 	if (icon === undefined) {
-		return isDeclared(source.declared, "icon")
-			? { field: "icon", status: "declared" }
+		if (isDeclared(source.declared, "icon")) {
+			return { field: "icon", status: "declared" };
+		}
+
+		return source.redacted && source.iconId !== undefined
+			? { field: "icon", status: "placeholder" }
 			: { field: "icon", status: "noLiveValue" };
 	}
 

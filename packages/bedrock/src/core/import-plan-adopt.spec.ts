@@ -162,6 +162,49 @@ describe("planImport adopt", () => {
 			]);
 		});
 
+		it("should report no live value, not a placeholder, for a redacted universe with no live icon", ({
+			expect,
+		}) => {
+			expect.assertions(1);
+
+			const plan = planImport({
+				adopt: [{ kind: "universe", robloxId: UNIVERSE }],
+				config: { ...CONFIG, environments: { dev: { label: "dev", redacted: true } } },
+				environment: "dev",
+				live: snapshot(liveUniverse({ outputs: { rootPlaceId: LOBBY } })),
+			});
+
+			expect(plan.adopted[0]!.fields.at(-1)).toStrictEqual({
+				field: "icon",
+				status: "noLiveValue",
+			});
+		});
+
+		it("should write every social link the config omits from Live state", ({ expect }) => {
+			expect.assertions(1);
+
+			const links = {
+				discordSocialLink: { title: "Discord", uri: "https://discord.gg/a" },
+				facebookSocialLink: { title: "Facebook", uri: "https://facebook.com/a" },
+				guildedSocialLink: { title: "Guilded", uri: "https://guilded.gg/a" },
+				robloxGroupSocialLink: {
+					title: "Group",
+					uri: "https://www.roblox.com/communities/1/a",
+				},
+				twitchSocialLink: { title: "Twitch", uri: "https://twitch.tv/a" },
+				twitterSocialLink: { title: "Twitter", uri: "https://x.com/a" },
+				youtubeSocialLink: { title: "YouTube", uri: "https://youtube.com/@a" },
+			};
+			const plan = planImport({
+				adopt: [{ kind: "universe", robloxId: UNIVERSE }],
+				config: CONFIG,
+				environment: "dev",
+				live: snapshot(liveUniverse(links)),
+			});
+
+			expect(plan.edits[0]).toMatchObject({ fields: links });
+		});
+
 		it("should skip and report a visibility Roblox reports as unspecified", ({ expect }) => {
 			expect.assertions(2);
 
