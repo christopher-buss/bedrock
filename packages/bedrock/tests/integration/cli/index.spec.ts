@@ -461,6 +461,7 @@ describe("cli program factory", () => {
 		const importItems = vi.fn<NonNullable<ProgDependencies["importItems"]>>(async () => {
 			return {
 				data: {
+					adopted: [],
 					configWritten: false,
 					edits: [],
 					iconFallbacks: [],

@@ -609,26 +609,35 @@ describe("importItemsAsync places", () => {
 		});
 	});
 
-	it("should read nothing and offer nothing with kinds universe", async ({ expect }) => {
+	it("should read only the universe and offer it to adopt with kinds universe", async ({
+		expect,
+	}) => {
 		expect.hasAssertions();
 
-		const { options, production } = setUp();
+		const { options } = setUp();
 		const forbidden = forbiddenKinds();
+		const universeOnly = createFakeHttpClient().mockResponse({
+			body: validUniverseBody({ path: "universes/123" }),
+			status: 200,
+		});
 		const result = await importItemsAsync({
 			...options,
-			choose: async (items) => {
+			choose: async (items, ...[, adoptable]) => {
 				expect(items).toBeEmpty();
+				expect(adoptable).toMatchObject([{ kind: "universe", robloxId: "123" }]);
 
 				return { data: { selections: [], untrack: [] }, success: true };
 			},
 			kinds: ["universe"],
 			linkRegistries: { staging: { ...options.linkRegistries.staging, place: trap } },
-			registry: { ...options.registry, ...forbidden.drivers },
+			registry: { ...registryFor(universeOnly, "123"), ...forbidden.drivers },
 		});
 		assert(result.success, JSON.stringify(result));
 
 		expect(forbidden.http.requests).toBeEmpty();
-		expect(production.requests).toBeEmpty();
+		expect(universeOnly.requests.map(({ request }) => request.url)).toStrictEqual([
+			"/cloud/v2/universes/123",
+		]);
 	});
 
 	it("should stop with the refused Kind when a chosen Kind cannot be listed", async ({

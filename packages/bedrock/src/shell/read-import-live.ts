@@ -35,6 +35,11 @@ export interface ReadLiveOptions {
 	readonly listAll: boolean;
 	/** The items to import. */
 	readonly selections: ReadonlyArray<ImportSelection>;
+	/**
+	 * Whether to read the universe even when no place was listed, so its
+	 * unmanaged fields can be adopted.
+	 */
+	readonly universe?: boolean | undefined;
 	/** The Environment's universe, read to find the root place. */
 	readonly universeId?: string | undefined;
 }
@@ -146,12 +151,15 @@ async function readRootAsync(
 	{
 		kinds,
 		places,
+		universe,
 		universeId,
-	}: Pick<ReadLiveOptions, "kinds" | "universeId"> & { readonly places: LiveItems<"place"> },
+	}: Pick<ReadLiveOptions, "kinds" | "universe" | "universeId"> & {
+		readonly places: LiveItems<"place">;
+	},
 ): Promise<Result<Pick<ImportLive, "universe">, LiveCheckError>> {
 	if (
 		universeId === undefined ||
-		places.size === 0 ||
+		(universe !== true && places.size === 0) ||
 		driver.read === undefined ||
 		kinds?.includes("universe") === false
 	) {
@@ -192,6 +200,7 @@ async function readPlacesAsync(
 	const universe = await readRootAsync(registry.universe, {
 		kinds: options.kinds,
 		places: place.data,
+		universe: options.universe,
 		universeId: options.universeId,
 	});
 	return universe.success

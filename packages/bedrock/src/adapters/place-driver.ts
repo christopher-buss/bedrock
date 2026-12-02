@@ -23,6 +23,7 @@ import {
 	setAssetIconAsync,
 } from "./asset-icon.ts";
 import { applyRequestOptions } from "./create-request-options.ts";
+import { liveIconReader, placeIconOutputs } from "./live-icon-outputs.ts";
 
 /**
  * Dependencies of `createPlaceDriver`. `universeId` is captured at
@@ -192,6 +193,7 @@ export function createPlaceDriver(deps: PlaceDriverDeps): ResourceDriver<"place"
 		async list() {
 			return listPlacesAsync(deps);
 		},
+		...liveIconReader<"place">(deps.icon?.assets),
 		async read(placeId) {
 			return readPlaceAsync(deps, placeId);
 		},
@@ -416,12 +418,6 @@ async function readOwnerAsync(
 ): Promise<Result<UniverseOwner, OpenCloudError>> {
 	const universe = await universes.get({ universeId }, options);
 	return universe.success ? { data: universe.data.owner, success: true } : universe;
-}
-
-function placeIconOutputs(
-	iconAssetId: RobloxAssetId | undefined,
-): Pick<PlaceOutputs, "iconAssetIds"> {
-	return iconAssetId === undefined ? {} : { iconAssetIds: { "en-us": iconAssetId } };
 }
 
 async function reconcilePlaceIconAsync(

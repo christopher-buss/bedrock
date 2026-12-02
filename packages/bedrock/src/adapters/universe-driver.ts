@@ -26,7 +26,7 @@ import {
 } from "../core/resources.ts";
 import { UNIVERSE_REMOVAL_UNAVAILABLE } from "../core/retirement-refusals.ts";
 import type { ResourceApplyContext, ResourceDriver } from "../ports/resource-driver.ts";
-import { asRobloxAssetId, type RobloxAssetId } from "../types/ids.ts";
+import { asRobloxAssetId } from "../types/ids.ts";
 import {
 	readLiveIconOutputsAsync,
 	reconcileAssetIconAsync,
@@ -34,6 +34,7 @@ import {
 	setAssetIconAsync,
 } from "./asset-icon.ts";
 import { applyRequestOptions } from "./create-request-options.ts";
+import { experienceIconOutputs, liveIconReader } from "./live-icon-outputs.ts";
 
 /**
  * Dependencies of `createUniverseDriver`. The driver reconciles the
@@ -192,6 +193,7 @@ export function createUniverseDriver(deps: UniverseDriverDeps): ResourceDriver<"
 		async read(universeId) {
 			return readUniverseAsync(deps, universeId);
 		},
+		...liveIconReader<"universe">(deps.icon?.assets),
 		// eslint-disable-next-line ts/require-await -- required async driver contract; this kind refuses retirement without I/O.
 		async retire() {
 			return {
@@ -312,18 +314,6 @@ function recordedIconOutputs(
 
 	const { rootPlaceId, ...icon } = current.outputs;
 	return icon;
-}
-
-function experienceIconOutputs(
-	iconAssetId: RobloxAssetId | undefined,
-	startPlaceId: string,
-): ExperienceIconOutputs {
-	return iconAssetId === undefined
-		? {}
-		: {
-				iconAssetIds: { "en-us": iconAssetId },
-				iconStartPlaceId: asRobloxAssetId(startPlaceId),
-			};
 }
 
 async function reconcileIconAsync(

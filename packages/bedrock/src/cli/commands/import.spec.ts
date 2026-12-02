@@ -36,6 +36,7 @@ const PASS_ID = asRobloxAssetId("11");
 const SELECT = { environment: "production", select: "game-pass:11", yes: true };
 
 const EMPTY_OUTCOME: ImportItemsOutcome = {
+	adopted: [],
 	configWritten: false,
 	edits: [],
 	iconFallbacks: [],
@@ -113,13 +114,17 @@ function pickingImport(
 ) {
 	const choices: Array<Result<ImportChoice, ImportCancelled>> = [];
 	const importItems = vi.fn<ImportItemsFunc>(async (options) => {
-		const choice = await options.choose!(items, (selections) => {
-			return links.filter((link) => {
-				return selections.some(({ key, kind, robloxId }) => {
-					return key === link.key && kind === link.kind && robloxId === link.robloxId;
+		const choice = await options.choose!(
+			items,
+			(selections) => {
+				return links.filter((link) => {
+					return selections.some(({ key, kind, robloxId }) => {
+						return key === link.key && kind === link.kind && robloxId === link.robloxId;
+					});
 				});
-			});
-		});
+			},
+			[],
+		);
 		choices.push(choice);
 		return choice.success ? ok(EMPTY_OUTCOME) : choice;
 	});
