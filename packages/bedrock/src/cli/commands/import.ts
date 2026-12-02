@@ -11,7 +11,6 @@ import {
 } from "../../shell/import-items.ts";
 import type { LoadedProject } from "../../shell/load-config.ts";
 import { loadProjectAsync as defaultLoadProject } from "../../shell/load-config.ts";
-import type { ImportReadKind } from "../../shell/read-import-live.ts";
 import { chooseImportAsync, type ChooseImportInputs } from "../choose-import.ts";
 import { createClackPort } from "../clack-port.ts";
 import { buildEnvironmentReader } from "../credential-environment-overrides.ts";
@@ -22,6 +21,8 @@ import type { ImportPromptPort } from "../import-prompt-port.ts";
 import type { ProgDeps } from "../index.ts";
 import {
 	type ImportOptions,
+	KIND_NAMES,
+	kindFlag,
 	type ParseImportError,
 	parseImportOptions,
 } from "../parse-import-options.ts";
@@ -37,17 +38,7 @@ import {
 const COMMAND = "import";
 
 /** How to narrow an import whose key cannot read every Kind. */
-const KIND_HINT =
-	"To import only some kinds, run `bedrock import --kind <kinds>`; kinds are game-pass, developer-product, badge, place, universe.";
-
-/** How `--kind` and `--select` spell each Kind. */
-const KIND_FLAGS: Readonly<Record<ImportReadKind, string>> = {
-	badge: "badge",
-	developerProduct: "developer-product",
-	gamePass: "game-pass",
-	place: "place",
-	universe: "universe",
-};
+const KIND_HINT = `To import only some kinds, run \`bedrock import --kind <kinds>\`; kinds are ${KIND_NAMES.join(", ")}.`;
 
 /** Exit status of a run the user cancelled; the outro says so. */
 const CANCELLED = "cancelled";
@@ -106,15 +97,15 @@ export function importCommand(
 function parseErrorLine(err: ParseImportError, clack: ClackPort): void {
 	if (err.kind === "invalidKind") {
 		clack.logError(
-			`--kind "${err.received}" is not a kind; the kinds are game-pass, developer-product, badge, place and universe.`,
+			`--kind "${err.received}" is not a kind; the kinds are ${KIND_NAMES.slice(0, -1).join(", ")} and ${String(KIND_NAMES.at(-1))}.`,
 		);
 		return;
 	}
 
 	if (err.kind === "selectionOutsideKinds") {
 		clack.logError(
-			`--select "${err.received}" is a ${KIND_FLAGS[err.selection.kind]}, which --kind ${err.kinds
-				.map((name) => KIND_FLAGS[name])
+			`--select "${err.received}" is a ${kindFlag(err.selection.kind)}, which --kind ${err.kinds
+				.map(kindFlag)
 				.join(", ")} leaves out.`,
 		);
 		return;

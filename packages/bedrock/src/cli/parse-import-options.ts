@@ -2,8 +2,7 @@ import type { Result } from "@bedrock-rbx/ocale";
 
 import process from "node:process";
 
-import type { ImportItemKind, ImportSelection } from "../core/import-plan-types.ts";
-import type { ImportReadKind } from "../shell/read-import-live.ts";
+import type { ImportItemKind, ImportReadKind, ImportSelection } from "../core/import-plan-types.ts";
 import { isRobloxAssetId } from "../types/ids.ts";
 import {
 	type CommonOptions,
@@ -66,21 +65,43 @@ const RECOGNIZED_FLAGS: ReadonlySet<string> = new Set([
 	"yes",
 ]);
 
-const KINDS: ReadonlyMap<string, ImportItemKind> = new Map([
-	["badge", "badge"],
-	["developer-product", "developerProduct"],
-	["developerProduct", "developerProduct"],
+/** How `--kind` and `--select` spell each Kind, in help order. */
+const KIND_SPELLINGS: ReadonlyArray<readonly [string, ImportReadKind]> = [
 	["game-pass", "gamePass"],
-	["gamePass", "gamePass"],
+	["developer-product", "developerProduct"],
+	["badge", "badge"],
 	["place", "place"],
+	["universe", "universe"],
+];
+
+/** The `--kind` spellings, in the order help lists them. */
+export const KIND_NAMES: ReadonlyArray<string> = KIND_SPELLINGS.map(([flag]) => flag);
+
+const FLAG_OF: ReadonlyMap<ImportReadKind, string> = new Map(
+	KIND_SPELLINGS.map(([flag, kind]) => [kind, flag]),
+);
+
+/** Each Kind by its flag spelling or its own name. */
+const READ_KINDS: ReadonlyMap<string, ImportReadKind> = new Map([
+	...KIND_SPELLINGS,
+	...KIND_SPELLINGS.map(([, kind]) => [kind, kind] as const),
 ]);
 
-const READ_KINDS: ReadonlyMap<string, ImportReadKind> = new Map([
-	...KINDS,
-	["universe", "universe"],
-]);
+const KINDS: ReadonlyMap<string, ImportItemKind> = new Map(
+	[...READ_KINDS].filter((entry): entry is [string, ImportItemKind] => entry[1] !== "universe"),
+);
 
 const SELECTION = /^([A-Za-z-]+):([^:]+)$/;
+
+/**
+ * How `--kind` and `--select` spell a Kind.
+ *
+ * @param kind - A Kind an import can read.
+ * @returns Its flag spelling, such as `game-pass`.
+ */
+export function kindFlag(kind: ImportReadKind): string {
+	return String(FLAG_OF.get(kind));
+}
 
 /**
  * Translate the raw sade options of `bedrock import` into typed options.

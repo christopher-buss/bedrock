@@ -318,7 +318,7 @@ describe("cli program factory", () => {
 		expect,
 		onTestFinished,
 	}) => {
-		expect.assertions(2);
+		expect.assertions(3);
 
 		const prog = createProg();
 
@@ -330,6 +330,9 @@ describe("cli program factory", () => {
 		const lines = captured.split("\n");
 
 		expect(captured).toContain("Import live game passes, developer products and badges");
+		expect(captured).toContain(
+			"Only read these kinds, comma-separated: game-pass, developer-product, badge, place, universe",
+		);
 		expect(
 			[
 				["Environment to import from", "--environment"],

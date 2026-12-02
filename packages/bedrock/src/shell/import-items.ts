@@ -7,6 +7,7 @@ import type { ImportLink } from "../core/import-links.ts";
 import type {
 	ImportItem,
 	ImportPlanInput,
+	ImportReadKind,
 	ImportRefusal,
 	ImportSelection,
 	ImportTarget,
@@ -20,7 +21,7 @@ import type { DriverRegistry } from "../ports/resource-driver.ts";
 import type { StatePort } from "../ports/state-port.ts";
 import { downloadIconsAsync, type IconFallback } from "./import-icons.ts";
 import { createEnvironmentStateReader } from "./read-environment-state.ts";
-import { type ImportLive, type ImportReadKind, readLiveAsync } from "./read-import-live.ts";
+import { type ImportLive, readLiveAsync } from "./read-import-live.ts";
 import { importRegistry, type ImportRegistryError, readLinkLiveAsync } from "./read-link-live.ts";
 import type { LiveCheckError } from "./read-live-state.ts";
 

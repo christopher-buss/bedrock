@@ -2,13 +2,14 @@ import type { Credential, Result } from "@bedrock-rbx/ocale";
 
 import { readFile as nodeReadFile } from "node:fs/promises";
 
+import type { ImportReadKind } from "../core/import-plan-types.ts";
 import type { LiveSnapshot } from "../core/live-state.ts";
 import type { Config } from "../core/schema.ts";
 import { selectEnvironment, type SelectEnvironmentError } from "../core/select-environment.ts";
 import type { DriverRegistry } from "../ports/resource-driver.ts";
 import { buildDefaultRegistry, type RegistryConfigError } from "./build-default-registry.ts";
 import type { MissingCredentialError } from "./build-state-port.ts";
-import { type ImportLive, type ImportReadKind, readLiveAsync } from "./read-import-live.ts";
+import { type ImportLive, readLiveAsync } from "./read-import-live.ts";
 import type { LiveCheckError } from "./read-live-state.ts";
 
 /** What building an Environment's Drivers and reading its lists need. */

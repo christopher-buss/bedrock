@@ -1,6 +1,6 @@
 import type { Result } from "@bedrock-rbx/ocale";
 
-import type { ImportItemKind, ImportSelection } from "../core/import-plan-types.ts";
+import type { ImportItemKind, ImportReadKind, ImportSelection } from "../core/import-plan-types.ts";
 import type { ResourceLiveState } from "../core/live-state.ts";
 import type { DriverRegistry, ResourceDriver } from "../ports/resource-driver.ts";
 import { asRobloxAssetId, type RobloxAssetId } from "../types/ids.ts";
@@ -12,12 +12,6 @@ import type { LiveCheckError } from "./read-live-state.ts";
  * @template K - The importable Kind.
  */
 export type LiveItems<K extends ImportItemKind> = ReadonlyMap<RobloxAssetId, ResourceLiveState<K>>;
-
-/**
- * A Kind an import can be limited to: an importable Kind, or the universe,
- * which has nothing importable yet.
- */
-export type ImportReadKind = "universe" | ImportItemKind;
 
 /** The live items of every importable Kind, empty for a Kind not selected. */
 export interface ImportLive {
