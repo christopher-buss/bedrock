@@ -25,6 +25,7 @@ import type { ProgDeps as ProgDependencies } from "../index.ts";
 import { renderLiveCheck } from "../live-check-report.ts";
 import { liveOptionsFor } from "../live-options.ts";
 import { noticeLine } from "../notice-line.ts";
+import { preflightErrorMessage } from "../preflight-error-messages.ts";
 import { type ClackPort, describeHolder, renderDeployError, type RenderPort } from "../render.ts";
 import { spendQuoteCost } from "../spend-quote.ts";
 import { unconfirmedCreatesDetail } from "../unconfirmed-paid-creates.ts";
@@ -333,9 +334,7 @@ async function dispatchEnvironmentsAsync({
 			}
 		} else {
 			if (result.err.kind === "liveCheckFailed") {
-				resolved.clack.logError(
-					`live check failed for ${result.err.resourceKind}: ${result.err.cause.message}`,
-				);
+				resolved.clack.logError(preflightErrorMessage(result.err));
 			} else {
 				renderDeployError(result.err, resolved.clack);
 			}

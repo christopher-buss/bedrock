@@ -1,3 +1,5 @@
+import { PermissionError } from "@bedrock-rbx/ocale";
+
 import { safeStringify } from "../core/error-chain.ts";
 import type { DeployError } from "../shell/deploy.ts";
 import {
@@ -5,6 +7,7 @@ import {
 	type ConfigFailure,
 	isConfigFailure,
 } from "./config-error-messages.ts";
+import { permissionDetail } from "./failure-detail.ts";
 import { unconfirmedCreatesDetail } from "./unconfirmed-paid-creates.ts";
 
 /** A failure reported before any Operation. */
@@ -36,7 +39,9 @@ export function isPreflightFailure(err: DeployError): err is PreflightFailure {
  */
 export function preflightErrorMessage(err: PreflightFailure): string {
 	if (err.kind === "liveCheckFailed") {
-		return `live check failed for ${err.resourceKind}: ${err.cause.message}`;
+		const { cause } = err;
+		const detail = cause instanceof PermissionError ? permissionDetail(cause) : cause.message;
+		return `live check failed for ${err.resourceKind}: ${detail}`;
 	}
 
 	if (err.kind === "outOfBandEdits") {
