@@ -1,7 +1,7 @@
 import type { Result } from "@bedrock-rbx/ocale";
 
 import type { ImportLink } from "../core/import-links.ts";
-import type { ImportItem } from "../core/import-plan-types.ts";
+import type { AdoptItem, ImportItem } from "../core/import-plan-types.ts";
 import type { RobloxAssetId } from "../types/ids.ts";
 
 /**
@@ -38,6 +38,8 @@ export interface ImportLinkScreen {
 
 /** What `bedrock import` writes once the user confirms. */
 export interface ImportSummary {
+	/** Tracked universe and places whose unmanaged fields are adopted. */
+	readonly adopt?: ReadonlyArray<AdoptItem>;
 	/** The Environment whose live items are imported. */
 	readonly environment: string;
 	/** Untracked items to import. */
@@ -50,14 +52,22 @@ export interface ImportSummary {
 
 /**
  * Prompt port the interactive `bedrock import` renders through. The screens
- * run in order: pick items, pick the Keys to edit, edit each Key, then per
- * other Environment pick the links to make by hand and make each, confirm.
+ * run in order: pick items, pick the resources to adopt, pick the Keys to
+ * edit, edit each Key, then per other Environment pick the links to make by
+ * hand and make each, confirm.
  */
 export interface ImportPromptPort {
 	/**
 	 * Ask the user to confirm the summary. Declining is a cancellation.
 	 */
 	confirmImport(summary: ImportSummary): Promise<ImportPromptResult<undefined>>;
+	/**
+	 * Pick the tracked universe and places whose unmanaged fields to adopt;
+	 * none by default.
+	 */
+	promptAdopt(
+		adoptable: ReadonlyArray<AdoptItem>,
+	): Promise<ImportPromptResult<ReadonlyArray<AdoptItem>>>;
 	/**
 	 * Pick live items in a tree grouped by Kind. Tracked items start
 	 * selected and untracked items start cleared.

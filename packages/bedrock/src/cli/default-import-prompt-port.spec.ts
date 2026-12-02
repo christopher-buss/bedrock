@@ -3,7 +3,7 @@ import type { TextOptions } from "@clack/prompts";
 import { assert, describe, it, vi } from "vitest";
 
 import type { ImportLink } from "../core/import-links.ts";
-import type { ImportItem } from "../core/import-plan-types.ts";
+import type { AdoptItem, ImportItem } from "../core/import-plan-types.ts";
 import { asRobloxAssetId } from "../types/ids.ts";
 import {
 	createDefaultImportPromptPort,
@@ -120,7 +120,112 @@ const COINS_LINK: ImportLink = {
 	suggested: undefined,
 };
 
+const UNIVERSE_ADOPT: AdoptItem = {
+	key: "universe",
+	name: "Arena Wars",
+	fields: [
+		{ field: "displayName", status: "adopt", value: "Arena Wars" },
+		{ field: "vrEnabled", status: "declared" },
+		{ field: "icon", status: "adopt", value: { "en-us": "u.png" } },
+	],
+	icon: undefined,
+	kind: "universe",
+	robloxId: asRobloxAssetId("1"),
+};
+
+const ARENA_ADOPT: AdoptItem = {
+	key: "arena",
+	name: "Arena",
+	fields: [{ field: "serverSize", status: "adopt", value: 10 }],
+	icon: undefined,
+	kind: "place",
+	redacted: true,
+	robloxId: asRobloxAssetId("12"),
+};
+
 describe(createDefaultImportPromptPort, () => {
+	it("should list each resource to adopt with the fields it writes, none selected", async ({
+		expect,
+	}) => {
+		expect.assertions(3);
+
+		const multiselect = vi.fn<ImportPromptClackHelpers["multiselect"]>(async () => {
+			return ["place:12"];
+		});
+		const port = createDefaultImportPromptPort(makeHelpers({ multiselect }));
+
+		const result = await port.promptAdopt([UNIVERSE_ADOPT, ARENA_ADOPT]);
+
+		expect(result).toStrictEqual({ data: [ARENA_ADOPT], success: true });
+		expect(multiselect).toHaveBeenCalledExactlyOnceWith({
+			message:
+				"Adopt the fields config leaves unmanaged for which resources? Fields config declares stay as they are.",
+			options: [
+				{ hint: "writes displayName, icon", label: "universe", value: "universe:1" },
+				{ hint: "writes serverSize", label: "place:arena", value: "place:12" },
+			],
+			required: false,
+		});
+		await expect(
+			createDefaultImportPromptPort(
+				makeHelpers({ multiselect: async () => CANCEL_SENTINEL }),
+			).promptAdopt([UNIVERSE_ADOPT]),
+		).resolves.toStrictEqual(CANCELLED);
+	});
+
+	it("should list the adopted resources and their redaction in the summary", async ({
+		expect,
+	}) => {
+		expect.assertions(1);
+
+		const note = vi.fn<ImportPromptClackHelpers["note"]>();
+		const port = createDefaultImportPromptPort(
+			makeHelpers({ confirm: async () => true, note }),
+		);
+
+		await port.confirmImport({
+			adopt: [UNIVERSE_ADOPT, ARENA_ADOPT],
+			environment: "staging",
+			imports: [],
+			untrack: [],
+		});
+
+		expect(note).toHaveBeenCalledExactlyOnceWith(
+			[
+				'Adopt unmanaged fields from "staging":',
+				"  + universe: displayName, icon",
+				"  + place:arena: serverSize",
+				'"staging" is redacted: its next deploy replaces the live name, description, icon and price of place:arena with placeholders.',
+			].join("\n"),
+			"Summary",
+		);
+	});
+
+	it("should give no redaction warning when no adopted resource is redacted", async ({
+		expect,
+	}) => {
+		expect.assertions(1);
+
+		const note = vi.fn<ImportPromptClackHelpers["note"]>();
+		const port = createDefaultImportPromptPort(
+			makeHelpers({ confirm: async () => true, note }),
+		);
+
+		await port.confirmImport({
+			adopt: [UNIVERSE_ADOPT],
+			environment: "staging",
+			imports: [],
+			untrack: [],
+		});
+
+		expect(note).toHaveBeenCalledExactlyOnceWith(
+			['Adopt unmanaged fields from "staging":', "  + universe: displayName, icon"].join(
+				"\n",
+			),
+			"Summary",
+		);
+	});
+
 	it("should group the items by Kind with tracked items selected and return the picked items", async ({
 		expect,
 	}) => {

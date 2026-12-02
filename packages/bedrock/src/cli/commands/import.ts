@@ -232,7 +232,9 @@ function renderOutcome(
 }
 
 function chooserOf(picker: ChooseImportInputs): NonNullable<ImportItemsOptions["choose"]> {
-	return async (items, planLinks) => chooseImportAsync(picker, { items, planLinks });
+	return async (...[items, planLinks, adoptable]) => {
+		return chooseImportAsync(picker, { adoptable, items, planLinks });
+	};
 }
 
 function renderImportError(

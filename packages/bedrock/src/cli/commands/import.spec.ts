@@ -8,7 +8,7 @@ import { fakeClackPort } from "#tests/helpers/clack";
 import { fakeImportPromptPort } from "#tests/helpers/import-prompt-port";
 import type { ConfigError } from "../../core/config-error.ts";
 import type { ImportLink } from "../../core/import-links.ts";
-import type { ImportItem } from "../../core/import-plan-types.ts";
+import type { AdoptItem, ImportItem } from "../../core/import-plan-types.ts";
 import { EMPTY_PLUGIN_REGISTRY } from "../../core/plugin-registry.ts";
 import type { Config } from "../../core/schema.ts";
 import type {
@@ -105,12 +105,19 @@ function ok<T>(data: T): { readonly data: T; readonly success: true } {
  * chose.
  *
  * @param items - The live items the picker shows.
- * @param links - The links the planner offers for the picked Keys.
+ * @param offered - The links the planner offers for the picked Keys, and
+ *   the universe and places that can adopt fields.
  * @returns The fake and the recorded choices.
  */
 function pickingImport(
 	items: ReadonlyArray<ImportItem> = ITEMS,
-	links: ReadonlyArray<ImportLink> = [],
+	{
+		adoptable = [],
+		links = [],
+	}: {
+		readonly adoptable?: ReadonlyArray<AdoptItem>;
+		readonly links?: ReadonlyArray<ImportLink>;
+	} = {},
 ) {
 	const choices: Array<Result<ImportChoice, ImportCancelled>> = [];
 	const importItems = vi.fn<ImportItemsFunc>(async (options) => {
@@ -123,13 +130,34 @@ function pickingImport(
 					});
 				});
 			},
-			[],
+			adoptable,
 		);
 		choices.push(choice);
 		return choice.success ? ok(EMPTY_OUTCOME) : choice;
 	});
 	return { choices, importItems };
 }
+
+const UNIVERSE_ADOPT: AdoptItem = {
+	key: "universe",
+	name: "Arena Wars",
+	fields: [
+		{ field: "displayName", status: "adopt", value: "Arena Wars" },
+		{ field: "vrEnabled", status: "declared" },
+	],
+	icon: undefined,
+	kind: "universe",
+	robloxId: asRobloxAssetId("1"),
+};
+
+const DECLARED_PLACE: AdoptItem = {
+	key: "start",
+	name: "Start",
+	fields: [{ field: "serverSize", status: "declared" }],
+	icon: undefined,
+	kind: "place",
+	robloxId: asRobloxAssetId("12"),
+};
 
 function makeDependencies(overrides: Partial<ProgDependencies> = {}): ProgDependencies {
 	return {
@@ -630,18 +658,74 @@ describe(importCommand, () => {
 		expect(picked.choices).toStrictEqual([ok({ selections: [], untrack: [] })]);
 	});
 
-	it.for(["promptItems", "promptKeysToEdit", "promptKey", "confirmImport"] as const)(
+	it("should offer only resources with fields to adopt and return the adopted ones", async ({
+		expect,
+	}) => {
+		expect.assertions(3);
+
+		const prompts = fakeImportPromptPort();
+		vi.mocked(prompts.promptAdopt).mockResolvedValueOnce(ok([UNIVERSE_ADOPT]));
+		vi.mocked(prompts.confirmImport).mockResolvedValueOnce(ok(undefined));
+		const picked = pickingImport([], { adoptable: [UNIVERSE_ADOPT, DECLARED_PLACE] });
+
+		await importCommand(
+			makeDependencies({ importItems: picked.importItems, importPromptPort: prompts }),
+		)({ environment: "production" });
+
+		expect(prompts.promptAdopt).toHaveBeenCalledExactlyOnceWith([UNIVERSE_ADOPT]);
+		expect(prompts.confirmImport).toHaveBeenCalledExactlyOnceWith({
+			adopt: [UNIVERSE_ADOPT],
+			environment: "production",
+			imports: [],
+			links: [],
+			untrack: [],
+		});
+		expect(picked.choices).toStrictEqual([
+			ok({
+				adopt: [{ kind: "universe", robloxId: UNIVERSE_ADOPT.robloxId }],
+				selections: [],
+				untrack: [],
+			}),
+		]);
+	});
+
+	it("should confirm nothing when no item and no resource to adopt is picked", async ({
+		expect,
+	}) => {
+		expect.assertions(3);
+
+		const prompts = fakeImportPromptPort();
+		vi.mocked(prompts.promptAdopt).mockResolvedValueOnce(ok([]));
+		const picked = pickingImport([], { adoptable: [UNIVERSE_ADOPT] });
+
+		await importCommand(
+			makeDependencies({ importItems: picked.importItems, importPromptPort: prompts }),
+		)({ environment: "production" });
+
+		expect(prompts.promptItems).not.toHaveBeenCalled();
+		expect(prompts.confirmImport).not.toHaveBeenCalled();
+		expect(picked.choices).toStrictEqual([ok({ selections: [], untrack: [] })]);
+	});
+
+	it.for([
+		"promptItems",
+		"promptAdopt",
+		"promptKeysToEdit",
+		"promptKey",
+		"confirmImport",
+	] as const)(
 		"should write nothing and exit 1 when %s is cancelled",
 		async (screen, { expect }) => {
 			expect.assertions(4);
 
 			const prompts = fakeImportPromptPort();
 			vi.mocked(prompts.promptItems).mockResolvedValueOnce(ok([VIP]));
+			vi.mocked(prompts.promptAdopt).mockResolvedValueOnce(ok([]));
 			vi.mocked(prompts.promptKeysToEdit).mockResolvedValueOnce(ok([VIP]));
 			vi.mocked(prompts.promptKey).mockResolvedValueOnce(ok("vip"));
 			vi.mocked(prompts.confirmImport).mockResolvedValueOnce(ok(undefined));
 			vi.mocked(prompts[screen]).mockReset().mockResolvedValueOnce(CANCELLED);
-			const picked = pickingImport();
+			const picked = pickingImport(ITEMS, { adoptable: [UNIVERSE_ADOPT] });
 			const dependencies = makeDependencies({
 				importItems: picked.importItems,
 				importPromptPort: prompts,
@@ -710,7 +794,7 @@ describe(importCommand, () => {
 			.mockResolvedValueOnce(ok(asRobloxAssetId("98")))
 			.mockResolvedValueOnce(ok(undefined));
 		vi.mocked(prompts.confirmImport).mockResolvedValueOnce(ok(undefined));
-		const picked = pickingImport([VIP, COINS], links);
+		const picked = pickingImport([VIP, COINS], { links });
 
 		await importCommand(
 			makeDependencies({ importItems: picked.importItems, importPromptPort: prompts }),
@@ -778,7 +862,7 @@ describe(importCommand, () => {
 			vi.mocked(port.promptItems).mockResolvedValueOnce(ok([VIP]));
 			vi.mocked(port.promptKeysToEdit).mockResolvedValueOnce(ok([]));
 			vi.mocked(port.confirmImport).mockResolvedValueOnce(ok(undefined));
-			const picked = pickingImport([VIP], links);
+			const picked = pickingImport([VIP], { links });
 			await importCommand(
 				makeDependencies({ importItems: picked.importItems, importPromptPort: port }),
 			)({ environment: "production" });
@@ -909,7 +993,7 @@ describe(importCommand, () => {
 		vi.mocked(prompts.promptKeysToEdit).mockResolvedValueOnce(ok([]));
 		vi.mocked(prompts.promptLinksToEdit).mockResolvedValueOnce(ok([]));
 		vi.mocked(prompts.confirmImport).mockResolvedValueOnce(ok(undefined));
-		const picked = pickingImport([COINS, pass14, pass13], [link]);
+		const picked = pickingImport([COINS, pass14, pass13], { links: [link] });
 
 		await importCommand(
 			makeDependencies({ importItems: picked.importItems, importPromptPort: prompts }),

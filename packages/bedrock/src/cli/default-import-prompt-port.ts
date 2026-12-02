@@ -14,8 +14,9 @@ import {
 } from "@clack/prompts";
 
 import type { ImportFieldDifference, ImportLinkCandidate } from "../core/import-links.ts";
-import type { ImportItem, ImportItemKind } from "../core/import-plan-types.ts";
+import type { AdoptItem, ImportItem, ImportItemKind } from "../core/import-plan-types.ts";
 import { isResourceKey, type RobloxAssetId } from "../types/ids.ts";
+import { adoptedFields, adoptLabel, promptAdoptAsync } from "./import-adopt-prompt.ts";
 import type {
 	ImportLinkChoice,
 	ImportLinkScreen,
@@ -103,6 +104,7 @@ export function createDefaultImportPromptPort(
 ): ImportPromptPort {
 	return {
 		confirmImport: async (summary) => confirmImportAsync(helpers, summary),
+		promptAdopt: async (adoptable) => promptAdoptAsync(helpers, adoptable),
 		promptItems: async (items) => promptItemsAsync(helpers, items),
 		promptKey: async (item) => promptKeyAsync(helpers, item),
 		promptKeysToEdit: async (items) => promptKeysToEditAsync(helpers, items),
@@ -306,8 +308,27 @@ function itemLine(sign: string, { key, item }: { item: ImportItem; key: string }
 	return `  ${sign} ${item.kind}:${key} (id ${item.robloxId}) "${item.name}"`;
 }
 
-function summaryText({ environment, imports, links = [], untrack }: ImportSummary): string {
-	const lines: Array<string> = [];
+function adoptSummary(environment: string, adopt: ReadonlyArray<AdoptItem>): ReadonlyArray<string> {
+	if (adopt.length === 0) {
+		return [];
+	}
+
+	const redacted = adopt.filter(({ redacted: isRedacted }) => isRedacted === true);
+	return [
+		`Adopt unmanaged fields from "${environment}":`,
+		...adopt.map((item) => `  + ${adoptLabel(item)}: ${adoptedFields(item)}`),
+		...(redacted.length === 0 ? [] : [redactionWarning(environment, redacted.map(adoptLabel))]),
+	];
+}
+
+function summaryText({
+	adopt = [],
+	environment,
+	imports,
+	links = [],
+	untrack,
+}: ImportSummary): string {
+	const lines = [...adoptSummary(environment, adopt)];
 	if (imports.length > 0) {
 		lines.push(`Import from "${environment}":`, ...imports.map((one) => itemLine("+", one)));
 	}

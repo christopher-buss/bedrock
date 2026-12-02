@@ -1,6 +1,6 @@
 import type { Result } from "@bedrock-rbx/ocale";
 
-import type { ImportItem, ImportSelection } from "../core/import-plan-types.ts";
+import type { AdoptItem, ImportItem, ImportSelection } from "../core/import-plan-types.ts";
 import type { ImportCancelled, ImportChoice, PlanImportLinks } from "../shell/import-items.ts";
 import type { ImportKeyChoice, ImportLinkChoice, ImportPromptPort } from "./import-prompt-port.ts";
 import type { RenderPort } from "./render.ts";
@@ -18,44 +18,83 @@ export interface ChooseImportInputs {
 const NOTHING: ImportChoice = { selections: [], untrack: [] };
 
 /**
- * Run the picker screens: pick items in the tree, pick the Keys to edit,
- * edit each one, link the Keys in each other Environment, then confirm the
- * summary. A picked untracked item is imported; a cleared tracked item is
- * untracked. When the pick changes nothing, no later screen is shown.
+ * Run the picker screens: pick items in the tree, pick the universe and
+ * places to adopt, pick the Keys to edit, edit each one, link the Keys in
+ * each other Environment, then confirm the summary. A picked untracked item
+ * is imported; a cleared tracked item is untracked. When the picks change
+ * nothing, no later screen is shown.
  *
  * @param inputs - The prompt port, output port and Environment.
- * @param offered - Every live item of the Environment, and the planner of
- *   the links of keyed selections.
+ * @param offered - Every live item of the Environment, the universe and
+ *   places that can adopt fields, and the planner of the links of keyed
+ *   selections.
  * @returns The choice, or the cancellation of any screen.
  */
 export async function chooseImportAsync(
 	inputs: ChooseImportInputs,
 	{
+		adoptable = [],
 		items,
 		planLinks,
-	}: { readonly items: ReadonlyArray<ImportItem>; readonly planLinks: PlanImportLinks },
+	}: {
+		readonly adoptable?: ReadonlyArray<AdoptItem>;
+		readonly items: ReadonlyArray<ImportItem>;
+		readonly planLinks: PlanImportLinks;
+	},
 ): Promise<Result<ImportChoice, ImportCancelled>> {
-	if (items.length === 0) {
+	const offered = adoptable.filter(({ fields }) => {
+		return fields.some(({ status }) => status === "adopt");
+	});
+	if (items.length === 0 && offered.length === 0) {
 		inputs.clack.logMessage(
 			`"${inputs.environment}" has no live game passes, developer products, badges or places to import.`,
 		);
 		return { data: NOTHING, success: true };
 	}
 
-	const picked = await inputs.port.promptItems(items);
+	const picks = await pickAsync(inputs.port, { items, offered });
+	if (!picks.success) {
+		return picks;
+	}
+
+	const { adopt, picked } = picks.data;
+
+	const untrack = items.filter((item) => item.trackedBy !== undefined && !picked.includes(item));
+	const fresh = picked.filter(({ trackedBy }) => trackedBy === undefined);
+	if (fresh.length === 0 && untrack.length === 0 && adopt.length === 0) {
+		return { data: NOTHING, success: true };
+	}
+
+	return confirmChoiceAsync({ ...inputs, planLinks }, { adopt, fresh, untrack });
+}
+
+async function pickAsync(
+	port: ImportPromptPort,
+	{
+		items,
+		offered,
+	}: { readonly items: ReadonlyArray<ImportItem>; readonly offered: ReadonlyArray<AdoptItem> },
+): Promise<
+	Result<
+		{ readonly adopt: ReadonlyArray<AdoptItem>; readonly picked: ReadonlyArray<ImportItem> },
+		ImportCancelled
+	>
+> {
+	const picked =
+		items.length === 0 ? { data: [], success: true as const } : await port.promptItems(items);
 	if (!picked.success) {
 		return picked;
 	}
 
-	const untrack = items.filter(
-		(item) => item.trackedBy !== undefined && !picked.data.includes(item),
-	);
-	const fresh = picked.data.filter(({ trackedBy }) => trackedBy === undefined);
-	if (fresh.length === 0 && untrack.length === 0) {
-		return { data: NOTHING, success: true };
+	const adopt =
+		offered.length === 0
+			? { data: [], success: true as const }
+			: await port.promptAdopt(offered);
+	if (!adopt.success) {
+		return adopt;
 	}
 
-	return confirmChoiceAsync({ ...inputs, planLinks }, { fresh, untrack });
+	return { data: { adopt: adopt.data, picked: picked.data }, success: true };
 }
 
 async function editKeysAsync(
@@ -162,9 +201,14 @@ function linkedSelection(
 async function confirmChoiceAsync(
 	inputs: ChooseImportInputs & { readonly planLinks: PlanImportLinks },
 	{
+		adopt,
 		fresh,
 		untrack,
-	}: { readonly fresh: ReadonlyArray<ImportItem>; readonly untrack: ReadonlyArray<ImportItem> },
+	}: {
+		readonly adopt: ReadonlyArray<AdoptItem>;
+		readonly fresh: ReadonlyArray<ImportItem>;
+		readonly untrack: ReadonlyArray<ImportItem>;
+	},
 ): Promise<Result<ImportChoice, ImportCancelled>> {
 	const imports = await editKeysAsync(inputs.port, fresh);
 	if (!imports.success) {
@@ -177,6 +221,7 @@ async function confirmChoiceAsync(
 	}
 
 	const confirmed = await inputs.port.confirmImport({
+		...(adopt.length === 0 ? {} : { adopt }),
 		environment: inputs.environment,
 		imports: imports.data,
 		links: links.data,
@@ -188,6 +233,9 @@ async function confirmChoiceAsync(
 
 	return {
 		data: {
+			...(adopt.length === 0
+				? {}
+				: { adopt: adopt.map(({ kind, robloxId }) => ({ kind, robloxId })) }),
 			selections: imports.data.map((choice) => linkedSelection(choice, links.data)),
 			untrack: untrack.map(({ kind, robloxId }) => ({ kind, robloxId })),
 		},

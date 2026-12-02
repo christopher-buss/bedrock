@@ -11,6 +11,7 @@ import type { ImportPromptPort } from "#src/cli/import-prompt-port";
 export function fakeImportPromptPort(): ImportPromptPort {
 	return {
 		confirmImport: vi.fn<ImportPromptPort["confirmImport"]>(),
+		promptAdopt: vi.fn<ImportPromptPort["promptAdopt"]>(),
 		promptItems: vi.fn<ImportPromptPort["promptItems"]>(),
 		promptKey: vi.fn<ImportPromptPort["promptKey"]>(),
 		promptKeysToEdit: vi.fn<ImportPromptPort["promptKeysToEdit"]>(),
