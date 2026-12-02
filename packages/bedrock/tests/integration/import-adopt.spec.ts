@@ -113,6 +113,7 @@ function liveFixture(live: {
 		placesOnly: [
 			["icon", "900"],
 			["icon", "901"],
+			["icon", "900"],
 			["location", "901"],
 		],
 		universeOnly: [
@@ -187,6 +188,15 @@ const READ_TRAP = {
 	read: () => {
 		throw new Error("Unexpected read");
 	},
+};
+
+/** Drivers whose every list or read throws. */
+const READ_TRAP_REGISTRY: DriverRegistry = {
+	badge: READ_TRAP,
+	developerProduct: READ_TRAP,
+	gamePass: READ_TRAP,
+	place: READ_TRAP,
+	universe: READ_TRAP,
 };
 
 function setUp(config: Config = CONFIG) {
@@ -289,7 +299,100 @@ describe("importItemsAsync adopt", () => {
 		expect(result.data.iconsWritten).toStrictEqual([".bedrock/assets/places/arena.png"]);
 		expect(files.get(".bedrock/assets/places/arena.png")).toStrictEqual(ARENA_ICON);
 		expect(configOf(files)).not.toHaveProperty("universe");
-		expect(live.universesHttp.requests).toBeEmpty();
+	});
+
+	it("should never adopt the start place icon with --kind place", async ({ expect }) => {
+		expect.hasAssertions();
+
+		const { files, options } = setUp();
+		const live = liveFixture({ ids: ["11", "12"], only: "placesOnly", universeId: "123" });
+		const result = await importItemsAsync({
+			...options,
+			adopt: "all",
+			kinds: ["place"],
+			registry: live.registry,
+		});
+		assert(result.success, JSON.stringify(result));
+
+		expect(result.data.adopted.map(({ key }) => key)).toStrictEqual(["arena", "lobby"]);
+		expect(result.data.adopted[1]!.fields.at(-1)).toStrictEqual({
+			field: "icon",
+			status: "startPlaceIcon",
+		});
+		expect(result.data.iconsWritten).toStrictEqual([".bedrock/assets/places/arena.png"]);
+		expect(configOf(files)).not.toHaveProperty("places.lobby.icon");
+		expect(configOf(files)).not.toHaveProperty("universe");
+	});
+
+	it("should offer only the places in the picker with --kind place", async ({ expect }) => {
+		expect.hasAssertions();
+
+		const { options } = setUp();
+		const live = liveFixture({ ids: ["11", "12"], only: "placesOnly", universeId: "123" });
+		const offered: Array<string> = [];
+		const result = await importItemsAsync({
+			...options,
+			choose: async (_items, ...[, adoptable]) => {
+				offered.push(...adoptable.map(({ key }) => key));
+				return { data: { selections: [], untrack: [] }, success: true };
+			},
+			kinds: ["place"],
+			linkRegistries: {
+				production: liveFixture({
+					ids: ["21", "22"],
+					only: "placesOnly",
+					universeId: "456",
+				}).registry,
+			},
+			registry: live.registry,
+		});
+		assert(result.success, JSON.stringify(result));
+
+		expect(offered).toStrictEqual(["arena", "lobby"]);
+	});
+
+	it("should not read the universe in the picker when kinds leave out the universe and places", async ({
+		expect,
+	}) => {
+		expect.hasAssertions();
+
+		const { options } = setUp();
+		const noBadges = {
+			...UNUSED_DRIVER,
+			list: async () => ({ data: new Map<never, never>(), success: true as const }),
+		};
+		const registry = { ...READ_TRAP_REGISTRY, badge: noBadges };
+		const result = await importItemsAsync({
+			...options,
+			choose: async () => ({ data: { selections: [], untrack: [] }, success: true }),
+			kinds: ["badge"],
+			linkRegistries: { production: registry },
+			registry,
+		});
+
+		expect(result.success).toBe(true);
+	});
+
+	it("should never adopt the icon of a start place selected by id", async ({ expect }) => {
+		expect.hasAssertions();
+
+		const { files, options } = setUp();
+		const live = liveFixture({ ids: ["11", "12"], only: "placesOnly", universeId: "123" });
+		const result = await importItemsAsync({
+			...options,
+			kinds: ["place"],
+			registry: live.registry,
+			selections: [{ kind: "place", robloxId: asRobloxAssetId("11") }],
+		});
+		assert(result.success, JSON.stringify(result));
+
+		expect(result.data.adopted.map(({ key }) => key)).toStrictEqual(["lobby"]);
+		expect(result.data.adopted[0]!.fields.at(-1)).toStrictEqual({
+			field: "icon",
+			status: "startPlaceIcon",
+		});
+		expect(result.data.iconsWritten).toBeEmpty();
+		expect(configOf(files)).not.toHaveProperty("places.lobby.icon");
 	});
 
 	it("should write an overlay icon only for an Environment whose live icon differs", async ({

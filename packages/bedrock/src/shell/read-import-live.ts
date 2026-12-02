@@ -47,8 +47,8 @@ export interface ReadLiveOptions {
 /**
  * Read the selected live items of one Environment: list each selected Kind
  * (every Kind with `listAll`), then read any selected item the list did not
- * hold. A Kind outside `kinds` is never read; the universe is read only for
- * the root place, so only when places are and `kinds` allows it.
+ * hold. A Kind outside `kinds` is never read, except the universe: it is
+ * read whenever a place is, so the start place is always known.
  *
  * @param registry - Read-capable Drivers of the Environment.
  * @param options - The items to import, and whether to list every Kind.
@@ -138,9 +138,9 @@ async function readKindAsync<K extends ImportItemKind>(
 }
 
 /**
- * Read the universe when places were listed, so the root place is known.
- * With `kinds` that leave out the universe it is not read, and no place is
- * marked root.
+ * Read the universe when places were listed, so the root place is known,
+ * even with `kinds` that leave out the universe. With no place listed, it
+ * is read only when wanted and `kinds` allows it.
  *
  * @param driver - The universe Driver.
  * @param read - The listed places and the universe to read.
@@ -159,9 +159,8 @@ async function readRootAsync(
 ): Promise<Result<Pick<ImportLive, "universe">, LiveCheckError>> {
 	if (
 		universeId === undefined ||
-		(universe !== true && places.size === 0) ||
 		driver.read === undefined ||
-		kinds?.includes("universe") === false
+		(places.size === 0 && (universe !== true || kinds?.includes("universe") === false))
 	) {
 		return { data: {}, success: true };
 	}

@@ -22,7 +22,13 @@ import type { BedrockState } from "../core/state.ts";
 import type { DriverRegistry } from "../ports/resource-driver.ts";
 import type { StatePort } from "../ports/state-port.ts";
 import { adoptIconsAsync, type AdoptTarget } from "./import-adopt-icons.ts";
-import { readSelections, redactedAdopts, splitAdopts, wantsUniverse } from "./import-adopt.ts";
+import {
+	adoptableOfKinds,
+	readSelections,
+	redactedAdopts,
+	splitAdopts,
+	wantsUniverse,
+} from "./import-adopt.ts";
 import { downloadIconsAsync, type IconFallback } from "./import-icons.ts";
 import { createEnvironmentStateReader } from "./read-environment-state.ts";
 import { type ImportLive, readLiveAsync } from "./read-import-live.ts";
@@ -92,7 +98,8 @@ export interface ImportItemsOptions {
 	readonly getEnv: (name: string) => string | undefined;
 	/**
 	 * The only Kinds read, in this Environment and the others; every Kind
-	 * when absent. A Kind left out is never read, so its scope is not needed.
+	 * when absent. A Kind left out is never read, so its scope is not needed,
+	 * except the universe: it is read with the places to find the start place.
 	 */
 	readonly kinds?: ReadonlyArray<ImportReadKind> | undefined;
 	/**
@@ -366,7 +373,7 @@ async function chooseAsync(
 		return options.choose(
 			items,
 			(selections) => planImport({ ...input, selections }).links,
-			adoptable,
+			adoptableOfKinds(adoptable, options.kinds),
 		);
 	}
 

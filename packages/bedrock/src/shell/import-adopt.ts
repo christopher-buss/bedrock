@@ -49,6 +49,20 @@ export function readSelections({
 }
 
 /**
+ * The adoptable items of the Kinds read.
+ *
+ * @param adoptable - Every adoptable item.
+ * @param kinds - The only Kinds read; every Kind when absent.
+ * @returns The items whose Kind is read.
+ */
+export function adoptableOfKinds(
+	adoptable: ReadonlyArray<AdoptItem>,
+	kinds: AdoptRequest["kinds"],
+): ReadonlyArray<AdoptItem> {
+	return adoptable.filter(({ kind }) => kinds === undefined || kinds.includes(kind));
+}
+
+/**
  * Split the named items into imports and adopts: a place the source
  * Environment declares is adopted, every other item is imported.
  *
@@ -102,7 +116,5 @@ function adoptTargets(
 		return adopt ?? [];
 	}
 
-	return adoptable
-		.filter(({ kind }) => kinds === undefined || kinds.includes(kind))
-		.map(({ kind, robloxId }) => ({ kind, robloxId }));
+	return adoptableOfKinds(adoptable, kinds).map(({ kind, robloxId }) => ({ kind, robloxId }));
 }
