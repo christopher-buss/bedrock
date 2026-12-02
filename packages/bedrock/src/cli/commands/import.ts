@@ -112,9 +112,8 @@ function parseErrorLine(err: ParseImportError, clack: ClackPort): void {
 	}
 
 	if (err.kind === "selectionOutsideKinds") {
-		const [kind] = err.received.split(":", 1);
 		clack.logError(
-			`--select "${err.received}" is a ${String(kind)}, which --kind ${err.kinds
+			`--select "${err.received}" is a ${KIND_FLAGS[err.selection.kind]}, which --kind ${err.kinds
 				.map((name) => KIND_FLAGS[name])
 				.join(", ")} leaves out.`,
 		);

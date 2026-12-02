@@ -245,6 +245,10 @@ describe(importCommand, () => {
 			{ ...SELECT, kind: "place,badge" },
 			'--select "game-pass:11" is a game-pass, which --kind place, badge leaves out.',
 		],
+		[
+			{ ...SELECT, kind: "place", select: "gamePass:11" },
+			'--select "gamePass:11" is a game-pass, which --kind place leaves out.',
+		],
 	] as const)(
 		"should refuse the flags %o before loading the project",
 		async ([raw, line], { expect }) => {

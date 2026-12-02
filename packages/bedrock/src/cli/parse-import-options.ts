@@ -43,6 +43,7 @@ export type ParseImportError =
 			readonly kind: "selectionOutsideKinds";
 			readonly kinds: ReadonlyArray<ImportReadKind>;
 			readonly received: string;
+			readonly selection: ImportSelection;
 	  };
 
 const RECOGNIZED_FLAGS: ReadonlySet<string> = new Set([
@@ -222,7 +223,7 @@ function parseSelections(
 
 		if (kinds !== undefined && !kinds.includes(selection.kind)) {
 			return {
-				err: { kind: "selectionOutsideKinds", kinds, received: value },
+				err: { kind: "selectionOutsideKinds", kinds, received: value, selection },
 				success: false,
 			};
 		}

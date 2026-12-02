@@ -178,7 +178,12 @@ describe(parseImportOptions, () => {
 				select: ["place:1", "game-pass:2"],
 				yes: true,
 			},
-			{ kind: "selectionOutsideKinds", kinds: ["place"], received: "game-pass:2" },
+			{
+				kind: "selectionOutsideKinds",
+				kinds: ["place"],
+				received: "game-pass:2",
+				selection: { kind: "gamePass", robloxId: "2" },
+			},
 		],
 	] as const)("should refuse the kinds %o", ([raw, err], { expect }) => {
 		expect.assertions(1);
