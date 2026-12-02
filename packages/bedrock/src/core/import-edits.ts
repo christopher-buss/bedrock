@@ -82,12 +82,12 @@ function entryFields(
 	}: { readonly live: ImportLive; readonly name: string; readonly prefix: string },
 	icon: ImportIcon | undefined,
 ): EditFields {
+	const iconField = icon === undefined ? {} : { icon: { "en-us": icon.path } };
 	if (live.kind === "place") {
-		return placeEntryFields(live, prefix);
+		return { ...placeEntryFields(live, prefix), ...iconField };
 	}
 
 	const named = { name, description: live.description ?? "" };
-	const iconField = icon === undefined ? {} : { icon: { "en-us": icon.path } };
 	if (live.kind === "badge") {
 		return { ...named, ...(live.enabled === false ? { enabled: false } : {}), ...iconField };
 	}

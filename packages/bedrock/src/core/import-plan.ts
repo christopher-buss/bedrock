@@ -313,9 +313,10 @@ function onlyHereRefusal(
 
 function iconOf(
 	live: ImportLive,
-	{ key, kind }: Pick<ImportItem, "key" | "kind">,
+	{ key, kind, root }: Pick<ImportItem, "key" | "kind" | "root">,
 ): ImportItem["icon"] {
-	const assetId = storedIcon(live);
+	// The start place's icon is the experience icon, never the place's own.
+	const assetId = root === true ? undefined : storedIcon(live);
 	return assetId === undefined ? undefined : { assetId, path: importIconPath(kind, key) };
 }
 
@@ -340,7 +341,7 @@ function itemsOf(input: ImportPlanInput, kind: ImportItemKind): ReadonlyArray<Li
 		const item = {
 			key,
 			name,
-			icon: iconOf(liveItem, { key, kind }),
+			icon: iconOf(liveItem, { key, kind, ...rootMark(input, { kind, robloxId }) }),
 			kind,
 			robloxId,
 			...redactionMark(input.config, input.environment),

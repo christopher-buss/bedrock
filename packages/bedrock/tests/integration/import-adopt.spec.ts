@@ -231,6 +231,121 @@ function configOf(files: ReadonlyMap<string, string | Uint8Array>): Config {
 	return parsed as unknown as Config;
 }
 
+describe("importItemsAsync untracked places", () => {
+	it("should download an untracked place's icon to .bedrock/assets/places/<key>.png, and no icon for the start place", async ({
+		expect,
+	}) => {
+		expect.hasAssertions();
+
+		const config = {
+			...CONFIG,
+			environments: {
+				dev: { label: "dev", universe: { universeId: "123" } },
+				production: { label: "prod", universe: { universeId: "456" } },
+			},
+			places: {},
+		} satisfies Config;
+		const { files, options } = setUp(config);
+		const development = liveFixture({
+			ids: ["11", "12"],
+			only: "placesOnly",
+			universeId: "123",
+		});
+		const production = liveFixture({
+			ids: ["21", "22"],
+			only: "placesOnly",
+			universeId: "456",
+		});
+		const result = await importItemsAsync({
+			...options,
+			choose: async () => {
+				return {
+					data: {
+						selections: [
+							{
+								kind: "place",
+								links: { production: asRobloxAssetId("21") },
+								robloxId: asRobloxAssetId("11"),
+							},
+							{
+								kind: "place",
+								links: { production: asRobloxAssetId("22") },
+								robloxId: asRobloxAssetId("12"),
+							},
+						],
+						untrack: [],
+					},
+					success: true,
+				};
+			},
+			kinds: ["place"],
+			linkRegistries: { production: production.registry },
+			registry: development.registry,
+		});
+		assert(result.success, JSON.stringify(result));
+
+		expect(result.data.refused).toBeEmpty();
+		expect(result.data.iconsWritten).toStrictEqual([".bedrock/assets/places/arena.png"]);
+		expect(files.get(".bedrock/assets/places/arena.png")).toStrictEqual(ARENA_ICON);
+		expect(configOf(files)).toMatchObject({
+			places: { arena: { icon: { "en-us": ".bedrock/assets/places/arena.png" } } },
+		});
+		expect(configOf(files)).not.toHaveProperty("places.lobby.icon");
+	});
+
+	it("should refuse an untracked place whose icon path already holds a file", async ({
+		expect,
+	}) => {
+		expect.hasAssertions();
+
+		const config = {
+			...CONFIG,
+			environments: {
+				dev: { label: "dev", universe: { universeId: "123" } },
+				production: { label: "prod", universe: { universeId: "456" } },
+			},
+			places: {},
+		} satisfies Config;
+		const { files, options } = setUp(config);
+		files.set(".bedrock/assets/places/arena.png", new Uint8Array([1]));
+		const development = liveFixture({
+			ids: ["11", "12"],
+			only: "placesOnly",
+			universeId: "123",
+		});
+		const production = liveFixture({
+			ids: ["21", "22"],
+			only: "placesOnly",
+			universeId: "456",
+		});
+		const result = await importItemsAsync({
+			...options,
+			choose: async () => {
+				return {
+					data: {
+						selections: [
+							{
+								kind: "place",
+								links: { production: asRobloxAssetId("22") },
+								robloxId: asRobloxAssetId("12"),
+							},
+						],
+						untrack: [],
+					},
+					success: true,
+				};
+			},
+			kinds: ["place"],
+			linkRegistries: { production: production.registry },
+			registry: development.registry,
+		});
+		assert(result.success, JSON.stringify(result));
+
+		expect(result.data.refused).toMatchObject([{ reason: "iconFileExists", robloxId: "12" }]);
+		expect(files.get(".bedrock/assets/places/arena.png")).toStrictEqual(new Uint8Array([1]));
+	});
+});
+
 describe("importItemsAsync adopt", () => {
 	it("should write universe.icon and the place icon with their files under .bedrock/assets, reading no other Kind", async ({
 		expect,

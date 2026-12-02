@@ -1,6 +1,5 @@
 import type { OpenCloudError } from "@bedrock-rbx/ocale";
 
-import type { ImportKind } from "../core/import-current.ts";
 import { importIconPath } from "../core/import-key.ts";
 import type {
 	ImportIcon,
@@ -140,7 +139,7 @@ function downloadTargets(
 	return targets;
 }
 
-async function downloadKindAsync<K extends ImportKind>(
+async function downloadKindAsync<K extends ImportItemKind>(
 	options: IconWriter,
 	{
 		driver,
@@ -210,6 +209,12 @@ async function downloadAllAsync(
 			driver: registry.gamePass,
 			kind: "gamePass",
 			live: live.gamePass,
+			targets,
+		})),
+		...(await downloadKindAsync(options, {
+			driver: registry.place,
+			kind: "place",
+			live: live.place,
 			targets,
 		})),
 	]);
