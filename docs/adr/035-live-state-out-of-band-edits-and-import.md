@@ -205,7 +205,14 @@ writes only the fields that config leaves unmanaged:
 - Universe: `displayName`, `visibility`, the console, desktop, mobile, tablet
   and VR `enabled` flags, `voiceChatEnabled`, `privateServerPriceRobux`, the
   seven social links, and `icon`.
-- Place: `displayName`, `description`, `serverSize` and `icon`.
+- Place: `displayName`, `description`, `serverSize` and `icon`. Import does not
+  adopt the start place's `icon`: Roblox shows the experience icon there, so it
+  goes to `universe.icon`.
+
+A place that only one Environment's overlay declares gets its fields on that
+overlay, because a root place entry needs a `placeId` in every Environment.
+Import does not adopt a redaction placeholder as a real value, and it does not
+adopt fields of a place that the same import untracks.
 
 Import never changes a field that config declares, because config still owns
 every managed field. Writing an unmanaged field takes ownership of a value

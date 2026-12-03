@@ -329,10 +329,11 @@ To adopt the universe and every place without the picker, add `--yes`:
 pnpm bedrock import --yes --kind universe,place
 ```
 
-To adopt one place, name it with `--select`, which needs `--yes`:
+To adopt one place, name it with `--select`, which needs `--yes`. Replace
+`1234567890` with the ID of your place:
 
 ```sh
-pnpm bedrock import --yes --select place:<id>
+pnpm bedrock import --yes --select place:1234567890
 ```
 
 Import writes only fields that your config omits and never changes a declared
