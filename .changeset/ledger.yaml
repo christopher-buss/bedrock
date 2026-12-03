@@ -148,6 +148,11 @@
     - sour-spiders-kick
     - thick-pears-join
     - young-dogs-trade
+"@bedrock-rbx/core@0.5.3":
+  dir: packages/bedrock
+  intents:
+    - import-adopts-unmanaged-fields
+    - import-reads-chosen-kinds
 "@bedrock-rbx/ocale@0.1.5":
   dir: packages/open-cloud
   intents:
@@ -283,3 +288,7 @@
   intents:
     - renovate-pr-1067
     - renovate-pr-1068
+"@bedrock-rbx/state-s3@0.5.3":
+  dir: packages/state-s3
+  intents:
+    - renovate-pr-1121

@@ -1,5 +1,16 @@
 # @bedrock-rbx/core
 
+## 0.5.3
+
+### Patch Changes
+
+- `bedrock import` adopts the unmanaged fields of the tracked universe and places, such as icons set on the Creator Hub, and saves downloaded icons under `.bedrock/assets/`.
+
+- `bedrock import` takes `--kind <kinds>` (comma-separated: `game-pass`, `developer-product`, `badge`, `place`, `universe`) and then reads only those kinds, in the source Environment and in the other Environments it links to, so an API key needs only their scopes. Without `universe`, `place` does not read the universe, so the picker does not mark the root place. When a live read is refused for a missing scope, `import`, `diff` and `deploy` now name the scope and where to grant it, and `import` points to `--kind`.
+
+- Updated dependencies:
+  - @bedrock-rbx/ocale@0.5.3
+
 ## 0.5.2
 
 ### Patch Changes
