@@ -229,8 +229,8 @@ implementation.
 
 - `packages/open-cloud/src/internal/http/rate-limit-queue.ts` — `RateLimitQueue`
   class; per-API-key instances created lazily inside each service client.
-- Rate limit constants (`requestsPerSecond`, `requestsPerMinute`) are defined
-  per client from Roblox documentation.
+- Each operation declares an `OperationLimit` (`maxPerSecond`, and optionally
+  `burstCapacity`) in its `operations.ts`, from the limits Roblox documents.
 - `executeWithRetry` is a private method on each service client. `shouldRetry`
   checks both the error type and the operation-specific `retryableStatuses`.
 - Create methods hardcode `retryableStatuses: [429]` at the method level. Read,
