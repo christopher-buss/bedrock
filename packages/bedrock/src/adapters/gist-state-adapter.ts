@@ -375,7 +375,8 @@ async function mapWriteFailureAsync(failure: HttpFailure): Promise<Result<void, 
 /**
  * A gist PATCH changes only the files it names, so a write for one environment
  * cannot corrupt a sibling's file. PATCH also creates a file with a new name;
- * GitHub does not document this, and the fallback is a read-modify-write.
+ * GitHub does not document this. If GitHub stops doing it, a new file write
+ * fails, and this function must change to a read-modify-write.
  *
  * @param ctx - Adapter context with the gist ID, token and fetch.
  * @param state - State to write to the environment's file.
