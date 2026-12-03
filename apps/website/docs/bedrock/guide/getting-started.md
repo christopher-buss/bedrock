@@ -59,7 +59,9 @@ archive downloaded from the
 by this repository's release workflow, run:
 
 ```sh
-gh attestation verify bedrock-<version>-<platform>.zip --repo christopher-buss/bedrock
+gh attestation verify bedrock-<version>-<platform>.zip \
+  --repo christopher-buss/bedrock \
+  --signer-workflow christopher-buss/bedrock/.github/workflows/release-binaries.yaml
 ```
 
 ## Write a config
