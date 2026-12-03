@@ -453,6 +453,33 @@ export function environmentPlaceholders(
 	return placeholders({ name: names[kind], override, priced });
 }
 
+/**
+ * The effective redaction of one place, from its Environment overlay entry,
+ * its root entry and its Environment's own `redacted` setting, most
+ * specific first.
+ *
+ * @param environmentLevel - The Environment's `redacted` setting.
+ * @param entry - The `redacted` field of the place's overlay and root entry.
+ * @returns The effective override, or `undefined` when the place is not
+ *   redacted.
+ */
+export function placeOverride(
+	environmentLevel: EnvironmentLevel,
+	{
+		overlay,
+		root,
+	}: {
+		readonly overlay: RedactionLayer<RedactedPlaceOverride>;
+		readonly root: RedactionLayer<RedactedPlaceOverride>;
+	},
+): RedactedPlaceOverride | undefined {
+	return resolveEffectiveOverride<RedactedPlaceOverride>([
+		overlay,
+		root,
+		pickEnvironmentFields(environmentLevel, PLACE_ENV_FIELDS),
+	]);
+}
+
 function pickEnvironmentFields<Field extends keyof RedactedEnvironmentOverride>(
 	environmentLevel: EnvironmentLevel,
 	fields: ReadonlyArray<Field>,

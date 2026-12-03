@@ -116,6 +116,11 @@ export interface ConfigSyntax {
 	 */
 	readonly paste: (text: string, member: EditMember) => string;
 	/**
+	 * Text between pasted members, when it is not a newline alone: JSON
+	 * members end with no comma, so the separator holds one.
+	 */
+	readonly pasteSeparator?: string;
+	/**
 	 * Replace an object with new fields.
 	 * @returns The edited file text.
 	 */

@@ -922,5 +922,56 @@ describe(editConfigText, () => {
 				},
 			]);
 		});
+
+		it("should separate YAML paste members with a newline alone", ({ expect }) => {
+			expect.assertions(1);
+
+			const edit: ConfigEdit = {
+				collection: "universe",
+				fields: { displayName: "Arena", vrEnabled: false },
+				kind: "addFields",
+			};
+			const result = editConfigText({
+				edits: [edit],
+				fileName: "bedrock.config.yaml",
+				text: "universe:\n  displayName: Old\n",
+			});
+
+			expect(result.outcomes).toStrictEqual([
+				{
+					edit,
+					paste: { path: ["universe"], text: "displayName: Arena\nvrEnabled: false" },
+					reason: "conflict",
+					status: "notSafe",
+				},
+			]);
+		});
+
+		it("should separate JSON paste members with commas", ({ expect }) => {
+			expect.assertions(1);
+
+			const edit: ConfigEdit = {
+				collection: "universe",
+				fields: { displayName: "Arena", vrEnabled: false },
+				kind: "addFields",
+			};
+			const result = editConfigText({
+				edits: [edit],
+				fileName: "bedrock.config.json",
+				text: '{"universe": {"displayName": "Old"}}',
+			});
+
+			expect(result.outcomes).toStrictEqual([
+				{
+					edit,
+					paste: {
+						path: ["universe"],
+						text: '"displayName": "Arena",\n"vrEnabled": false',
+					},
+					reason: "conflict",
+					status: "notSafe",
+				},
+			]);
+		});
 	});
 });

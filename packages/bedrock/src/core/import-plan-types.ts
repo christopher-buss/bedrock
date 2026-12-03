@@ -260,7 +260,8 @@ export type ImportRefusalReason =
 	| "onlyOneEnvironment"
 	| "placeholder"
 	| "placeNotLinked"
-	| "tracked";
+	| "tracked"
+	| "untracked";
 
 /**
  * A selected item that cannot be imported.

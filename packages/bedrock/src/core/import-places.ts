@@ -58,6 +58,18 @@ export function rootPlaceIds(live: LiveSnapshot): ReadonlySet<RobloxAssetId> {
 }
 
 /**
+ * Whether a root place entry exists to hold adopted fields. A place that
+ * only its Environment's overlay declares has none: a root entry needs a
+ * `placeId` in every Environment.
+ *
+ * @param root - The root entry of the place, if any.
+ * @returns `true` when the root entry exists and is not retired.
+ */
+export function isRootEntry(root: object | undefined): boolean {
+	return root !== undefined && !("retired" in root);
+}
+
+/**
  * Place IDs an Environment's overlay declares, with the Key of each.
  *
  * @param config - Config holding the overlays.

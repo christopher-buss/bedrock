@@ -1,18 +1,19 @@
 import type { RobloxAssetId } from "../types/ids.ts";
 import type { AddFieldsEdit, ConfigEdit, EditValue } from "./config-editor/edit-config.ts";
 import { environmentPrefix, withoutPrefix } from "./environment-prefix.ts";
+import { notLive, untrackedRefusal, withIconOutcome } from "./import-adopt-selection.ts";
 import { importIconPath } from "./import-key.ts";
-import { declaredPlaceIds, rootPlaceIds } from "./import-places.ts";
+import { declaredPlaceIds, isRootEntry, rootPlaceIds } from "./import-places.ts";
 import type {
 	AdoptField,
 	AdoptIcon,
 	AdoptItem,
-	AdoptSelection,
 	ImportPlanInput,
 	ImportRefusal,
 } from "./import-plan-types.ts";
 import { redactionMark } from "./import-redaction.ts";
 import type { ResourceLiveState } from "./live-state.ts";
+import { placeOverride } from "./redact-resources.ts";
 import { SOCIAL_LINK_FIELDS } from "./resources.ts";
 
 /** Fields an entry already declares, root first, then the overlay. */
@@ -86,6 +87,12 @@ export function planAdopt(
 			continue;
 		}
 
+		const untracked = untrackedRefusal(input, selection);
+		if (untracked !== undefined) {
+			refused.push(untracked);
+			continue;
+		}
+
 		const item = withIconOutcome(found, selection.icon);
 		adopted.push(item);
 		edits.push(...adoptEdits(item));
@@ -111,16 +118,9 @@ function iconPlan({ declared, iconId, paths, redacted }: AdoptSource): AdoptIcon
 
 function sourceOf(
 	{ config, environment }: ImportPlanInput,
-	parts: Pick<AdoptSource, "declared" | "iconId" | "paths">,
+	parts: Pick<AdoptSource, "declared" | "iconId" | "paths" | "placeholders" | "redacted">,
 ): AdoptSource {
-	const redacted = config.environments[environment]?.redacted;
-	const placeholders =
-		typeof redacted === "object"
-			? { description: redacted.description, displayName: redacted.displayName }
-			: {};
-	const prefix = environmentPrefix(config, environment);
-	const marked = redactionMark(config, environment).redacted === true;
-	return { ...parts, environment, placeholders, prefix, redacted: marked };
+	return { ...parts, environment, prefix: environmentPrefix(config, environment) };
 }
 
 function fieldsOf(entry: object | undefined): Readonly<Record<string, unknown>> {
@@ -129,6 +129,7 @@ function fieldsOf(entry: object | undefined): Readonly<Record<string, unknown>> 
 
 function universeSource(input: ImportPlanInput, live: ResourceLiveState<"universe">): AdoptSource {
 	const { config, environment } = input;
+	const redacted = config.environments[environment]?.redacted;
 	return sourceOf(input, {
 		declared: {
 			overlay: fieldsOf(config.environments[environment]?.universe),
@@ -139,6 +140,11 @@ function universeSource(input: ImportPlanInput, live: ResourceLiveState<"univers
 			overlay: `.bedrock/assets/${environment}/universe.png`,
 			root: ".bedrock/assets/universe.png",
 		},
+		placeholders:
+			typeof redacted === "object"
+				? { description: redacted.description, displayName: redacted.displayName }
+				: {},
+		redacted: redactionMark(config, environment).redacted === true,
 	});
 }
 
@@ -166,12 +172,12 @@ function textField(
 		live,
 	}: { readonly field: "description" | "displayName"; readonly live: string | undefined },
 ): AdoptField {
+	const value = field === "displayName" ? withoutPrefix(live ?? "", source.prefix) : live;
 	const placeholder = source.placeholders[field];
-	if (placeholder !== undefined && live === placeholder && !isDeclared(source.declared, field)) {
+	if (placeholder !== undefined && value === placeholder && !isDeclared(source.declared, field)) {
 		return { field, status: "placeholder" };
 	}
 
-	const value = field === "displayName" ? withoutPrefix(live ?? "", source.prefix) : live;
 	return valueField(source, { field, value });
 }
 
@@ -248,17 +254,41 @@ function placeSource(
 	{ key, live }: { readonly key: string; readonly live: ResourceLiveState<"place"> },
 ): AdoptSource {
 	const { config, environment } = input;
+	const overlay = config.environments[environment]?.places?.[key];
+	const root = config.places?.[key];
+	const override = placeOverride(config.environments[environment]?.redacted, {
+		overlay: overlay?.redacted,
+		root: root?.redacted,
+	});
+	const overlayPath = `.bedrock/assets/${environment}/places/${key}.png`;
 	return sourceOf(input, {
-		declared: {
-			overlay: fieldsOf(config.environments[environment]?.places?.[key]),
-			root: fieldsOf(config.places?.[key]),
-		},
+		declared: { overlay: fieldsOf(overlay), root: fieldsOf(root) },
 		iconId: live.outputs.iconAssetIds?.["en-us"],
 		paths: {
-			overlay: `.bedrock/assets/${environment}/places/${key}.png`,
-			root: importIconPath("place", key),
+			overlay: overlayPath,
+			root: isRootEntry(root) ? importIconPath("place", key) : overlayPath,
 		},
+		placeholders: {
+			description: override?.description,
+			displayName: override?.displayName,
+		},
+		redacted: override !== undefined,
 	});
+}
+
+/**
+ * Write each adopted field of an overlay-only place to its Environment's
+ * overlay.
+ *
+ * @param fields - The planned fields.
+ * @param environment - The source Environment.
+ * @returns The fields, each adopted one aimed at the overlay.
+ */
+function onOverlay(
+	fields: ReadonlyArray<AdoptField>,
+	environment: string,
+): ReadonlyArray<AdoptField> {
+	return fields.map((field) => (field.status === "adopt" ? { ...field, environment } : field));
 }
 
 function placeItem(
@@ -273,24 +303,26 @@ function placeItem(
 		readonly robloxId: RobloxAssetId;
 	},
 ): AdoptItem {
-	const { config, environment } = input;
 	const source = placeSource(input, { key, live });
 	const isStart = rootPlaceIds(input.live).has(robloxId);
 	const icon = isStart ? undefined : iconPlan(source);
 	const startIcon =
 		isStart && source.iconId !== undefined && !isDeclared(source.declared, "icon");
+	const fields: ReadonlyArray<AdoptField> = [
+		textField(source, { field: "displayName", live: live.displayName }),
+		textField(source, { field: "description", live: live.description }),
+		valueField(source, { field: "serverSize", value: live.serverSize }),
+		startIcon ? { field: "icon", status: "startPlaceIcon" } : iconField(source, icon),
+	];
 	return {
 		key,
 		name: live.displayName ?? "",
-		fields: [
-			textField(source, { field: "displayName", live: live.displayName }),
-			textField(source, { field: "description", live: live.description }),
-			valueField(source, { field: "serverSize", value: live.serverSize }),
-			startIcon ? { field: "icon", status: "startPlaceIcon" } : iconField(source, icon),
-		],
+		fields: isRootEntry(input.config.places?.[key])
+			? fields
+			: onOverlay(fields, input.environment),
 		icon,
 		kind: "place",
-		...redactionMark(config, environment),
+		...(source.redacted ? { redacted: true } : {}),
 		robloxId,
 	};
 }
@@ -300,30 +332,6 @@ function placeItems(input: ImportPlanInput): ReadonlyArray<AdoptItem> {
 		const live = input.live.place?.get(robloxId);
 		return live === undefined ? [] : [placeItem(input, { key, live, robloxId })];
 	});
-}
-
-function notLive(environment: string, { kind, robloxId }: AdoptSelection): ImportRefusal {
-	const text =
-		kind === "universe"
-			? `is not the live universe of "${environment}".`
-			: `is not a live place that "${environment}" declares.`;
-	return { kind, message: `${kind} ${robloxId} ${text}`, reason: "notLive", robloxId };
-}
-
-function withIconOutcome(item: AdoptItem, icon: AdoptSelection["icon"]): AdoptItem {
-	if (icon === undefined || icon === "write") {
-		return item;
-	}
-
-	const status = icon === "same" ? "sameIcon" : "notDownloaded";
-	return {
-		...item,
-		fields: item.fields.map((field) => {
-			return field.field === "icon" && field.status === "adopt"
-				? { field: "icon", status }
-				: field;
-		}),
-	};
 }
 
 function adoptEdits(item: AdoptItem): ReadonlyArray<AddFieldsEdit> {

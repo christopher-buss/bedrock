@@ -218,6 +218,7 @@ const UNSUPPORTED_SYNTAX: ConfigSyntax = {
 const LUAU_SYNTAX: ConfigSyntax = {
 	...UNSUPPORTED_SYNTAX,
 	paste: (text, member) => pasteMember(member, { style: LUAU_STYLE, text }),
+	pasteSeparator: "\n",
 };
 
 const SYNTAXES: Readonly<Record<string, ConfigSyntax>> = {
@@ -268,7 +269,10 @@ function pasteText(edit: ConfigEdit, { change, syntax, text }: Context): PasteTe
 	}
 
 	const members = Object.entries(change.value).map((member) => syntax.paste(text, member));
-	return { path: [...change.path, change.key], text: members.join("\n") };
+	return {
+		path: [...change.path, change.key],
+		text: members.join(syntax.pasteSeparator ?? "\n"),
+	};
 }
 
 function syntaxFor(fileName: string): ConfigSyntax {

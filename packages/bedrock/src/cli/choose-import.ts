@@ -59,13 +59,27 @@ export async function chooseImportAsync(
 
 	const { adopt, picked } = picks.data;
 
-	const untrack = items.filter((item) => item.trackedBy !== undefined && !picked.includes(item));
+	const untrack = untrackedOf(items, picked);
 	const fresh = picked.filter(({ trackedBy }) => trackedBy === undefined);
 	if (fresh.length === 0 && untrack.length === 0 && adopt.length === 0) {
 		return { data: NOTHING, success: true };
 	}
 
 	return confirmChoiceAsync({ ...inputs, planLinks }, { adopt, fresh, untrack });
+}
+
+/**
+ * The tracked items the first screen cleared.
+ *
+ * @param items - Every live item.
+ * @param picked - The items left selected.
+ * @returns The items to untrack.
+ */
+function untrackedOf(
+	items: ReadonlyArray<ImportItem>,
+	picked: ReadonlyArray<ImportItem>,
+): ReadonlyArray<ImportItem> {
+	return items.filter((item) => item.trackedBy !== undefined && !picked.includes(item));
 }
 
 async function pickAsync(
@@ -86,10 +100,12 @@ async function pickAsync(
 		return picked;
 	}
 
+	const untrack = untrackedOf(items, picked.data);
+	const kept = offered.filter(({ kind, robloxId }) => {
+		return untrack.every((item) => item.kind !== kind || item.robloxId !== robloxId);
+	});
 	const adopt =
-		offered.length === 0
-			? { data: [], success: true as const }
-			: await port.promptAdopt(offered);
+		kept.length === 0 ? { data: [], success: true as const } : await port.promptAdopt(kept);
 	if (!adopt.success) {
 		return adopt;
 	}

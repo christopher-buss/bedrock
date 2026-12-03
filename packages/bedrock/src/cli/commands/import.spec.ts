@@ -710,6 +710,46 @@ describe(importCommand, () => {
 		]);
 	});
 
+	it("should not offer to adopt a tracked place that the first screen clears", async ({
+		expect,
+	}) => {
+		expect.assertions(2);
+
+		const tracked = item("place", { id: "21", key: "arena", trackedBy: "arena" });
+		const arena: AdoptItem = {
+			...DECLARED_PLACE,
+			key: "arena",
+			fields: [{ field: "serverSize", status: "adopt", value: 30 }],
+			robloxId: tracked.robloxId,
+		};
+		const pass = item("gamePass", { id: "22", key: "pass", trackedBy: "pass" });
+		const lobby: AdoptItem = { ...arena, key: "lobby", robloxId: pass.robloxId };
+		const hub: AdoptItem = { ...arena, key: "hub", robloxId: asRobloxAssetId("23") };
+		const prompts = fakeImportPromptPort();
+		vi.mocked(prompts.promptItems).mockResolvedValueOnce(ok([]));
+		vi.mocked(prompts.promptAdopt).mockResolvedValueOnce(ok([UNIVERSE_ADOPT]));
+		vi.mocked(prompts.confirmImport).mockResolvedValueOnce(ok(undefined));
+		const picked = pickingImport([tracked, pass], {
+			adoptable: [UNIVERSE_ADOPT, arena, lobby, hub],
+		});
+
+		await importCommand(
+			makeDependencies({ importItems: picked.importItems, importPromptPort: prompts }),
+		)({ environment: "production" });
+
+		expect(prompts.promptAdopt).toHaveBeenCalledExactlyOnceWith([UNIVERSE_ADOPT, lobby, hub]);
+		expect(picked.choices).toStrictEqual([
+			ok({
+				adopt: [{ kind: "universe", robloxId: UNIVERSE_ADOPT.robloxId }],
+				selections: [],
+				untrack: [
+					{ kind: "place", robloxId: tracked.robloxId },
+					{ kind: "gamePass", robloxId: pass.robloxId },
+				],
+			}),
+		]);
+	});
+
 	it("should confirm nothing when no item and no resource to adopt is picked", async ({
 		expect,
 	}) => {

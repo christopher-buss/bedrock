@@ -598,6 +598,218 @@ describe("planImport adopt", () => {
 			]);
 		});
 
+		it("should refuse a placeholder display name behind the Environment prefix", ({
+			expect,
+		}) => {
+			expect.assertions(1);
+
+			const plan = planImport({
+				adopt: [{ kind: "place", robloxId: ARENA }],
+				config: {
+					...DECLARED_PLACES,
+					environments: {
+						...DECLARED_PLACES.environments,
+						dev: {
+							...DECLARED_PLACES.environments["dev"],
+							redacted: { displayName: "Hidden" },
+						},
+					},
+				},
+				environment: "dev",
+				live: snapshot(liveUniverse(), [["12", livePlace("[DEV] Hidden")]]),
+			});
+
+			expect(plan.adopted[0]!.fields[0]).toStrictEqual({
+				field: "displayName",
+				status: "placeholder",
+			});
+		});
+
+		it("should refuse the placeholders of the place's own redaction and keep its icon", ({
+			expect,
+		}) => {
+			expect.assertions(3);
+
+			const plan = planImport({
+				adopt: [{ kind: "place", robloxId: ARENA }],
+				config: {
+					...DECLARED_PLACES,
+					environments: {
+						...DECLARED_PLACES.environments,
+						dev: {
+							label: "dev",
+							places: {
+								arena: { placeId: ARENA, redacted: { displayName: "Masked" } },
+								lobby: { placeId: LOBBY },
+							},
+						},
+					},
+					places: {
+						arena: { redacted: { description: "Hush." }, serverSize: 10 },
+						lobby: { displayName: "Lobby" },
+					},
+				},
+				environment: "dev",
+				live: snapshot(liveUniverse(), [
+					["12", livePlace("[DEV] Masked", { description: "Hush." })],
+				]),
+			});
+
+			expect(plan.adopted[0]!.fields).toStrictEqual([
+				{ field: "displayName", status: "placeholder" },
+				{ field: "description", status: "placeholder" },
+				{ field: "serverSize", status: "declared" },
+				{ field: "icon", status: "placeholder" },
+			]);
+			expect(plan.adopted[0]!.redacted).toBeTrue();
+			expect(plan.edits).toBeEmpty();
+		});
+
+		it("should adopt a name equal to the placeholder when the place's overlay turns redaction off", ({
+			expect,
+		}) => {
+			expect.assertions(2);
+
+			const plan = planImport({
+				adopt: [{ kind: "place", robloxId: ARENA }],
+				config: {
+					...DECLARED_PLACES,
+					environments: {
+						...DECLARED_PLACES.environments,
+						dev: {
+							label: "dev",
+							places: { arena: { placeId: ARENA, redacted: false } },
+							redacted: { displayName: "Hidden" },
+						},
+					},
+				},
+				environment: "dev",
+				live: snapshot(liveUniverse(), [["12", livePlace("[DEV] Hidden")]]),
+			});
+
+			expect(plan.adopted[0]!.fields[0]).toStrictEqual({
+				field: "displayName",
+				status: "adopt",
+				value: "Hidden",
+			});
+			expect(plan.adopted[0]).not.toHaveProperty("redacted");
+		});
+
+		it.for([
+			["no root entry", {}],
+			["a retired root entry", { places: { arena: { retired: "untrack" } } }],
+		] as const)(
+			"should write the fields of a place with %s to its Environment's overlay",
+			([, root], { expect }) => {
+				expect.assertions(2);
+
+				const plan = planImport({
+					adopt: [{ kind: "place", robloxId: ARENA }],
+					config: {
+						...CONFIG,
+						environments: {
+							dev: {
+								label: "dev",
+								places: { arena: { placeId: ARENA, serverSize: 8 } },
+							},
+							production: { label: "prod" },
+						},
+						...root,
+					},
+					environment: "dev",
+					live: snapshot(liveUniverse(), [["12", livePlace("[DEV] Arena")]]),
+				});
+
+				expect(plan.edits).toStrictEqual([
+					{
+						key: "arena",
+						collection: "places",
+						environment: "dev",
+						fields: {
+							description: "A place.",
+							displayName: "Arena",
+							icon: { "en-us": ".bedrock/assets/dev/places/arena.png" },
+						},
+						kind: "addFields",
+					},
+				]);
+				expect(plan.adopted[0]!.fields[2]).toStrictEqual({
+					field: "serverSize",
+					status: "declared",
+				});
+			},
+		);
+
+		it("should report no live description, not a placeholder, when redaction sets none", ({
+			expect,
+		}) => {
+			expect.assertions(1);
+
+			const plan = planImport({
+				adopt: [{ kind: "place", robloxId: ARENA }],
+				config: {
+					...DECLARED_PLACES,
+					environments: {
+						...DECLARED_PLACES.environments,
+						dev: { ...DECLARED_PLACES.environments["dev"], redacted: true },
+					},
+				},
+				environment: "dev",
+				live: snapshot(liveUniverse(), [
+					["12", livePlace("[DEV] Arena", { description: undefined })],
+				]),
+			});
+
+			expect(plan.adopted[0]!.fields[1]).toStrictEqual({
+				field: "description",
+				status: "noLiveValue",
+			});
+		});
+
+		it("should refuse to adopt fields of a place the same import stops tracking", ({
+			expect,
+		}) => {
+			expect.assertions(2);
+
+			const plan = planImport({
+				adopt: [{ kind: "place", robloxId: ARENA }],
+				config: DECLARED_PLACES,
+				environment: "dev",
+				live: snapshot(liveUniverse(), [["12", livePlace("[DEV] Arena")]]),
+				untrack: [{ kind: "place", robloxId: ARENA }],
+			});
+
+			expect(plan.edits).not.toContainEqual(expect.objectContaining({ kind: "addFields" }));
+			expect(plan.refused).toStrictEqual([
+				{
+					kind: "place",
+					message: "place 12 is untracked by this import, so it adopts no fields.",
+					reason: "untracked",
+					robloxId: ARENA,
+				},
+			]);
+		});
+
+		it("should adopt a place when the import stops tracking only other items", ({ expect }) => {
+			expect.assertions(2);
+
+			const plan = planImport({
+				adopt: [{ kind: "place", robloxId: ARENA }],
+				config: DECLARED_PLACES,
+				environment: "dev",
+				live: snapshot(liveUniverse(), [["12", livePlace("[DEV] Arena")]]),
+				untrack: [
+					{ kind: "gamePass", robloxId: ARENA },
+					{ kind: "place", robloxId: LOBBY },
+				],
+			});
+
+			expect(plan.refused).toBeEmpty();
+			expect(plan.edits).toContainEqual(
+				expect.objectContaining({ key: "arena", kind: "addFields" }),
+			);
+		});
+
 		it("should list no universe when the universe was not read", ({ expect }) => {
 			expect.assertions(1);
 

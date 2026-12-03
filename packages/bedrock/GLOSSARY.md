@@ -150,10 +150,11 @@ changes a declared field (see **Field adoption**). Downloaded icons go to
 `.bedrock/assets/`. The opposite of **Untrack**. _Avoid_: attach, claim,
 discover
 
-**Field adoption**: **Import** writing the unmanaged fields of the tracked
-universe or a tracked place into config, from its **Live state**. It never
-changes a declared field. Distinct from **Adoption**, which supplies a
-`universeId` or `placeId`. _Avoid_: sync, pull
+**Field adoption**: **Import** writing the eligible unmanaged fields of the
+tracked universe or a tracked place into config, from its **Live state**. It
+never changes a declared field. The start place's icon is not eligible: it is
+the universe icon. Distinct from **Adoption**, which supplies a `universeId` or
+`placeId`. _Avoid_: sync, pull
 
 **Untrack**: End management of a **Resource** by dropping its **State** entry
 without touching the live item. _Avoid_: delete, remove, retire
