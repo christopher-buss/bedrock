@@ -169,7 +169,6 @@ cases.
 
 ## References
 
-- [Open Cloud Package Design Plan](../plans/2025-12-13-open-cloud-package-design.md)
 - [Node.js 21: Stable fetch()](https://nodejs.org/en/blog/announcements/v21-release-announce)
 - [WHATWG Fetch Standard](https://fetch.spec.whatwg.org/)
 - [WHATWG Encoding Standard (TextEncoder)](https://encoding.spec.whatwg.org/)

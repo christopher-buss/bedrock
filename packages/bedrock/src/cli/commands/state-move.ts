@@ -53,6 +53,10 @@ interface ResolvedStateMove {
  * The destination is named entirely in flags, so a move runs the same way
  * with a terminal and without one.
  *
+ * The source always comes from the config and is never prompted for, so a
+ * move cannot copy from a store the project does not use. This is its own
+ * command, not part of `migrate`: a move has no foreign format to convert.
+ *
  * @param deps - Dependency overrides; missing slots are default-constructed
  *   from real implementations.
  * @returns An async sade action that returns once `deps.exit` was invoked.

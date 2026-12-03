@@ -30,7 +30,9 @@ branded `ResourceKey` type. _Avoid_: id, name, slug, handle
 product that sets regional prices from the item's default price and, on eligible
 games, runs price tests. A per-item on/off setting; unrelated to **Managed
 field**. _Avoid_: regional pricing (its retired predecessor), price optimization
-(one part of it)
+(one part of it). Items that Open Cloud creates without the setting start with
+it off (observed 2026-10-23), although the Roblox docs say new items are
+enrolled by default
 
 **Visibility**: An experience's public/private classification, declared as
 `"public"` or `"private"`; separate from publishing place content, join

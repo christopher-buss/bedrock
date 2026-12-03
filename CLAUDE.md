@@ -367,7 +367,6 @@ amendment recalibrating the bar.
 | ----------------- | --------------------------------- |
 | `README.md`       | Project introduction, quick start |
 | `docs/adr/`       | Why decisions were made           |
-| `docs/plans/`     | How features are implemented      |
 | `docs/templates/` | Reusable document templates       |
 
 ## Agent skills

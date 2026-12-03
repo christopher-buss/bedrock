@@ -1,3 +1,6 @@
+// tsgo and tsc report an overload failure in different places (tsgo names the
+// property, tsc names the call), so negative cases check the authored `state`
+// type instead of putting `@ts-expect-error` on a `defineConfig` call.
 import { type } from "arktype";
 import { describe, expectTypeOf, it } from "vitest";
 

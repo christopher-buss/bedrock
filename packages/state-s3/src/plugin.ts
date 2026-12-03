@@ -99,6 +99,8 @@ export default s3StatePlugin;
  * expect(config.state?.backend).toBe("s3");
  * ```
  */
+// `as const satisfies` fails under isolatedDeclarations (TS9010/TS9013), so the
+// annotation carries the tuple type.
 // eslint-disable-next-line flawless/no-redundant-type-annotation -- isolatedDeclarations requires the annotation on an exported alias
 export const bedrockS3Plugin: BedrockPlugin<
 	readonly [StateBackendDeclaration<S3StateConfig, "s3">]

@@ -250,6 +250,33 @@ This is a wire-contract change for hand-written configs that previously set both
 fields. Pre-1.0 and unpublished, so the schema breaks the combination outright
 with no compatibility shim; no codemod ships.
 
+### 2026-10-23 — `none` turns a field off in any config layer
+
+An environment overlay could not turn off a field it inherits from the root:
+`price: undefined` kept the root price, because the overlay merge skips nullish
+values. Bedrock now accepts `none` (written `"$none"` in YAML, JSON and Luau)
+where Roblox has a real "off" state, and rejects a `null` or `undefined` in a
+resource section with a load error. An absent key keeps its old meaning: inherit
+in an overlay, the kind default at the root.
+
+Rejected: let a declared `undefined` win the merge and convert every YAML/JSON
+`null` to `undefined`.
+
+- The formats disagree. TS writes `undefined`, YAML/JSON write `null`, and Luau
+  cannot write the clear at all, because a table drops a `nil` key.
+- c12 merges `extends` layers with `defu`, which skips nullish keys. A `null`
+  over an extended value reaches validation as the extended value. A custom c12
+  `merger` does not help: `defu` skips nullish values before it calls the
+  merger. Bedrock therefore scans each raw layer before the merge.
+- `undefined` gets a second meaning. `price: cond ? 100 : undefined` in an
+  overlay would clear the price instead of inheriting it.
+- A global `null` rewrite also changes plugin `state` fragments.
+
+Rejected: an absent `price` that leaves the sale state alone. It needs a third
+internal price state (unmanaged, off, number) through flatten, diff and request
+generation, and it has no meaning at creation, where Bedrock must send some
+`isForSale` value. An absent `price` stays off sale, as in Mantle.
+
 ## Related Decisions
 
 - ADR-017 — Product Framing: establishes the programmatic-primary,

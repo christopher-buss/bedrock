@@ -8,6 +8,9 @@ minimumReleaseAgeExclude:
 
 minimumReleaseAgeExcludePrune: true
 
+# better-typescript-lib replaces the TypeScript stdlib (for example, JSON.parse
+# returns JSONValue, not any). libReplacement finds the @typescript/lib-*
+# packages only when pnpm hoists them.
 publicHoistPattern:
   - "@typescript/*"
 
