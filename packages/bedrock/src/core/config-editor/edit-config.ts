@@ -102,7 +102,7 @@ export interface UntrackEdit {
  * entry when it is absent. Refused when the entry already sets one of the
  * fields; the paste text then holds the fields for the entry itself.
  *
- * @since unreleased
+ * @since 0.5.3
  */
 export interface AddFieldsEdit {
 	/** Key of the place entry; absent for the universe block. */

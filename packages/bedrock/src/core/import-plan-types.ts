@@ -77,14 +77,14 @@ export interface ImportTarget {
 /**
  * Kind of a tracked resource whose unmanaged fields an import can adopt.
  *
- * @since unreleased
+ * @since 0.5.3
  */
 export type AdoptKind = "place" | "universe";
 
 /**
  * A tracked universe or place whose unmanaged fields to adopt.
  *
- * @since unreleased
+ * @since 0.5.3
  */
 export interface AdoptSelection {
 	/**
@@ -102,7 +102,7 @@ export interface AdoptSelection {
 /**
  * A universe or place whose unmanaged fields to adopt.
  *
- * @since unreleased
+ * @since 0.5.3
  */
 export type AdoptTarget = Pick<AdoptSelection, "kind" | "robloxId">;
 
@@ -119,7 +119,7 @@ export type AdoptTarget = Pick<AdoptSelection, "kind" | "robloxId">;
  *   is adopted as the universe's `icon`.
  * - `unspecified`: Roblox reports the visibility as unspecified.
  *
- * @since unreleased
+ * @since 0.5.3
  */
 export type AdoptFieldStatus =
 	| "adopt"
@@ -134,7 +134,7 @@ export type AdoptFieldStatus =
 /**
  * One field of an adopted resource.
  *
- * @since unreleased
+ * @since 0.5.3
  */
 export type AdoptField =
 	| {
@@ -160,7 +160,7 @@ export type AdoptField =
 /**
  * The live icon an adopt downloads.
  *
- * @since unreleased
+ * @since 0.5.3
  */
 export interface AdoptIcon {
 	/** Roblox asset ID of the live icon. */
@@ -178,7 +178,7 @@ export interface AdoptIcon {
  * A tracked universe or place of the source Environment, with what an
  * adopt of its unmanaged fields writes.
  *
- * @since unreleased
+ * @since 0.5.3
  */
 export interface AdoptItem {
 	/** Key of the place entry, or `universe`. */
