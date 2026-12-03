@@ -195,3 +195,30 @@ Decision item 6 is unchanged. The `iconBaseline: "accept-local-file"` fallback
 now covers an icon that cannot be downloaded for another reason: a deleted,
 archived or moderated asset, or a scope Roblox stops granting. These cases were
 not probed.
+
+## Amendment: 2026-12-02, import adopts unmanaged fields of the universe and places
+
+Decision item 5 let `bedrock import` select only untracked items. Import can now
+also select the tracked universe and the tracked places (#1126). For them it
+writes only the fields that config leaves unmanaged:
+
+- Universe: `displayName`, `visibility`, the console, desktop, mobile, tablet
+  and VR `enabled` flags, `voiceChatEnabled`, `privateServerPriceRobux`, the
+  seven social links, and `icon`.
+- Place: `displayName`, `description`, `serverSize` and `icon`. Import does not
+  adopt the start place's `icon`: Roblox shows the experience icon there, so it
+  goes to `universe.icon`.
+
+A place that only one Environment's overlay declares gets its fields on that
+overlay, because a root place entry needs a `placeId` in every Environment.
+Import does not adopt a redaction placeholder as a real value, and it does not
+adopt fields of a place that the same import untracks.
+
+Import never changes a field that config declares, because config still owns
+every managed field. Writing an unmanaged field takes ownership of a value
+bedrock never owned; it does not override config.
+
+Icons follow decision item 6. Import writes the root file. When the live icon
+bytes of another Environment differ from that file, import writes an icon
+overlay on that Environment. Icon downloads now go to `.bedrock/assets/`, which
+the project must commit.

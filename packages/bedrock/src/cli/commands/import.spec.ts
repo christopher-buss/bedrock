@@ -8,7 +8,7 @@ import { fakeClackPort } from "#tests/helpers/clack";
 import { fakeImportPromptPort } from "#tests/helpers/import-prompt-port";
 import type { ConfigError } from "../../core/config-error.ts";
 import type { ImportLink } from "../../core/import-links.ts";
-import type { ImportItem } from "../../core/import-plan-types.ts";
+import type { AdoptItem, ImportItem } from "../../core/import-plan-types.ts";
 import { EMPTY_PLUGIN_REGISTRY } from "../../core/plugin-registry.ts";
 import type { Config } from "../../core/schema.ts";
 import type {
@@ -36,9 +36,11 @@ const PASS_ID = asRobloxAssetId("11");
 const SELECT = { environment: "production", select: "game-pass:11", yes: true };
 
 const EMPTY_OUTCOME: ImportItemsOutcome = {
+	adopted: [],
 	configWritten: false,
 	edits: [],
 	iconFallbacks: [],
+	iconsWritten: [],
 	links: [],
 	redacted: [],
 	refused: [],
@@ -103,27 +105,59 @@ function ok<T>(data: T): { readonly data: T; readonly success: true } {
  * chose.
  *
  * @param items - The live items the picker shows.
- * @param links - The links the planner offers for the picked Keys.
+ * @param offered - The links the planner offers for the picked Keys, and
+ *   the universe and places that can adopt fields.
  * @returns The fake and the recorded choices.
  */
 function pickingImport(
 	items: ReadonlyArray<ImportItem> = ITEMS,
-	links: ReadonlyArray<ImportLink> = [],
+	{
+		adoptable = [],
+		links = [],
+	}: {
+		readonly adoptable?: ReadonlyArray<AdoptItem>;
+		readonly links?: ReadonlyArray<ImportLink>;
+	} = {},
 ) {
 	const choices: Array<Result<ImportChoice, ImportCancelled>> = [];
 	const importItems = vi.fn<ImportItemsFunc>(async (options) => {
-		const choice = await options.choose!(items, (selections) => {
-			return links.filter((link) => {
-				return selections.some(({ key, kind, robloxId }) => {
-					return key === link.key && kind === link.kind && robloxId === link.robloxId;
+		const choice = await options.choose!(
+			items,
+			(selections) => {
+				return links.filter((link) => {
+					return selections.some(({ key, kind, robloxId }) => {
+						return key === link.key && kind === link.kind && robloxId === link.robloxId;
+					});
 				});
-			});
-		});
+			},
+			adoptable,
+		);
 		choices.push(choice);
 		return choice.success ? ok(EMPTY_OUTCOME) : choice;
 	});
 	return { choices, importItems };
 }
+
+const UNIVERSE_ADOPT: AdoptItem = {
+	key: "universe",
+	name: "Arena Wars",
+	fields: [
+		{ field: "displayName", status: "adopt", value: "Arena Wars" },
+		{ field: "vrEnabled", status: "declared" },
+	],
+	icon: undefined,
+	kind: "universe",
+	robloxId: asRobloxAssetId("1"),
+};
+
+const DECLARED_PLACE: AdoptItem = {
+	key: "start",
+	name: "Start",
+	fields: [{ field: "serverSize", status: "declared" }],
+	icon: undefined,
+	kind: "place",
+	robloxId: asRobloxAssetId("12"),
+};
 
 function makeDependencies(overrides: Partial<ProgDependencies> = {}): ProgDependencies {
 	return {
@@ -170,6 +204,27 @@ describe(importCommand, () => {
 		expect(dependencies.exit).toHaveBeenCalledExactlyOnceWith(0);
 	});
 
+	it("should pass the injected file check and file reader to the import", async ({ expect }) => {
+		expect.assertions(2);
+
+		async function fileExists(): Promise<boolean> {
+			return true;
+		}
+
+		async function readFile(): Promise<Uint8Array> {
+			return new Uint8Array([1]);
+		}
+
+		const dependencies = makeDependencies({ fileExists, readFile });
+
+		await importCommand(dependencies)(SELECT);
+
+		const [options] = vi.mocked(dependencies.importItems!).mock.calls[0]!;
+
+		expect(options.fileExists).toBe(fileExists);
+		expect(options.readFile).toBe(readFile);
+	});
+
 	it("should report unread States, icons to supply, text to paste and refusals, then exit 1", async ({
 		expect,
 	}) => {
@@ -203,6 +258,7 @@ describe(importCommand, () => {
 							robloxId: PASS_ID,
 						},
 					],
+					iconsWritten: [".bedrock/assets/badges/first-win.png"],
 					refused: [
 						{
 							kind: "badge",
@@ -223,6 +279,7 @@ describe(importCommand, () => {
 		expect(dependencies.clack!.logSuccess).not.toHaveBeenCalled();
 		expect(vi.mocked(dependencies.clack!.logMessage).mock.calls.flat()).toStrictEqual([
 			'The State of "staging" could not be read, so an item it tracks is not detected.',
+			"Wrote the icon file .bedrock/assets/badges/first-win.png.",
 			"'vip': the stored icon could not be downloaded. Put the icon file at assets/passes/vip.png; the entry declares iconBaseline: \"accept-local-file\".",
 			expect.stringContaining("Error: download failed"),
 			"Paste this into the top level in the config file:\npasses: {}",
@@ -235,7 +292,15 @@ describe(importCommand, () => {
 	it.for([
 		[{ environment: "production", select: "game-pass:11" }, "--select needs --yes"],
 		[{ environment: "production", yes: true }, "missing required flag --select"],
-		[{ ...SELECT, select: "universe:1" }, '--select "universe:1" is not <kind>:<id>'],
+		[
+			{ ...SELECT, select: "universe:x" },
+			'--select "universe:x" is not <kind>:<id>; the kind is game-pass, developer-product, badge, place or universe',
+		],
+		[{ environment: "production", select: "universe:1" }, "--select needs --yes"],
+		[
+			{ environment: "production", kind: "game-pass", yes: true },
+			"missing required flag --select",
+		],
 		[{ ...SELECT, env: "production" }, "unknown flag '--env'"],
 		[
 			{ ...SELECT, kind: "pass" },
@@ -266,6 +331,120 @@ describe(importCommand, () => {
 			expect(dependencies.exit).toHaveBeenCalledExactlyOnceWith(1);
 		},
 	);
+
+	it.for([
+		[
+			"adopt every resource for --kind universe,place without --select",
+			{ environment: "production", kind: "universe,place", yes: true },
+			{ adopt: "all", kinds: ["universe", "place"], selections: [] },
+		],
+		[
+			"adopt every place for --kind game-pass,place without --select",
+			{ environment: "production", kind: "game-pass,place", yes: true },
+			{ adopt: "all", kinds: ["gamePass", "place"] },
+		],
+		[
+			"adopt the universe for --kind universe without --select",
+			{ environment: "production", kind: "universe", yes: true },
+			{ adopt: "all", kinds: ["universe"] },
+		],
+		[
+			"adopt the universe named by --select",
+			{ environment: "production", select: "universe:1", yes: true },
+			{ adopt: [{ kind: "universe", robloxId: "1" }], selections: [] },
+		],
+		[
+			"adopt nothing for --select of an item",
+			SELECT,
+			{ adopt: [], selections: [{ kind: "gamePass", robloxId: "11" }] },
+		],
+	] as const)("should %s", async ([, raw, expected], { expect }) => {
+		expect.assertions(2);
+
+		const dependencies = makeDependencies();
+
+		await importCommand(dependencies)(raw);
+
+		expect(vi.mocked(dependencies.importItems!).mock.calls[0]![0]).toMatchObject(expected);
+		expect(dependencies.exit).toHaveBeenCalledExactlyOnceWith(0);
+	});
+
+	it("should report what each adopted resource writes and leaves", async ({ expect }) => {
+		expect.assertions(1);
+
+		const dependencies = makeDependencies({
+			importItems: fakeImport({
+				data: {
+					adopted: [
+						{
+							key: "universe",
+							name: "Arena Wars",
+							fields: [
+								{ field: "displayName", status: "adopt", value: "Arena Wars" },
+								{ field: "visibility", status: "unspecified" },
+								{ field: "vrEnabled", status: "declared" },
+								{ field: "consoleEnabled", status: "declared" },
+								{ field: "discordSocialLink", status: "noLiveValue" },
+								{ field: "icon", status: "adopt", value: { "en-us": "u.png" } },
+							],
+							icon: undefined,
+							kind: "universe",
+							robloxId: asRobloxAssetId("1"),
+						},
+						{
+							key: "lobby",
+							name: "Lobby",
+							fields: [
+								{ field: "displayName", status: "placeholder" },
+								{ field: "icon", status: "startPlaceIcon" },
+							],
+							icon: undefined,
+							kind: "place",
+							robloxId: asRobloxAssetId("2"),
+						},
+						{
+							key: "arena",
+							name: "Arena",
+							fields: [
+								{ field: "description", status: "noLiveValue" },
+								{ field: "icon", status: "sameIcon" },
+							],
+							icon: undefined,
+							kind: "place",
+							robloxId: asRobloxAssetId("3"),
+						},
+						{
+							key: "shop",
+							name: "Shop",
+							fields: [{ field: "icon", status: "notDownloaded" }],
+							icon: undefined,
+							kind: "place",
+							robloxId: asRobloxAssetId("4"),
+						},
+					],
+				},
+				success: true,
+			}),
+		});
+
+		await importCommand(dependencies)({
+			environment: "production",
+			kind: "universe,place",
+			yes: true,
+		});
+
+		expect(vi.mocked(dependencies.clack!.logMessage).mock.calls.flat()).toStrictEqual([
+			"universe: adopted displayName, icon.",
+			"universe: already declared, so unchanged: vrEnabled, consoleEnabled.",
+			"universe: no live value, so nothing written: discordSocialLink.",
+			"universe: Roblox reports the visibility as unspecified, so it was skipped.",
+			'place:lobby: the live value is the redaction placeholder of "production", so it was not written: displayName.',
+			"place:lobby: the icon of the start place is the experience icon; adopt it as universe.icon.",
+			"place:arena: no live value, so nothing written: description.",
+			"place:arena: the live icon matches the root icon file, so no overlay icon was written.",
+			"place:shop: the live icon could not be downloaded, so it was not written.",
+		]);
+	});
 
 	it("should open with the command name and close with its success", async ({ expect }) => {
 		expect.assertions(3);
@@ -500,18 +679,114 @@ describe(importCommand, () => {
 		expect(picked.choices).toStrictEqual([ok({ selections: [], untrack: [] })]);
 	});
 
-	it.for(["promptItems", "promptKeysToEdit", "promptKey", "confirmImport"] as const)(
+	it("should offer only resources with fields to adopt and return the adopted ones", async ({
+		expect,
+	}) => {
+		expect.assertions(3);
+
+		const prompts = fakeImportPromptPort();
+		vi.mocked(prompts.promptAdopt).mockResolvedValueOnce(ok([UNIVERSE_ADOPT]));
+		vi.mocked(prompts.confirmImport).mockResolvedValueOnce(ok(undefined));
+		const picked = pickingImport([], { adoptable: [UNIVERSE_ADOPT, DECLARED_PLACE] });
+
+		await importCommand(
+			makeDependencies({ importItems: picked.importItems, importPromptPort: prompts }),
+		)({ environment: "production" });
+
+		expect(prompts.promptAdopt).toHaveBeenCalledExactlyOnceWith([UNIVERSE_ADOPT]);
+		expect(prompts.confirmImport).toHaveBeenCalledExactlyOnceWith({
+			adopt: [UNIVERSE_ADOPT],
+			environment: "production",
+			imports: [],
+			links: [],
+			untrack: [],
+		});
+		expect(picked.choices).toStrictEqual([
+			ok({
+				adopt: [{ kind: "universe", robloxId: UNIVERSE_ADOPT.robloxId }],
+				selections: [],
+				untrack: [],
+			}),
+		]);
+	});
+
+	it("should not offer to adopt a tracked place that the first screen clears", async ({
+		expect,
+	}) => {
+		expect.assertions(2);
+
+		const tracked = item("place", { id: "21", key: "arena", trackedBy: "arena" });
+		const arena: AdoptItem = {
+			...DECLARED_PLACE,
+			key: "arena",
+			fields: [{ field: "serverSize", status: "adopt", value: 30 }],
+			robloxId: tracked.robloxId,
+		};
+		const pass = item("gamePass", { id: "22", key: "pass", trackedBy: "pass" });
+		const lobby: AdoptItem = { ...arena, key: "lobby", robloxId: pass.robloxId };
+		const hub: AdoptItem = { ...arena, key: "hub", robloxId: asRobloxAssetId("23") };
+		const prompts = fakeImportPromptPort();
+		vi.mocked(prompts.promptItems).mockResolvedValueOnce(ok([]));
+		vi.mocked(prompts.promptAdopt).mockResolvedValueOnce(ok([UNIVERSE_ADOPT]));
+		vi.mocked(prompts.confirmImport).mockResolvedValueOnce(ok(undefined));
+		const picked = pickingImport([tracked, pass], {
+			adoptable: [UNIVERSE_ADOPT, arena, lobby, hub],
+		});
+
+		await importCommand(
+			makeDependencies({ importItems: picked.importItems, importPromptPort: prompts }),
+		)({ environment: "production" });
+
+		expect(prompts.promptAdopt).toHaveBeenCalledExactlyOnceWith([UNIVERSE_ADOPT, lobby, hub]);
+		expect(picked.choices).toStrictEqual([
+			ok({
+				adopt: [{ kind: "universe", robloxId: UNIVERSE_ADOPT.robloxId }],
+				selections: [],
+				untrack: [
+					{ kind: "place", robloxId: tracked.robloxId },
+					{ kind: "gamePass", robloxId: pass.robloxId },
+				],
+			}),
+		]);
+	});
+
+	it("should confirm nothing when no item and no resource to adopt is picked", async ({
+		expect,
+	}) => {
+		expect.assertions(3);
+
+		const prompts = fakeImportPromptPort();
+		vi.mocked(prompts.promptAdopt).mockResolvedValueOnce(ok([]));
+		const picked = pickingImport([], { adoptable: [UNIVERSE_ADOPT] });
+
+		await importCommand(
+			makeDependencies({ importItems: picked.importItems, importPromptPort: prompts }),
+		)({ environment: "production" });
+
+		expect(prompts.promptItems).not.toHaveBeenCalled();
+		expect(prompts.confirmImport).not.toHaveBeenCalled();
+		expect(picked.choices).toStrictEqual([ok({ selections: [], untrack: [] })]);
+	});
+
+	it.for([
+		"promptItems",
+		"promptAdopt",
+		"promptKeysToEdit",
+		"promptKey",
+		"confirmImport",
+	] as const)(
 		"should write nothing and exit 1 when %s is cancelled",
 		async (screen, { expect }) => {
 			expect.assertions(4);
 
 			const prompts = fakeImportPromptPort();
 			vi.mocked(prompts.promptItems).mockResolvedValueOnce(ok([VIP]));
+			vi.mocked(prompts.promptAdopt).mockResolvedValueOnce(ok([]));
 			vi.mocked(prompts.promptKeysToEdit).mockResolvedValueOnce(ok([VIP]));
 			vi.mocked(prompts.promptKey).mockResolvedValueOnce(ok("vip"));
 			vi.mocked(prompts.confirmImport).mockResolvedValueOnce(ok(undefined));
 			vi.mocked(prompts[screen]).mockReset().mockResolvedValueOnce(CANCELLED);
-			const picked = pickingImport();
+			const picked = pickingImport(ITEMS, { adoptable: [UNIVERSE_ADOPT] });
 			const dependencies = makeDependencies({
 				importItems: picked.importItems,
 				importPromptPort: prompts,
@@ -580,7 +855,7 @@ describe(importCommand, () => {
 			.mockResolvedValueOnce(ok(asRobloxAssetId("98")))
 			.mockResolvedValueOnce(ok(undefined));
 		vi.mocked(prompts.confirmImport).mockResolvedValueOnce(ok(undefined));
-		const picked = pickingImport([VIP, COINS], links);
+		const picked = pickingImport([VIP, COINS], { links });
 
 		await importCommand(
 			makeDependencies({ importItems: picked.importItems, importPromptPort: prompts }),
@@ -648,7 +923,7 @@ describe(importCommand, () => {
 			vi.mocked(port.promptItems).mockResolvedValueOnce(ok([VIP]));
 			vi.mocked(port.promptKeysToEdit).mockResolvedValueOnce(ok([]));
 			vi.mocked(port.confirmImport).mockResolvedValueOnce(ok(undefined));
-			const picked = pickingImport([VIP], links);
+			const picked = pickingImport([VIP], { links });
 			await importCommand(
 				makeDependencies({ importItems: picked.importItems, importPromptPort: port }),
 			)({ environment: "production" });
@@ -779,7 +1054,7 @@ describe(importCommand, () => {
 		vi.mocked(prompts.promptKeysToEdit).mockResolvedValueOnce(ok([]));
 		vi.mocked(prompts.promptLinksToEdit).mockResolvedValueOnce(ok([]));
 		vi.mocked(prompts.confirmImport).mockResolvedValueOnce(ok(undefined));
-		const picked = pickingImport([COINS, pass14, pass13], [link]);
+		const picked = pickingImport([COINS, pass14, pass13], { links: [link] });
 
 		await importCommand(
 			makeDependencies({ importItems: picked.importItems, importPromptPort: prompts }),

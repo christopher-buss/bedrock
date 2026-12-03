@@ -87,6 +87,11 @@ export interface ProgDeps {
 	 */
 	readonly fetch?: StateBackendFetch;
 	/**
+	 * File-check seam used by `import` so an icon download overwrites no
+	 * file; defaults to `node:fs/promises.stat`.
+	 */
+	readonly fileExists?: (path: string) => Promise<boolean>;
+	/**
 	 * Takes an environment's hold away; defaults to the public
 	 * `forceReleaseStateLockAsync`.
 	 */
@@ -161,6 +166,11 @@ export interface ProgDeps {
 	 * public `publish`.
 	 */
 	readonly publish?: typeof defaultPublish;
+	/**
+	 * File-read seam used by `import` to compare a root icon file with a
+	 * live icon; defaults to `node:fs/promises.readFile`.
+	 */
+	readonly readFile?: (path: string) => Promise<Uint8Array>;
 	/**
 	 * File-read seam used by `setup` for files that may be absent; defaults
 	 * to `node:fs/promises.readFile` in UTF-8, resolving `undefined` for a
@@ -299,9 +309,12 @@ export function createProg(deps: ProgDeps = {}): Sade {
  */
 function registerImportCommand(prog: Sade, deps: ProgDeps): void {
 	prog.command("import")
-		.describe("Import live game passes, developer products and badges into config")
+		.describe("Import live items into config and adopt unmanaged universe and place fields")
 		.option("--environment", "Environment to import from")
-		.option("--select", "Item to import, as <kind>:<id> (repeat for multiple)")
+		.option(
+			"--select",
+			"Item to import or universe or place to adopt, as <kind>:<id> (repeat for multiple)",
+		)
 		.option("--kind", `Only read these kinds, comma-separated: ${KIND_NAMES.join(", ")}`)
 		.option(
 			"--link",

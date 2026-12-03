@@ -11,12 +11,18 @@ import {
 } from "../../shell/import-items.ts";
 import type { LoadedProject } from "../../shell/load-config.ts";
 import { loadProjectAsync as defaultLoadProject } from "../../shell/load-config.ts";
+import { adoptLines } from "../adopt-report.ts";
 import { chooseImportAsync, type ChooseImportInputs } from "../choose-import.ts";
 import { createClackPort } from "../clack-port.ts";
 import { buildEnvironmentReader } from "../credential-environment-overrides.ts";
 import { createDefaultImportPromptPort, redactionWarning } from "../default-import-prompt-port.ts";
 import { EXIT_ERROR, EXIT_OK } from "../exit-codes.ts";
-import { nodeReadTextFileAsync, nodeWriteFileAsync } from "../fs-seams.ts";
+import {
+	nodeFileExistsAsync,
+	nodeReadFileAsync,
+	nodeReadTextFileAsync,
+	nodeWriteFileAsync,
+} from "../fs-seams.ts";
 import type { ImportPromptPort } from "../import-prompt-port.ts";
 import type { ProgDeps } from "../index.ts";
 import {
@@ -47,9 +53,11 @@ const CANCELLED = "cancelled";
 interface ResolvedImport {
 	readonly clack: ClackPort;
 	readonly exit: (code: number) => void;
+	readonly fileExists: (path: string) => Promise<boolean>;
 	readonly importItems: typeof importItemsAsync;
 	readonly loadProject: typeof defaultLoadProject;
 	readonly promptPort: ImportPromptPort;
+	readonly readFile: (path: string) => Promise<Uint8Array>;
 	readonly readTextFile: (path: string) => Promise<string>;
 	readonly writeFile: (path: string, contents: string | Uint8Array) => Promise<void>;
 }
@@ -82,9 +90,11 @@ export function importCommand(
 	const resolved: ResolvedImport = {
 		clack: deps.clack ?? createClackPort(),
 		exit: deps.exit ?? ((code) => process.exit(code)),
+		fileExists: deps.fileExists ?? nodeFileExistsAsync,
 		importItems: deps.importItems ?? importItemsAsync,
 		loadProject: deps.loadProject ?? defaultLoadProject,
 		promptPort: deps.importPromptPort ?? createDefaultImportPromptPort(),
+		readFile: deps.readFile ?? nodeReadFileAsync,
 		readTextFile: deps.readTextFile ?? nodeReadTextFileAsync,
 		writeFile: nodeWriteFileAsync,
 	};
@@ -113,7 +123,7 @@ function parseErrorLine(err: ParseImportError, clack: ClackPort): void {
 
 	if (err.kind === "invalidSelection") {
 		clack.logError(
-			`--select "${err.received}" is not <kind>:<id>; the kind is game-pass, developer-product, badge or place, and the id is digits.`,
+			`--select "${err.received}" is not <kind>:<id>; the kind is game-pass, developer-product, badge, place or universe, and the id is digits.`,
 		);
 		return;
 	}
@@ -131,20 +141,22 @@ function checkOptions(
 		return undefined;
 	}
 
-	const { link, selections, yes } = parsed.data;
+	const { adopt, kinds, link, selections, yes } = parsed.data;
 	if (!yes && link !== undefined) {
 		clack.logError("--link needs --yes; the picker asks for each link instead.");
 		return undefined;
 	}
 
-	if (!yes && selections.length > 0) {
+	const named = selections.length + adopt.length;
+	if (!yes && named > 0) {
 		clack.logError(
 			"--select needs --yes; without both, bedrock import shows a picker of the live items.",
 		);
 		return undefined;
 	}
 
-	if (yes && selections.length === 0) {
+	const adoptsAll = kinds?.some((kind) => kind === "place" || kind === "universe") === true;
+	if (yes && named === 0 && !adoptsAll) {
 		renderParseError({ flag: "select", kind: "missingRequired" }, clack);
 		return undefined;
 	}
@@ -178,16 +190,27 @@ function renderUnreadStates(outcome: ImportItemsOutcome, clack: RenderPort): voi
 	}
 }
 
-function renderOutcome(
-	outcome: ImportItemsOutcome,
-	{ clack, environment, file }: OutcomeTarget,
-): void {
-	renderUnreadStates(outcome, clack);
+function renderIcons(outcome: ImportItemsOutcome, clack: RenderPort): void {
+	for (const path of outcome.iconsWritten) {
+		clack.logMessage(`Wrote the icon file ${path}.`);
+	}
+
 	for (const fallback of outcome.iconFallbacks) {
 		clack.logMessage(
 			`'${fallback.key}': the stored icon could not be downloaded. Put the icon file at ${fallback.path}; the entry declares iconBaseline: "accept-local-file".`,
 		);
 		renderVerbose(fallback.cause, clack);
+	}
+}
+
+function renderOutcome(
+	outcome: ImportItemsOutcome,
+	{ clack, environment, file }: OutcomeTarget,
+): void {
+	renderUnreadStates(outcome, clack);
+	renderIcons(outcome, clack);
+	for (const line of adoptLines(outcome.adopted, environment)) {
+		clack.logMessage(line);
 	}
 
 	for (const edit of outcome.edits) {
@@ -216,7 +239,9 @@ function renderOutcome(
 }
 
 function chooserOf(picker: ChooseImportInputs): NonNullable<ImportItemsOptions["choose"]> {
-	return async (items, planLinks) => chooseImportAsync(picker, { items, planLinks });
+	return async (...[items, planLinks, adoptable]) => {
+		return chooseImportAsync(picker, { adoptable, items, planLinks });
+	};
 }
 
 function renderImportError(
@@ -238,17 +263,20 @@ async function importAsync(
 	{ loaded, resolved }: { readonly loaded: LoadedProject; readonly resolved: ResolvedImport },
 ): Promise<number | typeof CANCELLED> {
 	const clack = withVerbosity(resolved.clack, options.verbose);
-	const { environment, selections, yes } = options;
-	const picker = { clack, environment, port: resolved.promptPort };
+	const { adopt, environment, selections, yes } = options;
 	const imported = await resolved.importItems({
-		...(yes ? {} : { choose: chooserOf(picker) }),
+		...(yes
+			? { adopt: adopt.length === 0 && selections.length === 0 ? ("all" as const) : adopt }
+			: { choose: chooserOf({ clack, environment, port: resolved.promptPort }) }),
 		config: loaded.config,
 		configFile: loaded.sourceFile,
 		environment,
+		fileExists: resolved.fileExists,
 		getEnv: buildEnvironmentReader(options),
 		kinds: options.kinds,
 		link: options.link,
 		plugins: loaded.plugins,
+		readFile: resolved.readFile,
 		readTextFile: resolved.readTextFile,
 		selections,
 		writeFile: resolved.writeFile,

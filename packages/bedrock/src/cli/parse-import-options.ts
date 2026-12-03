@@ -2,7 +2,7 @@ import type { Result } from "@bedrock-rbx/ocale";
 
 import process from "node:process";
 
-import type { ImportItemKind, ImportReadKind, ImportSelection } from "../core/import-plan-types.ts";
+import type { AdoptTarget, ImportReadKind, ImportSelection } from "../core/import-plan-types.ts";
 import { isRobloxAssetId } from "../types/ids.ts";
 import {
 	type CommonOptions,
@@ -16,6 +16,8 @@ export interface ImportOptions extends Pick<
 	CommonOptions,
 	"apiKey" | "configFile" | "githubToken"
 > {
+	/** The universes named by `--select universe:<id>`, to adopt. */
+	readonly adopt: ReadonlyArray<AdoptTarget>;
 	/** The Environment whose live items are imported. */
 	readonly environment: string;
 	/** The Kinds named by `--kind`; `undefined` reads every Kind. */
@@ -42,8 +44,14 @@ export type ParseImportError =
 			readonly kind: "selectionOutsideKinds";
 			readonly kinds: ReadonlyArray<ImportReadKind>;
 			readonly received: string;
-			readonly selection: ImportSelection;
+			readonly selection: NamedItem;
 	  };
+
+/** An item `--select` names: a Kind an import reads, and a Roblox ID. */
+interface NamedItem {
+	readonly kind: ImportReadKind;
+	readonly robloxId: ImportSelection["robloxId"];
+}
 
 const RECOGNIZED_FLAGS: ReadonlySet<string> = new Set([
 	"--",
@@ -86,10 +94,6 @@ const READ_KINDS: ReadonlyMap<string, ImportReadKind> = new Map([
 	...KIND_SPELLINGS,
 	...KIND_SPELLINGS.map(([, kind]) => [kind, kind] as const),
 ]);
-
-const KINDS: ReadonlyMap<string, ImportItemKind> = new Map(
-	[...READ_KINDS].filter((entry): entry is [string, ImportItemKind] => entry[1] !== "universe"),
-);
 
 const SELECTION = /^([A-Za-z-]+):([^:]+)$/;
 
@@ -215,13 +219,13 @@ function parseKinds(
 	return { data: kinds, success: true };
 }
 
-function parseSelection(raw: string): ImportSelection | undefined {
+function parseSelection(raw: string): NamedItem | undefined {
 	const match = SELECTION.exec(raw);
 	if (match === null) {
 		return undefined;
 	}
 
-	const kind = KINDS.get(String(match[1]));
+	const kind = READ_KINDS.get(String(match[1]));
 	const robloxId = String(match[2]);
 	return kind !== undefined && isRobloxAssetId(robloxId) ? { kind, robloxId } : undefined;
 }
@@ -229,8 +233,9 @@ function parseSelection(raw: string): ImportSelection | undefined {
 function parseSelections(
 	raw: unknown,
 	kinds: ReadonlyArray<ImportReadKind> | undefined,
-): Result<ReadonlyArray<ImportSelection>, ParseImportError> {
+): Result<Pick<ImportOptions, "adopt" | "selections">, ParseImportError> {
 	const values: ReadonlyArray<unknown> = raw === undefined ? [] : [raw].flat();
+	const adopt: Array<AdoptTarget> = [];
 	const selections: Array<ImportSelection> = [];
 	for (const value of values) {
 		if (typeof value !== "string") {
@@ -249,15 +254,20 @@ function parseSelections(
 			};
 		}
 
-		selections.push(selection);
+		const { kind, robloxId } = selection;
+		if (kind === "universe") {
+			adopt.push({ kind, robloxId });
+		} else {
+			selections.push({ kind, robloxId });
+		}
 	}
 
-	return { data: selections, success: true };
+	return { data: { adopt, selections }, success: true };
 }
 
 function parseItems(
 	rawOptions: Readonly<Record<string, unknown>>,
-): Result<Pick<ImportOptions, "kinds" | "selections">, ParseImportError> {
+): Result<Pick<ImportOptions, "adopt" | "kinds" | "selections">, ParseImportError> {
 	const kinds = parseKinds(rawOptions["kind"]);
 	if (!kinds.success) {
 		return kinds;
@@ -265,6 +275,6 @@ function parseItems(
 
 	const selections = parseSelections(rawOptions["select"], kinds.data);
 	return selections.success
-		? { data: { kinds: kinds.data, selections: selections.data }, success: true }
+		? { data: { kinds: kinds.data, ...selections.data }, success: true }
 		: selections;
 }

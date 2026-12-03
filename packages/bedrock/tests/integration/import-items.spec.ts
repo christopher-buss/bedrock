@@ -188,6 +188,7 @@ function setUp({
 			config,
 			configFile,
 			environment: "production",
+			fileExists: async (path: string) => files.has(path),
 			getEnv: environmentFrom({}),
 			linkRegistries: { staging: unlistedRegistry() },
 			readFile: async () => new Uint8Array(),
@@ -218,14 +219,14 @@ describe(importItemsAsync, () => {
 		});
 		assert(result.success, JSON.stringify(result));
 
-		expect(files.get("assets/passes/vip-pass.png")).toStrictEqual(ICON);
+		expect(files.get(".bedrock/assets/passes/vip-pass.png")).toStrictEqual(ICON);
 		expect(JSON.parse(String(files.get(CONFIG_FILE)))).toMatchObject({
 			environments: { production: { passes: { "vip-pass": { importId: PASS_ID } } } },
 			passes: {
 				"vip-pass": {
 					name: "VIP Pass",
 					description: "Grants VIP perks.",
-					icon: { "en-us": "assets/passes/vip-pass.png" },
+					icon: { "en-us": ".bedrock/assets/passes/vip-pass.png" },
 					price: 500,
 				},
 			},
@@ -239,6 +240,49 @@ describe(importItemsAsync, () => {
 		});
 		expect(store.writes).toBeEmpty();
 		expect(http.requests.every(({ request }) => request.method === "GET")).toBeTrue();
+	});
+
+	it("should report the path of every icon file it wrote", async ({ expect }) => {
+		expect.hasAssertions();
+
+		const http = createFakeHttpClient().mockResponse(passList()).mockResponse(LOCATION);
+		const { options } = setUp({ http });
+		const result = await importItemsAsync({
+			...options,
+			selections: [{ kind: "gamePass", robloxId: PASS_ID }],
+		});
+		assert(result.success, JSON.stringify(result));
+
+		expect(result.data.iconsWritten).toStrictEqual([".bedrock/assets/passes/vip-pass.png"]);
+	});
+
+	it("should refuse an item whose icon path already holds a file and never overwrite it", async ({
+		expect,
+	}) => {
+		expect.hasAssertions();
+
+		const http = createFakeHttpClient().mockResponse(passList()).mockResponse(LOCATION);
+		const { files, options, writes } = setUp({ http });
+		const path = ".bedrock/assets/passes/vip-pass.png";
+		files.set(path, "mine");
+		const result = await importItemsAsync({
+			...options,
+			selections: [{ kind: "gamePass", robloxId: PASS_ID }],
+		});
+		assert(result.success, JSON.stringify(result));
+
+		expect(files.get(path)).toBe("mine");
+		expect(writes).not.toContain(path);
+		expect(result.data.configWritten).toBeFalse();
+		expect(result.data.iconsWritten).toBeEmpty();
+		expect(result.data.refused).toStrictEqual([
+			{
+				kind: "gamePass",
+				message: `'vip-pass': a file already exists at ${path}. Move or delete it, or choose a different Key; bedrock import does not overwrite files.`,
+				reason: "iconFileExists",
+				robloxId: PASS_ID,
+			},
+		]);
 	});
 
 	it("should name the imports the next deploy of a redacted Environment replaces", async ({
@@ -306,7 +350,7 @@ describe(importItemsAsync, () => {
 		});
 		assert(result.success, JSON.stringify(result));
 
-		expect(files.has("assets/passes/vip-pass.png")).toBeFalse();
+		expect(files.has(".bedrock/assets/passes/vip-pass.png")).toBeFalse();
 		expect(JSON.parse(String(files.get(CONFIG_FILE)))).toMatchObject({
 			environments: {
 				production: {
@@ -320,7 +364,7 @@ describe(importItemsAsync, () => {
 			{
 				key: "vip-pass",
 				kind: "gamePass",
-				path: "assets/passes/vip-pass.png",
+				path: ".bedrock/assets/passes/vip-pass.png",
 				robloxId: PASS_ID,
 			},
 		]);
@@ -342,7 +386,7 @@ describe(importItemsAsync, () => {
 		assert(result.success, JSON.stringify(result));
 
 		expect(files.get("bedrock.config.luau")).toBe("return {}\n");
-		expect(writes).toStrictEqual(["assets/passes/vip-pass.png"]);
+		expect(writes).toStrictEqual([".bedrock/assets/passes/vip-pass.png"]);
 		expect(result.data.configWritten).toBeFalse();
 		expect(result.data.edits.map(({ status }) => status)).toStrictEqual(["notSafe", "notSafe"]);
 	});
@@ -446,7 +490,7 @@ describe(importItemsAsync, () => {
 		expect(JSON.parse(String(files.get(CONFIG_FILE)))).toMatchObject({
 			badges: { "first-win": { name: "First Win", enabled: false } },
 		});
-		expect(files.get("assets/badges/first-win.png")).toStrictEqual(ICON);
+		expect(files.get(".bedrock/assets/badges/first-win.png")).toStrictEqual(ICON);
 	});
 
 	it("should import a developer product with its stored icon", async ({ expect }) => {
@@ -464,10 +508,13 @@ describe(importItemsAsync, () => {
 
 		expect(JSON.parse(String(files.get(CONFIG_FILE)))).toMatchObject({
 			products: {
-				"gem-pack": { name: "Gem Pack", icon: { "en-us": "assets/products/gem-pack.png" } },
+				"gem-pack": {
+					name: "Gem Pack",
+					icon: { "en-us": ".bedrock/assets/products/gem-pack.png" },
+				},
 			},
 		});
-		expect(files.get("assets/products/gem-pack.png")).toStrictEqual(ICON);
+		expect(files.get(".bedrock/assets/products/gem-pack.png")).toStrictEqual(ICON);
 	});
 
 	it("should refuse an item no Driver can read and ask for an icon no Driver can download", async ({
@@ -494,11 +541,11 @@ describe(importItemsAsync, () => {
 				key: "vip-pass",
 				cause: undefined,
 				kind: "gamePass",
-				path: "assets/passes/vip-pass.png",
+				path: ".bedrock/assets/passes/vip-pass.png",
 				robloxId: PASS_ID,
 			},
 		]);
-		expect(files.has("assets/passes/vip-pass.png")).toBe(false);
+		expect(files.has(".bedrock/assets/passes/vip-pass.png")).toBe(false);
 	});
 
 	it.for(["badge", "developerProduct"] as const)(
@@ -588,10 +635,10 @@ describe(importItemsAsync, () => {
 		});
 		assert(result.success, JSON.stringify(result));
 
-		expect(files.get("assets/passes/vip.png")).toStrictEqual(ICON);
+		expect(files.get(".bedrock/assets/passes/vip.png")).toStrictEqual(ICON);
 		expect(JSON.parse(String(files.get(CONFIG_FILE)))).toMatchObject({
 			environments: { production: { passes: { vip: { importId: PASS_ID } } } },
-			passes: { vip: { icon: { "en-us": "assets/passes/vip.png" } } },
+			passes: { vip: { icon: { "en-us": ".bedrock/assets/passes/vip.png" } } },
 		});
 	});
 
@@ -665,7 +712,7 @@ describe(importItemsAsync, () => {
 		expect.hasAssertions();
 
 		const { options } = setUp({ http: createFakeHttpClient() });
-		const { readFile: _readFile, registry: _registry, ...withoutRegistry } = options;
+		const { registry: _registry, ...withoutRegistry } = options;
 		const failing = setUp({
 			http: createFakeHttpClient()
 				.mockApiError({ statusCode: 500 })
@@ -721,7 +768,7 @@ describe(importItemsAsync, () => {
 					{
 						differences: [
 							{
-								config: "assets/passes/vip-pass.png",
+								config: ".bedrock/assets/passes/vip-pass.png",
 								field: "icon",
 								live: "1122334456",
 							},

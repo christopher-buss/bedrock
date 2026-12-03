@@ -135,6 +135,7 @@ export const JSON_SYNTAX: ConfigSyntax = {
 	insert: (insertion) => insertBraceMembers(insertion, JSON_STYLE),
 	parse: parseJson,
 	paste: (text, member) => pasteMember(member, { style: JSON_STYLE, text }),
+	pasteSeparator: ",\n",
 	replace: (replacement) => replaceBraceObject(replacement, JSON_STYLE),
 };
 

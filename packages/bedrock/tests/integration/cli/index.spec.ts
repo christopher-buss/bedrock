@@ -329,7 +329,9 @@ describe("cli program factory", () => {
 		const captured = stdout.join("");
 		const lines = captured.split("\n");
 
-		expect(captured).toContain("Import live game passes, developer products and badges");
+		expect(captured).toContain(
+			"Import live items into config and adopt unmanaged universe and place fields",
+		);
 		expect(captured).toContain(
 			"Only read these kinds, comma-separated: game-pass, developer-product, badge, place, universe",
 		);
@@ -461,9 +463,11 @@ describe("cli program factory", () => {
 		const importItems = vi.fn<NonNullable<ProgDependencies["importItems"]>>(async () => {
 			return {
 				data: {
+					adopted: [],
 					configWritten: false,
 					edits: [],
 					iconFallbacks: [],
+					iconsWritten: [],
 					links: [],
 					redacted: [],
 					refused: [],

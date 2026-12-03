@@ -18,11 +18,9 @@ export function storedIcon(live: ImportLive): RobloxAssetId | undefined {
 		case "developerProduct": {
 			return live.outputs.iconImageAssetId;
 		}
-		case "gamePass": {
-			return live.outputs.iconAssetIds?.["en-us"];
-		}
+		case "gamePass":
 		case "place": {
-			return undefined;
+			return live.outputs.iconAssetIds?.["en-us"];
 		}
 	}
 }

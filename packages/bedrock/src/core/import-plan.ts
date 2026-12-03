@@ -1,5 +1,6 @@
 import { isResourceKey, type RobloxAssetId } from "../types/ids.ts";
 import type { ConfigEdit } from "./config-editor/edit-config.ts";
+import { adoptableItems, planAdopt } from "./import-adopt.ts";
 import { acceptedEdits, type SelectedItem, untrackEdits } from "./import-edits.ts";
 import { importIconPath, suggestImportKey, takenKeys } from "./import-key.ts";
 import { IMPORT_ITEM_KINDS, IMPORT_KIND_NAMES } from "./import-kinds.ts";
@@ -56,13 +57,13 @@ interface LiveItem {
  * });
  *
  * expect(plan.items[0]?.key).toBe("vip-pass");
- * expect(plan.items[0]?.icon?.path).toBe("assets/passes/vip-pass.png");
+ * expect(plan.items[0]?.icon?.path).toBe(".bedrock/assets/passes/vip-pass.png");
  * expect(plan.edits).toStrictEqual([
  *     {
  *         key: "vip-pass", collection: "passes", kind: "addEntry",
  *         entry: {
- *             name: "[PROD] VIP Pass", description: "Perks.",
- *             icon: { "en-us": "assets/passes/vip-pass.png" }, price: 100,
+ *             name: "[PROD] VIP Pass", description: "Perks.", icon: { "en-us":
+ *             ".bedrock/assets/passes/vip-pass.png" }, price: 100,
  *         },
  *     },
  *     {
@@ -101,8 +102,23 @@ export function planImport(input: ImportPlanInput): ImportPlan {
 	}
 
 	const items = listed.map(({ item }) => item);
-	const untrack = untrackEdits(items, input.untrack ?? []);
-	return { edits: [...edits, ...untrack], items, links: linker.links(), refused };
+	edits.push(...untrackEdits(items, input.untrack ?? []));
+	return withAdopt(input, { edits, items, links: linker.links(), refused });
+}
+
+function withAdopt(
+	input: ImportPlanInput,
+	plan: Pick<ImportPlan, "edits" | "items" | "links" | "refused">,
+): ImportPlan {
+	const adoptable = adoptableItems(input);
+	const adopt = planAdopt(input, adoptable);
+	return {
+		...plan,
+		adoptable,
+		adopted: adopt.adopted,
+		edits: [...plan.edits, ...adopt.edits],
+		refused: [...plan.refused, ...adopt.refused],
+	};
 }
 
 function takenByKind(input: ImportPlanInput): Readonly<Record<ImportItemKind, Set<string>>> {
@@ -297,9 +313,10 @@ function onlyHereRefusal(
 
 function iconOf(
 	live: ImportLive,
-	{ key, kind }: Pick<ImportItem, "key" | "kind">,
+	{ key, kind, root }: Pick<ImportItem, "key" | "kind" | "root">,
 ): ImportItem["icon"] {
-	const assetId = storedIcon(live);
+	// The start place's icon is the experience icon, never the place's own.
+	const assetId = root === true ? undefined : storedIcon(live);
 	return assetId === undefined ? undefined : { assetId, path: importIconPath(kind, key) };
 }
 
@@ -324,7 +341,7 @@ function itemsOf(input: ImportPlanInput, kind: ImportItemKind): ReadonlyArray<Li
 		const item = {
 			key,
 			name,
-			icon: iconOf(liveItem, { key, kind }),
+			icon: iconOf(liveItem, { key, kind, ...rootMark(input, { kind, robloxId }) }),
 			kind,
 			robloxId,
 			...redactionMark(input.config, input.environment),

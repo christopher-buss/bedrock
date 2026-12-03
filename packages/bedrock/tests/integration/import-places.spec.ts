@@ -192,6 +192,7 @@ function setUp() {
 			config: CONFIG,
 			configFile: CONFIG_FILE,
 			environment: "production",
+			fileExists: async (path: string) => files.has(path),
 			getEnv: environmentFrom({}),
 			linkRegistries: { staging: registryFor(staging, "456") },
 			readFile: async () => new Uint8Array(),
@@ -559,75 +560,55 @@ describe("importItemsAsync places", () => {
 		});
 	});
 
-	it("should not read the universe with kinds place", async ({ expect }) => {
+	it("should read the universe with kinds place, so the start place is marked root", async ({
+		expect,
+	}) => {
 		expect.hasAssertions();
 
-		const { files, options } = setUp();
-		const refused = createFakeHttpClient().mockApiError({ statusCode: 403 });
-		const refusedOptions = {
-			credential: { apiKey: "fake", kind: "apiKey" as const },
-			httpClient: refused,
-			sleep: async () => {},
-		};
-		const universes = new UniversesClient(refusedOptions);
+		const { options } = setUp();
+		const offered: Array<ImportItem> = [];
 		const result = await importItemsAsync({
 			...options,
 			choose: async (items) => {
-				expect(items).toMatchObject([{ kind: "place", robloxId: LOBBY }]);
-				expect(items[0]).not.toHaveProperty("root");
-
-				return {
-					data: {
-						selections: [
-							{
-								key: "lobby",
-								kind: "place",
-								links: { staging: STAGING_LOBBY },
-								robloxId: LOBBY,
-							},
-						],
-						untrack: [],
-					},
-					success: true,
-				};
+				offered.push(...items);
+				return { data: { selections: [], untrack: [] }, success: true };
 			},
 			kinds: ["place"],
-			registry: {
-				...options.registry,
-				universe: createUniverseDriver({
-					places: new PlacesClient(refusedOptions),
-					universes,
-				}),
-			},
 		});
 		assert(result.success, JSON.stringify(result));
 
-		expect(refused.requests).toBeEmpty();
-		expect(JSON.parse(String(files.get(CONFIG_FILE)))).toMatchObject({
-			environments: { production: { places: { lobby: { placeId: LOBBY } } } },
-		});
+		expect(offered).toMatchObject([{ kind: "place", robloxId: LOBBY, root: true }]);
 	});
 
-	it("should read nothing and offer nothing with kinds universe", async ({ expect }) => {
+	it("should read only the universe and offer it to adopt with kinds universe", async ({
+		expect,
+	}) => {
 		expect.hasAssertions();
 
-		const { options, production } = setUp();
+		const { options } = setUp();
 		const forbidden = forbiddenKinds();
+		const universeOnly = createFakeHttpClient().mockResponse({
+			body: validUniverseBody({ path: "universes/123" }),
+			status: 200,
+		});
 		const result = await importItemsAsync({
 			...options,
-			choose: async (items) => {
+			choose: async (items, ...[, adoptable]) => {
 				expect(items).toBeEmpty();
+				expect(adoptable).toMatchObject([{ kind: "universe", robloxId: "123" }]);
 
 				return { data: { selections: [], untrack: [] }, success: true };
 			},
 			kinds: ["universe"],
 			linkRegistries: { staging: { ...options.linkRegistries.staging, place: trap } },
-			registry: { ...options.registry, ...forbidden.drivers },
+			registry: { ...registryFor(universeOnly, "123"), ...forbidden.drivers },
 		});
 		assert(result.success, JSON.stringify(result));
 
 		expect(forbidden.http.requests).toBeEmpty();
-		expect(production.requests).toBeEmpty();
+		expect(universeOnly.requests.map(({ request }) => request.url)).toStrictEqual([
+			"/cloud/v2/universes/123",
+		]);
 	});
 
 	it("should stop with the refused Kind when a chosen Kind cannot be listed", async ({

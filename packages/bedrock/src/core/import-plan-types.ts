@@ -1,5 +1,5 @@
 import type { RobloxAssetId } from "../types/ids.ts";
-import type { ConfigEdit } from "./config-editor/edit-config.ts";
+import type { ConfigEdit, EditValue } from "./config-editor/edit-config.ts";
 import type { ImportKind } from "./import-current.ts";
 import type { LiveSnapshot } from "./live-state.ts";
 import type { Config } from "./schema.ts";
@@ -46,7 +46,7 @@ export interface ImportSelection {
 	readonly key?: string;
 	/**
 	 * The item's icon file. Defaults to the stored icon downloaded to
-	 * `assets/<collection>/<key>.png`.
+	 * `.bedrock/assets/<collection>/<key>.png`.
 	 */
 	readonly icon?: ImportIcon;
 	/** Kind of the item. */
@@ -75,11 +75,139 @@ export interface ImportTarget {
 }
 
 /**
+ * Kind of a tracked resource whose unmanaged fields an import can adopt.
+ *
+ * @since unreleased
+ */
+export type AdoptKind = "place" | "universe";
+
+/**
+ * A tracked universe or place whose unmanaged fields to adopt.
+ *
+ * @since unreleased
+ */
+export interface AdoptSelection {
+	/**
+	 * What the icon download found: `write` (the default) declares the icon,
+	 * `same` means the live icon matches the root's file, so nothing is
+	 * written, and `notDownloaded` means it could not be downloaded.
+	 */
+	readonly icon?: "notDownloaded" | "same" | "write";
+	/** Kind of the resource. */
+	readonly kind: AdoptKind;
+	/** Roblox ID of the universe or place. */
+	readonly robloxId: RobloxAssetId;
+}
+
+/**
+ * A universe or place whose unmanaged fields to adopt.
+ *
+ * @since unreleased
+ */
+export type AdoptTarget = Pick<AdoptSelection, "kind" | "robloxId">;
+
+/**
+ * What an adopt does with one field.
+ *
+ * - `adopt`: writes the live value.
+ * - `declared`: config already declares the field, so it is not changed.
+ * - `noLiveValue`: Roblox holds no value, so nothing is written.
+ * - `notDownloaded`: the live icon could not be downloaded.
+ * - `placeholder`: the live value is a redaction placeholder.
+ * - `sameIcon`: the live icon matches the root's icon file.
+ * - `startPlaceIcon`: the start place's icon is the experience icon, which
+ *   is adopted as the universe's `icon`.
+ * - `unspecified`: Roblox reports the visibility as unspecified.
+ *
+ * @since unreleased
+ */
+export type AdoptFieldStatus =
+	| "adopt"
+	| "declared"
+	| "noLiveValue"
+	| "notDownloaded"
+	| "placeholder"
+	| "sameIcon"
+	| "startPlaceIcon"
+	| "unspecified";
+
+/**
+ * One field of an adopted resource.
+ *
+ * @since unreleased
+ */
+export type AdoptField =
+	| {
+			/**
+			 * Environment whose overlay receives the field; absent for the
+			 * root.
+			 */
+			readonly environment?: string;
+			/** Field name. */
+			readonly field: string;
+			/** The field is written. */
+			readonly status: "adopt";
+			/** The value written. */
+			readonly value: EditValue;
+	  }
+	| {
+			/** Field name. */
+			readonly field: string;
+			/** Why the field is not written. */
+			readonly status: Exclude<AdoptFieldStatus, "adopt">;
+	  };
+
+/**
+ * The live icon an adopt downloads.
+ *
+ * @since unreleased
+ */
+export interface AdoptIcon {
+	/** Roblox asset ID of the live icon. */
+	readonly assetId: RobloxAssetId;
+	/**
+	 * The root's icon file. Set when the root declares an icon: the
+	 * overlay `icon` is written only when the live bytes differ from it.
+	 */
+	readonly compareWith?: string;
+	/** Repository path for the downloaded file. */
+	readonly path: string;
+}
+
+/**
+ * A tracked universe or place of the source Environment, with what an
+ * adopt of its unmanaged fields writes.
+ *
+ * @since unreleased
+ */
+export interface AdoptItem {
+	/** Key of the place entry, or `universe`. */
+	readonly key: string;
+	/** Name shown on Roblox. */
+	readonly name: string;
+	/** Every adoptable field, in field order. */
+	readonly fields: ReadonlyArray<AdoptField>;
+	/** The live icon to download, when the icon is adopted. */
+	readonly icon: AdoptIcon | undefined;
+	/** Kind of the resource. */
+	readonly kind: AdoptKind;
+	/** `true` when the source Environment redacts. Absent otherwise. */
+	readonly redacted?: true;
+	/** Roblox ID of the universe or place. */
+	readonly robloxId: RobloxAssetId;
+}
+
+/**
  * Input to `planImport`.
  *
  * @since 0.5.0
  */
 export interface ImportPlanInput {
+	/**
+	 * Tracked universe and places whose unmanaged fields to adopt. Only
+	 * fields the config does not declare for the Environment are written.
+	 */
+	readonly adopt?: ReadonlyArray<AdoptSelection>;
 	/** The project config, as authored. */
 	readonly config: Config;
 	/** The Environment whose live items are imported. */
@@ -124,6 +252,7 @@ export interface ImportItemIcon {
  */
 export type ImportRefusalReason =
 	| "defaultImage"
+	| "iconFileExists"
 	| "invalidKey"
 	| "keyTaken"
 	| "linkUnavailable"
@@ -131,7 +260,8 @@ export type ImportRefusalReason =
 	| "onlyOneEnvironment"
 	| "placeholder"
 	| "placeNotLinked"
-	| "tracked";
+	| "tracked"
+	| "untracked";
 
 /**
  * A selected item that cannot be imported.
@@ -140,7 +270,7 @@ export type ImportRefusalReason =
  */
 export interface ImportRefusal {
 	/** Kind of the selection. */
-	readonly kind: ImportItemKind;
+	readonly kind: ImportReadKind;
 	/** What to tell the user. */
 	readonly message: string;
 	/** Why the item cannot be imported. */
@@ -257,6 +387,13 @@ export interface ImportLink {
  * @since 0.5.0
  */
 export interface ImportPlan {
+	/**
+	 * The tracked universe and the places the config declares for the
+	 * source Environment, with what an adopt would write.
+	 */
+	readonly adoptable: ReadonlyArray<AdoptItem>;
+	/** The adopt selections that were planned, in selection order. */
+	readonly adopted: ReadonlyArray<AdoptItem>;
 	/** Config changes for the importable selections, in selection order. */
 	readonly edits: ReadonlyArray<ConfigEdit>;
 	/**

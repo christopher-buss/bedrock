@@ -17,10 +17,10 @@ const KIND_SLUGS: Readonly<Record<ImportItemKind, string>> = {
  *
  * @param kind - Kind of the entry.
  * @param key - Key of the entry.
- * @returns `assets/<collection>/<key>.png`.
+ * @returns `.bedrock/assets/<collection>/<key>.png`.
  */
 export function importIconPath(kind: ImportItemKind, key: string): string {
-	return `assets/${IMPORT_COLLECTIONS[kind]}/${key}.png`;
+	return `.bedrock/assets/${IMPORT_COLLECTIONS[kind]}/${key}.png`;
 }
 
 /**

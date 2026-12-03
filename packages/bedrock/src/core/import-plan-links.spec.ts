@@ -194,7 +194,7 @@ describe("planImport links", () => {
 			{
 				name: "[STAGING] VIP",
 				differences: [
-					{ config: "assets/passes/vip.png", field: "icon", live: "556" },
+					{ config: ".bedrock/assets/passes/vip.png", field: "icon", live: "556" },
 					{ config: false, field: "isManagedPricingEnabled", live: true },
 					{ config: "VIP", field: "name", live: "[STAGING] VIP" },
 					{ config: 100, field: "price", live: 90 },

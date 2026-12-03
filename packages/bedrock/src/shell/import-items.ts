@@ -3,8 +3,17 @@ import type { Credential, Result } from "@bedrock-rbx/ocale";
 import { basename } from "node:path";
 
 import type { EditOutcome } from "../core/config-editor/edit-config.ts";
+import {
+	adoptableOfKinds,
+	readSelections,
+	redactedAdopts,
+	splitAdopts,
+	wantsUniverse,
+} from "../core/import-adopt-request.ts";
 import type { ImportLink } from "../core/import-links.ts";
 import type {
+	AdoptItem,
+	AdoptTarget,
 	ImportItem,
 	ImportPlanInput,
 	ImportReadKind,
@@ -19,6 +28,7 @@ import type { Config } from "../core/schema.ts";
 import type { BedrockState } from "../core/state.ts";
 import type { DriverRegistry } from "../ports/resource-driver.ts";
 import type { StatePort } from "../ports/state-port.ts";
+import { adoptIconsAsync } from "./import-adopt-icons.ts";
 import { downloadIconsAsync, type IconFallback } from "./import-icons.ts";
 import { createEnvironmentStateReader } from "./read-environment-state.ts";
 import { type ImportLive, readLiveAsync } from "./read-import-live.ts";
@@ -27,6 +37,8 @@ import type { LiveCheckError } from "./read-live-state.ts";
 
 /** The items the user chose in the picker. */
 export interface ImportChoice {
+	/** Tracked universe and places whose unmanaged fields to adopt. */
+	readonly adopt?: ReadonlyArray<AdoptTarget>;
 	/** Untracked items to import. */
 	readonly selections: ReadonlyArray<ImportSelection>;
 	/** Tracked items to stop tracking. */
@@ -50,6 +62,13 @@ export type PlanImportLinks = (
 /** What {@link importItemsAsync} reads and writes. */
 export interface ImportItemsOptions {
 	/**
+	 * Tracked universe and places whose unmanaged fields to adopt when there
+	 * is no `choose`: `all` adopts the universe and every declared place of
+	 * the Kinds read. A `selections` place the Environment declares is
+	 * adopted too.
+	 */
+	readonly adopt?: "all" | ReadonlyArray<AdoptTarget> | undefined;
+	/**
 	 * Asks which live items to import, how to link them in the other
 	 * Environments and which to stop tracking. When set, every live item of
 	 * every Environment is listed and `selections` is ignored. Runs before
@@ -59,6 +78,7 @@ export interface ImportItemsOptions {
 		| ((
 				items: ReadonlyArray<ImportItem>,
 				planLinks: PlanImportLinks,
+				adoptable: ReadonlyArray<AdoptItem>,
 		  ) => Promise<Result<ImportChoice, ImportCancelled>>)
 		| undefined;
 	/** The project config, as authored. */
@@ -72,11 +92,14 @@ export interface ImportItemsOptions {
 	readonly credential?: Credential | undefined;
 	/** The Environment whose live items are imported. */
 	readonly environment: string;
+	/** Whether a file is at a path. An icon is never downloaded over one. */
+	readonly fileExists: (path: string) => Promise<boolean>;
 	/** Reads an environment variable. */
 	readonly getEnv: (name: string) => string | undefined;
 	/**
 	 * The only Kinds read, in this Environment and the others; every Kind
-	 * when absent. A Kind left out is never read, so its scope is not needed.
+	 * when absent. A Kind left out is never read, so its scope is not needed,
+	 * except the universe: it is read with the places to find the start place.
 	 */
 	readonly kinds?: ReadonlyArray<ImportReadKind> | undefined;
 	/**
@@ -91,10 +114,10 @@ export interface ImportItemsOptions {
 	/** What the loaded plugins declared, for plugin State backends. */
 	readonly plugins?: PluginRegistry | undefined;
 	/**
-	 * Reads a file for the default Drivers; `node:fs/promises.readFile` when
-	 * absent.
+	 * Reads a file: a root icon file, to compare it with a live icon, and
+	 * any file the default Drivers read.
 	 */
-	readonly readFile?: ((path: string) => Promise<Uint8Array>) | undefined;
+	readonly readFile: (path: string) => Promise<Uint8Array>;
 	/** Reads the config file's text. */
 	readonly readTextFile: (path: string) => Promise<string>;
 	/** Read-capable Drivers of the source Environment; built when absent. */
@@ -109,12 +132,16 @@ export interface ImportItemsOptions {
 
 /** What {@link importItemsAsync} did. */
 export interface ImportItemsOutcome {
+	/** The adopted universe and places, with what was done to each field. */
+	readonly adopted: ReadonlyArray<AdoptItem>;
 	/** Whether the config file was written. */
 	readonly configWritten: boolean;
 	/** One outcome per config edit, with paste text for the unwritten ones. */
 	readonly edits: ReadonlyArray<EditOutcome>;
 	/** Items whose icon file the user must supply. */
 	readonly iconFallbacks: ReadonlyArray<IconFallback>;
+	/** Paths of the icon files written. */
+	readonly iconsWritten: ReadonlyArray<string>;
 	/** How each imported Key links in each other Environment. */
 	readonly links: ReadonlyArray<ImportLink>;
 	/** `kind:key` of the imports the next deploy replaces with placeholders. */
@@ -154,14 +181,19 @@ export async function importItemsAsync(
 		return source;
 	}
 
-	const { items } = planImport(source.data.input);
-	const choice = await chooseAsync(options, { input: source.data.input, items });
+	const { adoptable, items } = planImport(source.data.input);
+	const choice = await chooseAsync(options, { adoptable, input: source.data.input, items });
 	if (!choice.success) {
 		return choice;
 	}
 
 	return {
-		data: await writeChoiceAsync(options, { choice: choice.data, items, source: source.data }),
+		data: await writeChoiceAsync(options, {
+			adoptable,
+			choice: choice.data,
+			items,
+			source: source.data,
+		}),
 		success: true,
 	};
 }
@@ -185,13 +217,31 @@ async function writeEditsAsync(
 	return { configWritten, edits: result.outcomes };
 }
 
+function redactedOf(
+	items: ReadonlyArray<ImportItem>,
+	{
+		plan,
+		selections,
+	}: {
+		readonly plan: ReturnType<typeof planImport>;
+		readonly selections: ReadonlyArray<ImportSelection>;
+	},
+): ReadonlyArray<string> {
+	return [
+		...redactedImports(items, { refused: plan.refused, selections }),
+		...redactedAdopts(plan.adopted),
+	];
+}
+
 async function writeChoiceAsync(
 	options: ImportItemsOptions,
 	{
+		adoptable,
 		choice,
 		items,
 		source,
 	}: {
+		readonly adoptable: ReadonlyArray<AdoptItem>;
 		readonly choice: ImportChoice;
 		readonly items: ReadonlyArray<ImportItem>;
 		readonly source: ImportSource;
@@ -202,18 +252,26 @@ async function writeChoiceAsync(
 		items,
 		selections: choice.selections,
 	});
+	const adoptIcons = await adoptIconsAsync(options, {
+		...source,
+		adoptable,
+		targets: choice.adopt ?? [],
+	});
 	const plan = planImport({
 		...source.input,
+		adopt: adoptIcons.selections,
 		selections: icons.selections,
 		untrack: choice.untrack,
 	});
 	const edited = await writeEditsAsync(options, plan.edits);
 	return {
 		...edited,
+		adopted: plan.adopted,
 		iconFallbacks: icons.fallbacks,
+		iconsWritten: [...icons.written, ...adoptIcons.written],
 		links: plan.links,
-		redacted: redactedImports(items, { refused: plan.refused, selections: icons.selections }),
-		refused: plan.refused,
+		redacted: redactedOf(items, { plan, selections: icons.selections }),
+		refused: [...icons.refused, ...adoptIcons.refused, ...plan.refused],
 		unreadStates: source.unreadStates,
 	};
 }
@@ -264,8 +322,9 @@ async function readSourceAsync(
 
 	const live = await readLiveAsync(registry.data.registry, {
 		kinds: options.kinds,
-		listAll: options.choose !== undefined,
-		selections: options.selections ?? [],
+		listAll: options.choose !== undefined || options.adopt === "all",
+		selections: readSelections(options),
+		universe: wantsUniverse({ ...options, picker: options.choose !== undefined }),
 		universeId: registry.data.universeId,
 	});
 	if (!live.success) {
@@ -302,14 +361,26 @@ function autoLinked(
 async function chooseAsync(
 	options: ImportItemsOptions,
 	{
+		adoptable,
 		input,
 		items,
-	}: { readonly input: ImportPlanInput; readonly items: ReadonlyArray<ImportItem> },
+	}: {
+		readonly adoptable: ReadonlyArray<AdoptItem>;
+		readonly input: ImportPlanInput;
+		readonly items: ReadonlyArray<ImportItem>;
+	},
 ): Promise<Result<ImportChoice, ImportCancelled>> {
 	if (options.choose !== undefined) {
-		return options.choose(items, (selections) => planImport({ ...input, selections }).links);
+		return options.choose(
+			items,
+			(selections) => planImport({ ...input, selections }).links,
+			adoptableOfKinds(adoptable, options.kinds),
+		);
 	}
 
-	const selections = autoLinked(input, options.selections ?? []);
-	return { data: { selections, untrack: [] }, success: true };
+	const { adopt, selections } = splitAdopts(options, { adoptable, input });
+	return {
+		data: { adopt, selections: autoLinked(input, selections), untrack: [] },
+		success: true,
+	};
 }

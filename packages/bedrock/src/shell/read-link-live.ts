@@ -1,7 +1,5 @@
 import type { Credential, Result } from "@bedrock-rbx/ocale";
 
-import { readFile as nodeReadFile } from "node:fs/promises";
-
 import type { ImportReadKind } from "../core/import-plan-types.ts";
 import type { LiveSnapshot } from "../core/live-state.ts";
 import type { Config } from "../core/schema.ts";
@@ -20,11 +18,8 @@ export interface ImportRegistryOptions {
 	readonly credential?: Credential | undefined;
 	/** Reads an environment variable. */
 	readonly getEnv: (name: string) => string | undefined;
-	/**
-	 * Reads a file for the default Drivers; `node:fs/promises.readFile` when
-	 * absent.
-	 */
-	readonly readFile?: ((path: string) => Promise<Uint8Array>) | undefined;
+	/** Reads a file for the default Drivers. */
+	readonly readFile: (path: string) => Promise<Uint8Array>;
 }
 
 /** Why an Environment's Drivers could not be built. */
@@ -66,7 +61,6 @@ export function importRegistry(
 			? buildDefaultRegistry({
 					...options,
 					config: resolved.data,
-					readFile: options.readFile ?? nodeReadFile,
 				})
 			: { data: registry, success: true as const };
 	return built.success

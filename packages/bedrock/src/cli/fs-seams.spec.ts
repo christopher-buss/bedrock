@@ -4,7 +4,9 @@ import { join } from "node:path";
 import { describe, it, type TestContext } from "vitest";
 
 import {
+	nodeFileExistsAsync,
 	nodeMkdirAsync,
+	nodeReadFileAsync,
 	nodeReadOptionalTextFileAsync,
 	nodeReadTextFileAsync,
 	nodeRemoveFileAsync,
@@ -20,6 +22,18 @@ function temporaryDirectory(onTestFinished: TestContext["onTestFinished"]): stri
 	});
 	return directory;
 }
+
+describe(nodeFileExistsAsync, () => {
+	it("should tell an existing file from a missing one", async ({ expect, onTestFinished }) => {
+		expect.assertions(2);
+
+		const directory = temporaryDirectory(onTestFinished);
+		await nodeWriteFileAsync(join(directory, "vip.png"), "icon");
+
+		await expect(nodeFileExistsAsync(join(directory, "vip.png"))).resolves.toBeTrue();
+		await expect(nodeFileExistsAsync(join(directory, "gold.png"))).resolves.toBeFalse();
+	});
+});
 
 describe(nodeMkdirAsync, () => {
 	it("should create missing parent directories", async ({ expect, onTestFinished }) => {
@@ -76,6 +90,19 @@ describe(nodeRenameFileAsync, () => {
 
 		await expect(nodeReadTextFileAsync(to)).resolves.toBe("return { new = true }");
 		expect(existsSync(from)).toBeFalse();
+	});
+});
+
+describe(nodeReadFileAsync, () => {
+	it("should read back the bytes written", async ({ expect, onTestFinished }) => {
+		expect.assertions(1);
+
+		const directory = temporaryDirectory(onTestFinished);
+		await nodeWriteFileAsync(join(directory, "vip.png"), new Uint8Array([137, 80]));
+
+		const bytes = await nodeReadFileAsync(join(directory, "vip.png"));
+
+		expect([...bytes]).toStrictEqual([137, 80]);
 	});
 });
 

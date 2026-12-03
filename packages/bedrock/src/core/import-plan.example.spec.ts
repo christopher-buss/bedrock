@@ -24,7 +24,7 @@ it('Example 1', () => {
     selections: [{ kind: 'gamePass', robloxId: id }],
   })
   expect(plan.items[0]?.key).toBe('vip-pass')
-  expect(plan.items[0]?.icon?.path).toBe('assets/passes/vip-pass.png')
+  expect(plan.items[0]?.icon?.path).toBe('.bedrock/assets/passes/vip-pass.png')
   expect(plan.edits).toStrictEqual([
     {
       key: 'vip-pass',
@@ -33,7 +33,7 @@ it('Example 1', () => {
       entry: {
         name: '[PROD] VIP Pass',
         description: 'Perks.',
-        icon: { 'en-us': 'assets/passes/vip-pass.png' },
+        icon: { 'en-us': '.bedrock/assets/passes/vip-pass.png' },
         price: 100,
       },
     },

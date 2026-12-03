@@ -202,7 +202,11 @@ describe("planImport in redacted Environments", () => {
 		});
 
 		expect(differences).toStrictEqual([
-			{ config: "assets/passes/vip-pass.png", field: "icon", live: PLACEHOLDER_ICON },
+			{
+				config: ".bedrock/assets/passes/vip-pass.png",
+				field: "icon",
+				live: PLACEHOLDER_ICON,
+			},
 			{ config: 100, field: "price", live: 99_999 },
 		]);
 	});

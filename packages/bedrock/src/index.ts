@@ -53,6 +53,7 @@ export {
 export type { CodegenFile, EmitInput, Emitter } from "./core/codegen.ts";
 export type {
 	AddEntryEdit,
+	AddFieldsEdit,
 	ConfigEdit,
 	DeclareImportEdit,
 	DeclarePlaceIdEdit,
@@ -97,6 +98,12 @@ export type {
 	ImportLinkCandidate,
 } from "./core/import-plan-types.ts";
 export type {
+	AdoptField,
+	AdoptFieldStatus,
+	AdoptIcon,
+	AdoptItem,
+	AdoptKind,
+	AdoptSelection,
 	ImportIcon,
 	ImportItem,
 	ImportItemIcon,
