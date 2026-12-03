@@ -198,7 +198,9 @@ jobs:
   publish:
     name: Attach to the release
     permissions:
+      attestations: write
       contents: write
+      id-token: write
     needs: [check, compile]
     runs-on: ubuntu-latest
     steps:
@@ -211,8 +213,10 @@ jobs:
 
       # A published release is immutable, so the archives go onto the draft
       # release.yaml created, and publishing it comes last. A re-run after the
-      # publish finds the release already out and leaves it alone.
-      - name: Upload the archives and publish the release
+      # publish finds the release already out and leaves it alone, attesting
+      # nothing: the archives it rebuilt are not the bytes the release holds.
+      - id: release
+        name: Check the release is a draft
         run: |
           set -euo pipefail
           if ! draft=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" \
@@ -220,6 +224,7 @@ jobs:
             echo "::error::Release $TAG does not exist; its binaries were not attached"
             exit 1
           fi
+          echo "draft=$draft" >> "$GITHUB_OUTPUT"
           if [ "$draft" != "true" ]; then
             echo "Release $TAG is already published"
             exit 0
@@ -230,12 +235,28 @@ jobs:
               exit 1
             fi
           done
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.compile.outputs.version }}
+
+      # Signs each archive's digest with this workflow's identity, so a user
+      # can run `gh attestation verify <zip> --repo <owner>/<repo>`.
+      - if: steps.release.outputs.draft == 'true'
+        name: Attest the archives
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: archives/bedrock-*.zip
+
+      - if: steps.release.outputs.draft == 'true'
+        name: Upload the archives and publish the release
+        run: |
+          set -euo pipefail
           gh release upload "$TAG" archives/*.zip --clobber --repo "$GITHUB_REPOSITORY"
           gh release edit "$TAG" --draft=false --repo "$GITHUB_REPOSITORY"
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-          VERSION: ${{ needs.compile.outputs.version }}
     timeout-minutes: 5
 
   # Runs dispatched by GITHUB_TOKEN notify nobody when they fail.

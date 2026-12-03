@@ -53,6 +53,15 @@ on the Bun runtime the binary embeds. A Luau config needs
 [`lute`](https://github.com/luau-lang/lute) on `PATH`, which Rokit can install
 too: `rokit add luau-lang/lute@1.0.1-nightly.20261021`.
 
+Each release archive carries a build provenance attestation. To confirm that an
+archive downloaded from the
+[releases page](https://github.com/christopher-buss/bedrock/releases) was built
+by this repository's release workflow, run:
+
+```sh
+gh attestation verify bedrock-<version>-<platform>.zip --repo christopher-buss/bedrock
+```
+
 ## Write a config
 
 Create a `bedrock.config.ts` at your project root. Use
