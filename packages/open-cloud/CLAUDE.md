@@ -69,6 +69,11 @@ import { GamePassesClient } from "@bedrock-rbx/ocale/game-passes";
 The root `@bedrock-rbx/ocale` entry point deliberately does not re-export
 resource clients; consumers pay only for the services they import.
 
+One package with subpath exports was chosen over the alternatives. A package per
+service (the AWS SDK v3 style) adds install friction and version management. One
+monolithic entry point tree-shakes poorly. Open Cloud has about a dozen service
+categories, so subpaths stay manageable.
+
 ### 4. Rate Limiting and Retries Built-In
 
 The SDK manages concurrency, rate limiting, and retries internally. Consumers
@@ -276,6 +281,8 @@ export interface GamePass {
 2. HTTPS only: no option to disable TLS
 3. Zero dependencies: minimizes supply chain attack surface
 4. Error sanitization: sensitive payload data is scrubbed before surfacing
+5. No client-side API key validation: key formats can change on the Roblox side,
+   so the API is the source of truth
 
 ## Runtime Compatibility
 
@@ -309,5 +316,3 @@ No Bun-specific APIs.
   simplified library architecture
 - [ADR-012](../../docs/adr/012-class-based-clients-with-per-request-overrides.md):
   class-based clients with per-request overrides
-- [docs/plans/2025-12-13-open-cloud-package-design.md](../../docs/plans/2025-12-13-open-cloud-package-design.md):
-  historical design doc (superseded by the ADRs and the shipped code)

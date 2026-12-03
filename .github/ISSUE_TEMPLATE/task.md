@@ -17,6 +17,5 @@ What needs to be done?
 
 ## Related
 
-- Plan: docs/plans/YYYY-MM-DD-feature.md
 - ADR: docs/adr/XXX-decision.md
 - Parent issue: #XXX

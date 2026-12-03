@@ -190,7 +190,8 @@ A new member on a union that consumers read (`ProgressEvent`, `Operation`, an
 error union) is **never** breaking, even when it makes an exhaustive `switch`
 fail to type-check. Unions grow with features; exhaustive consumers opt into
 that work. New exports, optional fields and optional methods are not breaking
-either. Mark the intent `patch`.
+either. Mark the intent `patch`. A major update of a dependency is not breaking
+by itself; judge it by what consumers of our package see.
 
 Start the summary of every `minor` intent with `**Breaking:**` and say what the
 consumer must change.

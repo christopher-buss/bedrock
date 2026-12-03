@@ -52,12 +52,11 @@ class, just without the class's type name, error-message affordances, or
 `instanceof` support.
 
 A secondary but genuine concern is **per-instance internal state**. The
-rate-limiting design from the package's plan maintains a
-`Map<string, RateLimitQueue>` keyed by API key; observability hooks
-(`onRequest`, `onRetry`, `onRateLimit`) are registered once per instance; retry
-configuration is resolved once per call using instance-level defaults. Classes
-give this state a natural home. Closures can carry it too, but at the cost of
-the ceremony described above.
+rate-limiting design from ADR-010 maintains a `Map<string, RateLimitQueue>`
+keyed by API key; observability hooks (`onRequest`, `onRetry`, `onRateLimit`)
+are registered once per instance; retry configuration is resolved once per call
+using instance-level defaults. Classes give this state a natural home. Closures
+can carry it too, but at the cost of the ceremony described above.
 
 **Industry convention** reinforces the class choice but is not itself
 load-bearing. Every modern TypeScript SDK that `@bedrock-rbx/ocale` consumers
@@ -460,6 +459,3 @@ while reusable configuration overrides continue to derive from
   overrides
 - [Stainless: SDK API best practices](https://www.stainless.com/sdk-api-best-practices/modern-sdk-development-for-complex-apis)
   — documented rationale for the per-request override pattern in generated SDKs
-- [Open Cloud Package Design Plan](../plans/2025-12-13-open-cloud-package-design.md)
-  — the package design document describing the class-based implementation this
-  ADR catches up with

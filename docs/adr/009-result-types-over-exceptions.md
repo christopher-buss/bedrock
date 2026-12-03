@@ -155,6 +155,5 @@ error position.
 ## References
 
 - [Discriminated Unions (TypeScript Handbook)](https://www.typescriptlang.org/docs/handbook/2/narrowing.html#discriminated-unions)
-- [Open Cloud Package Design Plan](../plans/2025-12-13-open-cloud-package-design.md)
 - [fp-ts Either](https://gcanti.github.io/fp-ts/modules/Either.ts.html)
 - [Effect](https://effect.website/)

@@ -229,9 +229,8 @@ implementation.
 
 - `packages/open-cloud/src/internal/http/rate-limit-queue.ts` — `RateLimitQueue`
   class; per-API-key instances created lazily inside each service client.
-- Rate limit constants (`requestsPerSecond`, `requestsPerMinute`) are defined
-  per client from Roblox documentation. Values must be researched and confirmed
-  during implementation — the design plan uses placeholder values.
+- Each operation declares an `OperationLimit` (`maxPerSecond`, and optionally
+  `burstCapacity`) in its `operations.ts`, from the limits Roblox documents.
 - `executeWithRetry` is a private method on each service client. `shouldRetry`
   checks both the error type and the operation-specific `retryableStatuses`.
 - Create methods hardcode `retryableStatuses: [429]` at the method level. Read,
@@ -268,7 +267,6 @@ implementation.
 - [Roblox Open Cloud API Reference](https://create.roblox.com/docs/cloud/reference)
 - [Roblox Open Cloud Common Patterns](https://create.roblox.com/docs/cloud/reference/patterns)
 - [Roblox Cloud Rate Limits](https://github.com/Roblox/creator-docs/blob/main/content/en-us/cloud/reference/rate-limits.md)
-- [Open Cloud Package Design Plan](../plans/2025-12-13-open-cloud-package-design.md)
 
 ## Amendment: 2026-05-24, retry transient transport errors
 

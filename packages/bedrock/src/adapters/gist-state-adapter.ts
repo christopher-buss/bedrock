@@ -15,6 +15,7 @@ import { type RetryDependencies, withRetryAsync } from "./gist-retry.ts";
 
 const GITHUB_API_BASE = "https://api.github.com";
 const GITHUB_API_VERSION = "2026-03-10";
+// GitHub answers 403 to a request without a User-Agent.
 const USER_AGENT = "bedrock";
 const MAX_INLINE_BYTES = 10_000_000;
 const MAX_VISIBILITY_ATTEMPTS = 5;
@@ -371,6 +372,16 @@ async function mapWriteFailureAsync(failure: HttpFailure): Promise<Result<void, 
 	return { err: await mapHttpErrorAsync(failure), success: false };
 }
 
+/**
+ * A gist PATCH changes only the files it names, so a write for one environment
+ * cannot corrupt a sibling's file. PATCH also creates a file with a new name;
+ * GitHub does not document this. If GitHub stops doing it, a new file write
+ * fails, and this function must change to a read-modify-write.
+ *
+ * @param ctx - Adapter context with the gist ID, token and fetch.
+ * @param state - State to write to the environment's file.
+ * @returns Success, or the State error from GitHub.
+ */
 async function writePathAsync(
 	ctx: AdapterContext,
 	state: BedrockState,

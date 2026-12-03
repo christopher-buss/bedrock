@@ -176,9 +176,6 @@ the full gate here, before any push to a remote.
 ### Config global settings
 
 - `stash = "none"` on pre-commit: no auto-stash of unstaged changes.
-- `shell = "bash -c"` on every step: required to prevent hk builtin utilities
-  from failing on Windows `cmd.exe`. This is documented as a known limitation in
-  Consequences.
 
 ### Dependency changes
 
@@ -228,10 +225,6 @@ the full gate here, before any push to a remote.
 
 ### Negative
 
-- **`shell = "bash -c"` required on Windows.** hk builtin utilities fail on
-  Windows `cmd.exe` without this setting. This is a workaround for a hk
-  limitation; if hk resolves the Windows compatibility issue upstream, the
-  setting can be removed.
 - **Pkl config format.** hk config is written in Pkl (Apple's config language),
   which most contributors will not have prior experience with. Pkl's syntax is
   learnable but adds onboarding friction compared to YAML-based alternatives.

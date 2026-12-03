@@ -9,8 +9,7 @@ development tooling. Native pnpm selects both kinds of consumers for the
 existing intent check. We retain ADR-029's explicit-intent policy: compatible
 runtime updates receive `patch`, reviewed development tooling receives `none`,
 and unknown release impact remains a human decision. The user accepted this
-design for implementation after two pairing rounds documented in the
-[implementation plan](../plans/2026-11-12-renovate-change-intents.md).
+design for implementation after two pairing rounds.
 
 Use one repository-owned pure planner for generation and validation. A
 base-owned workflow reads the PR's effective merged tree as data and appends one
