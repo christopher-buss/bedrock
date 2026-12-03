@@ -32,7 +32,7 @@ jobs:
 
       - id: claude
         name: Run Claude Code
-        uses: anthropics/claude-code-action@b316733c35db57a22f891345e735bf74e2ed4ac8 # v1.0.291
+        uses: anthropics/claude-code-action@79726e053e92242dd7646f03bbe761ca2a2a6aa6 # v1.0.293
         with:
           additional_permissions: |
             actions: read

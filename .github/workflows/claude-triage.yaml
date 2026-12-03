@@ -124,7 +124,7 @@ jobs:
       # --setting-sources user skips the repo's .claude settings and CLAUDE.md.
       - id: claude
         name: Select labels
-        uses: anthropics/claude-code-action@b316733c35db57a22f891345e735bf74e2ed4ac8 # v1.0.291
+        uses: anthropics/claude-code-action@79726e053e92242dd7646f03bbe761ca2a2a6aa6 # v1.0.293
         with:
           allowed_non_write_users: "*"
           # eslint-disable style/max-len -- single CLI tokens
