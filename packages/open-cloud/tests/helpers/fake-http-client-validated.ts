@@ -46,7 +46,7 @@ export interface FakeHttpClientOptions {
 	readonly schemaValidation?: SchemaValidationMode;
 }
 
-interface ViolationState {
+interface WrapperState {
 	readonly mode: SchemaValidationMode;
 	/**
 	 * Settles once every earlier request has reached the lite fake.
@@ -61,9 +61,12 @@ interface SendOptions {
 	readonly config: RequestConfig;
 	readonly lite: LiteFakeHttpClient;
 	readonly request: HttpRequest;
-	readonly state: ViolationState;
+	readonly state: WrapperState;
 }
 
+// Wraps the promise so awaiting `forwarded` does not adopt `lite.request`'s
+// result early; the caller awaits `pending` in the same tick, so no rejection
+// goes unhandled.
 interface Forwarded {
 	readonly pending: Promise<Result<HttpResponse, OpenCloudError>>;
 }
@@ -85,7 +88,7 @@ interface Forwarded {
  */
 export function createFakeHttpClient(fakeOptions: FakeHttpClientOptions = {}): FakeHttpClient {
 	const lite = createLiteFakeHttpClient();
-	const state: ViolationState = {
+	const state: WrapperState = {
 		mode: fakeOptions.schemaValidation ?? "strict",
 		tail: undefined,
 		violations: [],
@@ -93,7 +96,7 @@ export function createFakeHttpClient(fakeOptions: FakeHttpClientOptions = {}): F
 	return buildWrapped(lite, state);
 }
 
-function recordViolations(state: ViolationState, violations: ReadonlyArray<SchemaViolation>): void {
+function recordViolations(state: WrapperState, violations: ReadonlyArray<SchemaViolation>): void {
 	const [first] = violations;
 	if (first === undefined) {
 		return;
@@ -171,7 +174,7 @@ function forward(call: () => unknown, wrapped: FakeHttpClient): FakeHttpClient {
 	return wrapped;
 }
 
-function buildWrapped(lite: LiteFakeHttpClient, state: ViolationState): FakeHttpClient {
+function buildWrapped(lite: LiteFakeHttpClient, state: WrapperState): FakeHttpClient {
 	const wrapped: FakeHttpClient = {
 		mockApiError: (options) => forward(() => lite.mockApiError(options), wrapped),
 		mockError: (error) => forward(() => lite.mockError(error), wrapped),
