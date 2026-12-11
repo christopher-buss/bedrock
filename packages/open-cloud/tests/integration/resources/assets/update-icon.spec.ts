@@ -25,16 +25,24 @@ function mockUpdate(
 		});
 }
 
-async function sentRequestPartAsync(
-	httpClient: ReturnType<typeof createFakeHttpClient>,
-): Promise<{ readonly keys: Array<string>; readonly request: JSONValue; readonly type: string }> {
+function sentRequestPart(httpClient: ReturnType<typeof createFakeHttpClient>): {
+	readonly keys: Array<string>;
+	readonly request: JSONValue;
+} {
 	const { body } = httpClient.requests[0]!.request;
 	assert(body instanceof FormData);
 	const part = body.get("request");
-	assert(part instanceof Blob);
-	// Bun appends `;charset=utf-8` to a text part's content type; Node does not.
-	const type = part.type.replace(/;charset=utf-8$/, "");
-	return { keys: [...body.keys()], request: JSON.parse(await part.text()), type };
+	assert(typeof part === "string");
+	return { keys: [...body.keys()], request: JSON.parse(part) };
+}
+
+async function encodedBodyAsync(
+	httpClient: ReturnType<typeof createFakeHttpClient>,
+): Promise<string> {
+	const { body, method } = httpClient.requests[0]!.request;
+	assert(body instanceof FormData);
+	const request = new Request("https://apis.roblox.com/", { body, method });
+	return request.text();
 }
 
 describe("assets updateIcon", () => {
@@ -66,11 +74,23 @@ describe("assets updateIcon", () => {
 
 		await createClient(httpClient).updateIcon({ assetId: "456", iconAssetId: "789" });
 
-		await expect(sentRequestPartAsync(httpClient)).resolves.toStrictEqual({
+		expect(sentRequestPart(httpClient)).toStrictEqual({
 			keys: ["request"],
 			request: { assetId: "456", icon: "assets/789" },
-			type: "application/json",
 		});
+	});
+
+	it("should encode the request part as a form field without a filename", async ({ expect }) => {
+		expect.assertions(2);
+
+		const httpClient = mockUpdate(createFakeHttpClient());
+
+		await createClient(httpClient).updateIcon({ assetId: "456", iconAssetId: "789" });
+
+		const encoded = await encodedBodyAsync(httpClient);
+
+		expect(encoded).toContain('Content-Disposition: form-data; name="request"');
+		expect(encoded).not.toContain("filename=");
 	});
 
 	it("should send an empty icon to remove the icon", async ({ expect }) => {
@@ -80,7 +100,7 @@ describe("assets updateIcon", () => {
 
 		await createClient(httpClient).updateIcon({ assetId: "456", iconAssetId: undefined });
 
-		await expect(sentRequestPartAsync(httpClient)).resolves.toMatchObject({
+		expect(sentRequestPart(httpClient)).toMatchObject({
 			request: { assetId: "456", icon: "" },
 		});
 	});
