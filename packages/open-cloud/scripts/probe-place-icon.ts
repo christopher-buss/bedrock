@@ -191,10 +191,7 @@ async function readIcon(placeId: string): Promise<void> {
 
 async function patchIcon(placeId: string, icon: string): Promise<void> {
 	const form = new FormData();
-	form.append(
-		"request",
-		new Blob([JSON.stringify({ assetId: placeId, icon })], { type: "application/json" }),
-	);
+	form.append("request", JSON.stringify({ assetId: placeId, icon }));
 	const heading = icon === "" ? "remove place icon" : "set place icon";
 	const patched = await call({
 		heading,
