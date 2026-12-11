@@ -73,7 +73,9 @@ export function buildGetOperationRequest(parameters: GetAssetOperationParameters
 
 /**
  * Builds the multipart `PATCH` for `Assets_UpdateAsset` with
- * `updateMask=icon`. The body holds only the JSON `request` part, with no
+ * `updateMask=icon`. The body holds only the JSON `request` part, sent as a
+ * string field (Node gives a Blob part `filename="blob"`, which Roblox
+ * rejects), with no
  * `fileContent`, so the asset's content is left as it is. An empty `icon`
  * removes the icon.
  *
@@ -83,12 +85,7 @@ export function buildGetOperationRequest(parameters: GetAssetOperationParameters
 export function buildUpdateIconRequest(parameters: UpdateIconParameters): HttpRequest {
 	const icon = parameters.iconAssetId === undefined ? "" : `assets/${parameters.iconAssetId}`;
 	const body = new FormData();
-	body.append(
-		"request",
-		new Blob([JSON.stringify({ assetId: parameters.assetId, icon })], {
-			type: "application/json",
-		}),
-	);
+	body.append("request", JSON.stringify({ assetId: parameters.assetId, icon }));
 	return {
 		body,
 		method: "PATCH",
