@@ -1,11 +1,19 @@
 import type { ErrorObject, ValidateFunction } from "ajv";
+import { assert } from "vitest";
 
 import type { HttpRequest, HttpResponse } from "#src/internal/http/types";
 import { isRecord } from "#src/internal/utils/is-record";
-import { getAjv, type OpenApiValidationMode } from "#tests/conformance/_helpers";
+import {
+	getAjv,
+	getOpenApiDocument,
+	type OpenApiValidationMode,
+} from "#tests/conformance/_helpers";
 import { findOperation, type OperationMatch } from "./openapi-operations.ts";
 
 const JSON_MEDIA_TYPE = "application/json";
+const MULTIPART_MEDIA_TYPE = "multipart/form-data";
+const CONTENT_DISPOSITION =
+	/^content-disposition: form-data; name="([^"]*)"(?:; filename="([^"]*)")?/gim;
 
 /**
  * Schema-validation mode for the fake HTTP client. `"strict"` (the
@@ -61,7 +69,8 @@ export class FakeHttpClientContractError extends Error {
 /**
  * Validates an outbound request against the matched OpenAPI operation.
  * Currently covers JSON request bodies (`Record<string, unknown>`);
- * FormData and binary bodies are not validated.
+ * FormData bodies are covered by {@link validateMultipartContract} and
+ * binary bodies are not validated.
  *
  * @param request - The outbound HTTP request.
  * @returns Violations found on the request side.
@@ -83,6 +92,49 @@ export function validateRequestContract(request: HttpRequest): Array<SchemaViola
 		mode: "request",
 	});
 	return runValidator({ data: request.body, direction: "request", match, request, validator });
+}
+
+/**
+ * Validates a `FormData` request body against the matched operation's
+ * `multipart/form-data` schema. The body is encoded through a real
+ * `Response`, so each part's `filename` is what the runtime sends: a
+ * `format: binary` part must carry a filename, any other part must not,
+ * and every part must be declared by the schema. Returns no violations
+ * when no operation matches (see {@link validateRequestContract}) or the
+ * operation declares no multipart body.
+ *
+ * @param request - The outbound HTTP request.
+ * @param body - The request's `FormData` body.
+ * @returns Violations found in the encoded parts.
+ */
+export async function validateMultipartContract(
+	request: HttpRequest,
+	body: FormData,
+): Promise<Array<SchemaViolation>> {
+	const match = findOperation(request.method, request.url);
+	const properties = match === undefined ? undefined : multipartProperties(match);
+	if (match === undefined || properties === undefined) {
+		return [];
+	}
+
+	const response = new Response(body);
+	const encoded = await response.text();
+	const errors = Array.from(
+		encoded.matchAll(CONTENT_DISPOSITION),
+		([, name = "", filename = ""]) => partError(properties, { name, filename }),
+	).filter((error) => error !== undefined);
+	if (errors.length === 0) {
+		return [];
+	}
+
+	return [
+		violationAt({
+			direction: "request",
+			errors,
+			pathTemplate: match.pathTemplate,
+			request,
+		}),
+	];
 }
 
 /**
@@ -196,6 +248,57 @@ function noOperationViolation(request: HttpRequest): SchemaViolation {
 		pathTemplate: undefined,
 		url: request.url,
 	};
+}
+
+function resolveSchema(node: unknown): unknown {
+	if (!isRecord(node) || typeof node["$ref"] !== "string") {
+		return node;
+	}
+
+	const { components } = getOpenApiDocument();
+	assert(isRecord(components) && isRecord(components["schemas"]));
+	return components["schemas"][node["$ref"].replace("#/components/schemas/", "")];
+}
+
+function multipartProperties(match: OperationMatch): Readonly<Record<string, unknown>> | undefined {
+	const { requestBody } = match.operation;
+	const content = isRecord(requestBody) ? requestBody["content"] : undefined;
+	const media = isRecord(content) ? content[MULTIPART_MEDIA_TYPE] : undefined;
+	if (!isRecord(media)) {
+		return undefined;
+	}
+
+	const schema = resolveSchema(media["schema"]);
+	assert(isRecord(schema) && isRecord(schema["properties"]));
+	return schema["properties"];
+}
+
+function isBinary(property: unknown): boolean {
+	const schema = resolveSchema(property);
+	assert(isRecord(schema));
+	return (
+		schema["format"] === "binary" || (schema["type"] === "array" && isBinary(schema["items"]))
+	);
+}
+
+function partError(
+	properties: Readonly<Record<string, unknown>>,
+	{ name, filename }: { readonly filename: string; readonly name: string },
+): string | undefined {
+	if (!Object.hasOwn(properties, name)) {
+		return `part "${name}" is not declared by the multipart schema`;
+	}
+
+	const binary = isBinary(properties[name]);
+	if (binary && filename === "") {
+		return `part "${name}" is a file (format: binary) but has no filename`;
+	}
+
+	if (!binary && filename !== "") {
+		return `part "${name}" is a field but is encoded as a file with filename "${filename}"`;
+	}
+
+	return undefined;
 }
 
 function pickResponseValidator(options: {

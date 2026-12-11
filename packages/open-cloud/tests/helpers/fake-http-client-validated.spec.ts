@@ -1,6 +1,7 @@
 import { assert, describe, it } from "vitest";
 
 import type { HttpRequest, RequestConfig } from "#src/internal/http/types";
+import { loadFixture } from "#tests/conformance/_helpers";
 import { createFakeHttpClient, FakeHttpClientContractError } from "./fake-http-client-validated.ts";
 import { validGamePassBody } from "./game-passes.ts";
 
@@ -13,6 +14,17 @@ const gamePassGet: HttpRequest = {
 	method: "GET",
 	url: "/game-passes/v1/universes/42/game-passes/999/creator",
 };
+
+function iconPatch(part: Blob | string): HttpRequest {
+	const body = new FormData();
+	if (typeof part === "string") {
+		body.append("request", part);
+	} else {
+		body.append("request", part, "request.json");
+	}
+
+	return { body, method: "PATCH", url: "/assets/v1/assets/456?updateMask=icon" };
+}
 
 describe(createFakeHttpClient, () => {
 	describe("schema validation", () => {
@@ -130,6 +142,75 @@ describe(createFakeHttpClient, () => {
 							"/game-passes/v1/universes/{universeId}/game-passes/{gamePassId}/creator",
 					},
 				});
+			});
+		});
+
+		describe("multipart", () => {
+			it("should throw on a field part encoded as a file and keep the mock queued", async ({
+				expect,
+			}) => {
+				expect.assertions(2);
+
+				const fake = createFakeHttpClient().mockResponse({
+					body: loadFixture("assets", "update-icon-response.json"),
+					status: 200,
+				});
+
+				await expect(
+					fake.request(iconPatch(new Blob(["{}"])), config),
+				).rejects.toMatchObject({
+					violation: {
+						direction: "request",
+						pathTemplate: "/assets/v1/assets/{assetId}",
+					},
+				});
+				expect(fake.pendingMocks).toBe(1);
+			});
+
+			it("should consume mocks in call order behind a multipart request", async ({
+				expect,
+			}) => {
+				expect.assertions(2);
+
+				const fake = createFakeHttpClient()
+					.mockResponse({
+						body: loadFixture("assets", "update-icon-response.json"),
+						status: 200,
+					})
+					.mockResponse({ body: validGamePassBody(), status: 200 })
+					.mockResponse({ body: validGamePassBody(), status: 200 });
+
+				const results = await Promise.all([
+					fake.request(iconPatch("{}"), config),
+					fake.request(gamePassGet, config),
+				]);
+				await fake.request(gamePassGet, config);
+
+				expect(results.map((result) => result.success)).toStrictEqual([true, true]);
+				expect(fake.requests.map(({ request }) => request.method)).toStrictEqual([
+					"PATCH",
+					"GET",
+					"GET",
+				]);
+			});
+
+			it("should record a multipart violation under warn", async ({ expect }) => {
+				expect.assertions(1);
+
+				const fake = createFakeHttpClient({ schemaValidation: "warn" }).mockResponse({
+					body: loadFixture("assets", "update-icon-response.json"),
+					status: 200,
+				});
+
+				await fake.request(iconPatch(new Blob(["{}"])), config);
+
+				expect(fake.schemaViolations).toStrictEqual([
+					expect.objectContaining({
+						errors: [
+							'part "request" is a field but is encoded as a file with filename "request.json"',
+						],
+					}),
+				]);
 			});
 		});
 
