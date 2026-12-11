@@ -57,6 +57,13 @@ interface ViolationState {
 	readonly violations: Array<SchemaViolation>;
 }
 
+interface SendOptions {
+	readonly config: RequestConfig;
+	readonly lite: LiteFakeHttpClient;
+	readonly request: HttpRequest;
+	readonly state: ViolationState;
+}
+
 interface Forwarded {
 	readonly pending: Promise<Result<HttpResponse, OpenCloudError>>;
 }
@@ -104,12 +111,7 @@ async function validateAndForward({
 	lite,
 	request,
 	state,
-}: {
-	readonly config: RequestConfig;
-	readonly lite: LiteFakeHttpClient;
-	readonly request: HttpRequest;
-	readonly state: ViolationState;
-}): Promise<Forwarded> {
+}: SendOptions): Promise<Forwarded> {
 	recordViolations(state, validateRequestContract(request));
 	if (request.body instanceof FormData) {
 		recordViolations(state, await validateMultipartContract(request, request.body));
@@ -118,12 +120,7 @@ async function validateAndForward({
 	return { pending: lite.request(request, config) };
 }
 
-async function forwardInOrder(options: {
-	readonly config: RequestConfig;
-	readonly lite: LiteFakeHttpClient;
-	readonly request: HttpRequest;
-	readonly state: ViolationState;
-}): Promise<Result<HttpResponse, OpenCloudError>> {
+async function forwardInOrder(options: SendOptions): Promise<Result<HttpResponse, OpenCloudError>> {
 	const { state } = options;
 	const previous = state.tail ?? Promise.resolve();
 	const forwarded = previous.then(async () => validateAndForward(options));
@@ -144,12 +141,7 @@ async function sendNow({
 	lite,
 	request,
 	state,
-}: {
-	readonly config: RequestConfig;
-	readonly lite: LiteFakeHttpClient;
-	readonly request: HttpRequest;
-	readonly state: ViolationState;
-}): Promise<Result<HttpResponse, OpenCloudError>> {
+}: SendOptions): Promise<Result<HttpResponse, OpenCloudError>> {
 	recordViolations(state, validateRequestContract(request));
 	return lite.request(request, config);
 }
@@ -159,12 +151,7 @@ async function validatingRequest({
 	lite,
 	request,
 	state,
-}: {
-	readonly config: RequestConfig;
-	readonly lite: LiteFakeHttpClient;
-	readonly request: HttpRequest;
-	readonly state: ViolationState;
-}): Promise<Result<HttpResponse, OpenCloudError>> {
+}: SendOptions): Promise<Result<HttpResponse, OpenCloudError>> {
 	if (state.mode === "off") {
 		return lite.request(request, config);
 	}
