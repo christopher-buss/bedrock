@@ -13,6 +13,8 @@ const BLOCK_SCALAR = /^[|>]/u;
 const LINE_BREAK = /\r?\n/u;
 const DEPLOY_COMMAND_DEFAULT = /^\s{2}deploy-command:\r?\n\s+default:\s*(?<value>.+?)\s*$/mu;
 const ALLOW_SPEND_DEFAULT = /^\s{2}allow-spend:\r?\n\s+default:\s*(?<value>.+?)\s*$/mu;
+const GIST_TOKEN_INPUT = /^\s{2}gist-token:\r?\n(?<body>(?:\s{4,}\S.*(?:\r?\n|$))+)/mu;
+const REQUIRED_KEY = /^\s+required:\s*(?<value>\S+)\s*$/mu;
 
 function indentOf(line: string): number {
 	return line.length - line.trimStart().length;
@@ -65,6 +67,12 @@ function deployCommandDefault(): string | undefined {
 
 function allowSpendDefault(): string | undefined {
 	return ALLOW_SPEND_DEFAULT.exec(DEPLOY_ACTION)?.groups?.["value"];
+}
+
+function gistTokenRequired(): string | undefined {
+	const body = GIST_TOKEN_INPUT.exec(DEPLOY_ACTION)?.groups?.["body"];
+	assert(body !== undefined, "deploy/action.yaml has no gist-token input");
+	return REQUIRED_KEY.exec(body)?.groups?.["value"];
 }
 
 function runDeployScript(allowSpend: string | undefined): string {
@@ -133,6 +141,12 @@ describe("@bedrock-rbx/actions composite manifests", () => {
 		expect.assertions(1);
 
 		expect(allowSpendDefault()).toBe('"false"');
+	});
+
+	it("should not require gist-token, which only gist-backed state reads", ({ expect }) => {
+		expect.assertions(1);
+
+		expect(gistTokenRequired()).toBe("false");
 	});
 
 	it("should pass --allow-spend when allow-spend is true", ({ expect }) => {
