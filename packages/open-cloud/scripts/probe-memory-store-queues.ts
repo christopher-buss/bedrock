@@ -17,7 +17,7 @@
 //
 // Run with:
 // BEDROCK_API_KEY=<key with universe.memory-store-queue-item:write,read,delete>
-// \ ROBLOX_TEST_UNIVERSE_ID=<universe id> \ node --env-file=.env
+// \ ROBLOX_TEST_UNIVERSE_ID=<universe id> \ node --env-file-if-exists=.env
 // packages/open-cloud/scripts/probe-memory-store-queues.ts
 //
 // The script never writes to the repo. Pipe stdout to a file if you

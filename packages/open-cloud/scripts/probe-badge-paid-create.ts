@@ -30,8 +30,8 @@
 // Run with:
 // ROBLOX_API_KEY=<key with legacy-universe.badge:manage-and-spend-robux> \
 // ROBLOX_PROBE_UNIVERSE_ID=<universe id> \
-// node --env-file=.env packages/open-cloud/scripts/probe-badge-paid-create.ts
-// --confirm-spend 100
+// node --env-file-if-exists=.env
+// packages/open-cloud/scripts/probe-badge-paid-create.ts --confirm-spend 100
 //
 // This probe sends a multipart or binary body, and Node and Bun encode
 // those differently. Run it under Node and again under Bun

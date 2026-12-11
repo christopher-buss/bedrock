@@ -216,8 +216,8 @@ your own API key. Name the file by operation and outcome (`get-response.json`,
 `list-response.json`, `error-not-found.json`).
 
 Run probes under Node by default, because the Bedrock CLI runs under Node:
-`node --env-file=.env packages/open-cloud/scripts/<probe>.ts`. A probe that
-sends a multipart or binary body must also run under Bun
+`node --env-file-if-exists=.env packages/open-cloud/scripts/<probe>.ts`. A probe
+that sends a multipart or binary body must also run under Bun
 (`bun --env-file=.env ...`). The two runtimes encode these bodies differently.
 For example, Node gives a `Blob` part `filename="blob"` and Bun gives it
 `filename=""`, and Roblox reads only the first as a file.

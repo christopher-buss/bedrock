@@ -26,7 +26,8 @@
 // isForSale=false where the endpoint takes it.
 //
 // Run with credentials in the repo-root .env:
-// node --env-file=.env packages/open-cloud/scripts/probe-icon-removal.ts list
+// node --env-file-if-exists=.env
+// packages/open-cloud/scripts/probe-icon-removal.ts list
 //
 // This probe sends a multipart or binary body, and Node and Bun encode
 // those differently. Run it under Node and again under Bun

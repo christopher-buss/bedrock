@@ -30,7 +30,8 @@
 // icon: use `read` first and restore the old value with `set` or `remove`.
 //
 // Run with credentials in the repo-root .env:
-// node --env-file=.env packages/open-cloud/scripts/probe-place-icon.ts read
+// node --env-file-if-exists=.env packages/open-cloud/scripts/probe-place-icon.ts
+// read
 //
 // This probe sends a multipart or binary body, and Node and Bun encode
 // those differently. Run it under Node and again under Bun
