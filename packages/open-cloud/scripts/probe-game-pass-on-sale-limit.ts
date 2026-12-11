@@ -23,7 +23,8 @@
 // Run with:
 // ROBLOX_API_KEY=<key with game-pass:read + developer-product:read> \
 // ROBLOX_TEST_UNIVERSE_ID=<universe id> \
-// bun packages/open-cloud/scripts/probe-game-pass-on-sale-limit.ts
+// node --env-file=.env
+// packages/open-cloud/scripts/probe-game-pass-on-sale-limit.ts
 //
 // The script never writes to the repo. Pipe stdout to a file to keep the
 // capture (`... | tee probe.log`).

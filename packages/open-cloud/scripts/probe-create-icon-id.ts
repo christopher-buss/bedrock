@@ -23,7 +23,11 @@
 // Run with:
 // ROBLOX_API_KEY=<key with legacy-universe.badge:write, game-pass:read+write> \
 // ROBLOX_TEST_UNIVERSE_ID=<universe id> \
-// bun packages/open-cloud/scripts/probe-create-icon-id.ts
+// node --env-file=.env packages/open-cloud/scripts/probe-create-icon-id.ts
+//
+// This probe sends a multipart or binary body, and Node and Bun encode
+// those differently. Run it under Node and again under Bun
+// (`bun --env-file=.env ...`) before you trust a capture.
 //
 // The script never writes to the repo. Pipe stdout to a file to keep the
 // capture (`... | tee probe.log`).

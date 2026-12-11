@@ -24,7 +24,7 @@
 // ROBLOX_API_KEY=<key with universe.place.luau-execution-session:write,read> \
 // ROBLOX_TEST_UNIVERSE_ID=<universe id> \
 // ROBLOX_TEST_PLACE_ID=<place id> \
-// bun packages/open-cloud/scripts/probe-luau-internal-timeout.ts
+// node --env-file=.env packages/open-cloud/scripts/probe-luau-internal-timeout.ts
 //
 // Optional: ROBLOX_TEST_PLACE_VERSION_ID (skips head-version discovery),
 // PROBE_ACCEPTED_TASKS (default 20), PROBE_MAX_SUBMITS, PROBE_OBSERVATION_MS,

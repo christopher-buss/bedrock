@@ -29,7 +29,8 @@
 // ROBLOX_API_KEY=<key with universe.place.luau-execution-session:write> \
 // ROBLOX_TEST_UNIVERSE_ID=<universe id> \
 // ROBLOX_TEST_PLACE_ID=<place id> \
-// bun packages/open-cloud/scripts/probe-luau-submit-bucket-separation.ts
+// node --env-file=.env
+// packages/open-cloud/scripts/probe-luau-submit-bucket-separation.ts
 //
 // The script never writes to the repo. It needs real Open Cloud
 // credentials, so it cannot be run in CI.

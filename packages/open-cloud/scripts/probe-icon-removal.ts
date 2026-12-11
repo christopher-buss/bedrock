@@ -25,8 +25,12 @@
 // created here. Passes and products are kept off sale. Every update sends
 // isForSale=false where the endpoint takes it.
 //
-// Run with credentials in the environment (the repo-root .env works with bun):
-// bun --conditions source packages/open-cloud/scripts/probe-icon-removal.ts list
+// Run with credentials in the repo-root .env:
+// node --env-file=.env packages/open-cloud/scripts/probe-icon-removal.ts list
+//
+// This probe sends a multipart or binary body, and Node and Bun encode
+// those differently. Run it under Node and again under Bun
+// (`bun --env-file=.env ...`) before you trust a capture.
 //
 // The script never prints the API key and never writes to the repo. Pipe
 // stdout to a file to keep the capture.

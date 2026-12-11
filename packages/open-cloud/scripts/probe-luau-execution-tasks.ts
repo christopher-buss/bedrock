@@ -22,8 +22,8 @@
 // ROBLOX_TEST_PLACE_ID (defaults to the universe's start place). Submits are
 // paced from the live `x-ratelimit-*` headers.
 //
-// Run with credentials in the environment (the repo-root .env works with bun):
-// bun --conditions source
+// Run with credentials in the repo-root .env:
+// node --env-file=.env
 // packages/open-cloud/scripts/probe-luau-execution-tasks.ts timeouts
 //
 // The script never prints the API key and never writes to the repo. Pipe

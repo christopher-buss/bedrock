@@ -29,8 +29,12 @@
 // has no delete; archive hides one). `set` and `remove` change a live place
 // icon: use `read` first and restore the old value with `set` or `remove`.
 //
-// Run with credentials in the environment (the repo-root .env works with bun):
-// bun --conditions source packages/open-cloud/scripts/probe-place-icon.ts read
+// Run with credentials in the repo-root .env:
+// node --env-file=.env packages/open-cloud/scripts/probe-place-icon.ts read
+//
+// This probe sends a multipart or binary body, and Node and Bun encode
+// those differently. Run it under Node and again under Bun
+// (`bun --env-file=.env ...`) before you trust a capture.
 //
 // The script never prints the API key and never writes to the repo. Pipe
 // stdout to a file to keep the capture. Rate-limit headers are printed with

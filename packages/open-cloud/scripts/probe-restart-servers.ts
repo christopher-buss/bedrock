@@ -39,7 +39,7 @@
 // ROBLOX_API_KEY=<key with universe:write + universe:read> \
 // ROBLOX_TEST_UNIVERSE_ID=<universe id> \
 // [ROBLOX_TEST_PLACE_ID=<place id>] \
-// bun packages/open-cloud/scripts/probe-restart-servers.ts
+// node --env-file=.env packages/open-cloud/scripts/probe-restart-servers.ts
 //
 // The script never writes to the repo. Pipe stdout to a file to keep the
 // capture (`... | tee probe.log`).
