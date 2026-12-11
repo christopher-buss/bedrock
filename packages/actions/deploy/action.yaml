@@ -39,8 +39,11 @@ inputs:
     description: Bedrock environment to deploy (passed as --env).
     required: true
   gist-token:
-    description: Token Bedrock uses for gist-backed state (exposed as BEDROCK_GITHUB_TOKEN).
-    required: true
+    description: >-
+      Token Bedrock uses for gist-backed state (exposed as
+      BEDROCK_GITHUB_TOKEN). Only gist-backed state reads it; omit it for other
+      state backends, such as @bedrock-rbx/state-s3.
+    required: false
   paths:
     description: >-
       Whitespace-separated paths to reflow — typically your Bedrock
