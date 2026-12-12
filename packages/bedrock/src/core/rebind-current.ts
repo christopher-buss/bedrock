@@ -213,14 +213,24 @@ function withDeclaredIconRemoval(
 }
 
 function orphanRefusal(orphans: ReadonlyArray<ResourceCurrentState>): Result<never, OrphanError> {
+	const hasUniverse = orphans.some(({ kind }) => kind === "universe");
+	const others = orphans.length - (hasUniverse ? 1 : 0);
+	const remedies = [
+		...(others === 0
+			? []
+			: [
+					`Restore each ${hasUniverse ? "other " : ""}entry with retired: true to retire it, retired: "untrack" to stop managing it without changing Roblox, or movedFrom on its new entry to preserve its Roblox ID.`,
+				]),
+		...(hasUniverse
+			? ['A universe entry takes no retired field: set orphans: "retire" to retire it.']
+			: []),
+	];
 	return {
 		err: {
 			kind: "orphanRejected",
 			message: `Unresolved orphans: ${orphans
 				.map((entry) => `${entry.kind}:${entry.key}`)
-				.join(
-					", ",
-				)}. Restore each entry with retired: true to retire it, retired: "untrack" to stop managing it without changing Roblox, or movedFrom on its new entry to preserve its Roblox ID.`,
+				.join(", ")}. ${remedies.join(" ")}`,
 			orphans: orphans.map(({ key, kind }) => ({ key, kind })),
 		},
 		success: false,
