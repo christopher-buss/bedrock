@@ -81,6 +81,73 @@ describe(rebindCurrent, () => {
 		});
 	});
 
+	it("should refuse to retire a provisioned universe while config still declares a place it tracks", ({
+		expect,
+	}) => {
+		expect.hasAssertions();
+
+		const result = rebindCurrent(
+			[
+				{ key: asResourceKey("start"), kind: "place" },
+				{ key: asResourceKey("arena"), kind: "place" },
+				{ key: asResourceKey("lobby"), kind: "place", retired: true },
+			],
+			{
+				orphanPolicy: "retire",
+				resources: [
+					provisionedUniverse(),
+					provisionedRootPlace(),
+					unidentifiedPlace("arena"),
+					unidentifiedPlace("lobby"),
+				],
+			},
+		);
+
+		expect(result).toStrictEqual({
+			err: {
+				key: UNIVERSE_KEY,
+				kind: "retirementRejected",
+				message:
+					"Cannot retire universe 'main' while config still declares its places (start, arena). Remove those places from config, or retire them, then deploy again.",
+			},
+			success: false,
+		});
+	});
+
+	it("should retire a provisioned universe once config declares no place State tracks", ({
+		expect,
+	}) => {
+		expect.hasAssertions();
+
+		const result = rebindCurrent(
+			[
+				{ key: asResourceKey("lobby"), kind: "place" },
+				{ key: asResourceKey("old-pass"), kind: "place" },
+				{ key: PASS_KEY, kind: "gamePass" },
+			],
+			{
+				orphanPolicy: "retire",
+				resources: [
+					provisionedUniverse(),
+					provisionedRootPlace(),
+					gamePassCurrent(),
+					gamePassCurrent({ key: asResourceKey("old-pass") }),
+				],
+			},
+		);
+
+		expect(result).toMatchObject({
+			data: {
+				orphans: [
+					{ kind: "universe" },
+					{ key: "start", kind: "place" },
+					{ key: "old-pass", kind: "gamePass" },
+				],
+			},
+			success: true,
+		});
+	});
+
 	it("should not rebind a saved place without an ID to a new place entry without one", ({
 		expect,
 	}) => {

@@ -395,6 +395,31 @@ describe("retiring a provisioned universe", () => {
 		expect(store.writes).toStrictEqual([]);
 	});
 
+	it("should refuse to retire the universe while config still declares its root place", async ({
+		expect,
+	}) => {
+		expect.hasAssertions();
+
+		const clients = fakeClients();
+		const { options, store } = deployOptions(clients, provisionedState());
+
+		const result = await deploy({
+			...options,
+			config: { ...CONFIG, places: { start: { displayName: "Start" } } },
+		});
+
+		expect(result).toMatchObject({
+			err: {
+				cause: { key: "main", kind: "retirementRejected" },
+				kind: "buildDesiredFailed",
+			},
+			success: false,
+		});
+		expect(store.writes).toStrictEqual([]);
+		expect(clients.universes.requests).toBeEmpty();
+		expect(clients.places.requests).toBeEmpty();
+	});
+
 	it("should retire the universe after the live check reads it", async ({ expect }) => {
 		expect.hasAssertions();
 

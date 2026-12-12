@@ -56,6 +56,45 @@ export function assertPlaceRetirements(
 	return { data: undefined, success: true };
 }
 
+/**
+ * Refuse to retire a provisioned universe while config still declares a
+ * place State tracks: the universe's retirement drops its root place from
+ * State, and Roblox keeps no universe for the other places.
+ *
+ * @param declarations - Full config identities, with orphans as retired.
+ * @param current - Saved resources.
+ * @returns `Ok`, or the refused universe retirement.
+ */
+export function assertUniverseRetirement(
+	declarations: ReadonlyArray<Declaration>,
+	current: ReadonlyArray<ResourceCurrentState>,
+): Result<undefined, RetirementError> {
+	const universe = current.find((resource) => resource.kind === "universe");
+	const kept = declarations
+		.filter((entry) => {
+			return (
+				entry.kind === "place" &&
+				entry.retired === undefined &&
+				current.some(
+					(resource) => resource.kind === entry.kind && resource.key === entry.key,
+				)
+			);
+		})
+		.map((entry) => entry.key);
+	if (universe === undefined || !isRetiringUniverse(declarations) || kept.length === 0) {
+		return { data: undefined, success: true };
+	}
+
+	return {
+		err: {
+			key: universe.key,
+			kind: "retirementRejected",
+			message: `Cannot retire universe '${universe.key}' while config still declares its places (${kept.join(", ")}). Remove those places from config, or retire them, then deploy again.`,
+		},
+		success: false,
+	};
+}
+
 function placeRetirementRefusal(
 	place: ResourceCurrentState<"place">,
 	{

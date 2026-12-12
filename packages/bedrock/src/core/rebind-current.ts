@@ -3,7 +3,7 @@ import type { Result } from "@bedrock-rbx/ocale";
 import type { ResourceKey } from "../types/ids.ts";
 import type { BuildDesiredError } from "./kinds/module.ts";
 import { universeKind } from "./kinds/universe.ts";
-import { assertPlaceRetirements } from "./place-retirement-guard.ts";
+import { assertPlaceRetirements, assertUniverseRetirement } from "./place-retirement-guard.ts";
 import { rebindPlaceIds } from "./rebind-place-ids.ts";
 import { resolvePlaceId } from "./resolve-roblox-id.ts";
 import type { ResourceCurrentState, ResourceKind } from "./resources.ts";
@@ -250,15 +250,16 @@ function validateOrphans(
 		return orphanRefusal(orphans);
 	}
 
-	const retirement = assertPlaceRetirements(
-		[
-			...declarations,
-			...orphans.map(({ key, kind }) => {
-				return { key, kind, retired: true as const };
-			}),
-		],
-		baseline.resources,
-	);
+	const marked = [
+		...declarations,
+		...orphans.map(({ key, kind }) => {
+			return { key, kind, retired: true as const };
+		}),
+	];
+	const universe = assertUniverseRetirement(marked, baseline.resources);
+	const retirement = universe.success
+		? assertPlaceRetirements(marked, baseline.resources)
+		: universe;
 	return retirement.success ? { data: { ...baseline, orphans }, success: true } : retirement;
 }
 
