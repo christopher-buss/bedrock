@@ -12,6 +12,7 @@ t.describe("Resource entry shapes", function()
 			discordSocialLink: (SocialLink | "$none")?,
 			displayName: string?,
 			facebookSocialLink: (SocialLink | "$none")?,
+			groupId: string?,
 			guildedSocialLink: (SocialLink | "$none")?,
 			icon: ({ ["en-us"]: string, [string]: never } | "$none")?,
 			mobileEnabled: boolean?,
