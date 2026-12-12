@@ -104,6 +104,32 @@ describe(withoutTrackedProvisions, () => {
 		).toStrictEqual([LOBBY_DESIRED]);
 	});
 
+	it("should drop a provisioned place with a file whose movedFrom Key State tracks", ({
+		expect,
+	}) => {
+		expect.assertions(1);
+
+		const hub = { ...LOBBY, key: asResourceKey("hub"), movedFrom: "lobby" };
+
+		expect(
+			withoutTrackedProvisions([{ ...LOBBY_DESIRED, key: hub.key, movedFrom: "lobby" }], {
+				prior: [TRACKED_LOBBY],
+				resources: [hub],
+			}),
+		).toBeEmpty();
+	});
+
+	it("should keep a provisioned place whose movedFrom Key State does not track", ({ expect }) => {
+		expect.assertions(1);
+
+		const hub = { ...LOBBY, key: asResourceKey("hub"), movedFrom: "arena" };
+		const hubDesired = { ...LOBBY_DESIRED, key: hub.key, movedFrom: "arena" };
+
+		expect(
+			withoutTrackedProvisions([hubDesired], { prior: [TRACKED_LOBBY], resources: [hub] }),
+		).toStrictEqual([hubDesired]);
+	});
+
 	it("should keep a tracked place that is not provisioned with a file", ({ expect }) => {
 		expect.assertions(1);
 

@@ -396,3 +396,55 @@ describe("provisioning a place with a filePath", () => {
 		expect(requestLines(http).slice(3)).toStrictEqual([PUBLISH_URL]);
 	});
 });
+
+describe("renaming the Key of a provisioned place with a filePath", () => {
+	it("should rebind the place on a codegen deploy without a create or a second publish", async ({
+		expect,
+	}) => {
+		expect.assertions(2);
+
+		const http = createFakeHttpClient()
+			.mockResponse({ body: { placeId: Number(NEW_PLACE_ID) }, status: 200 })
+			.mockResponse({ body: validPlaceBody(), status: 200 })
+			.mockResponse({ body: { versionNumber: 1 }, status: 200 });
+		const store = fakeStateStore();
+		const lobby = {
+			description: "The lobby.",
+			displayName: "Lobby",
+			filePath: "lobby.rbxl",
+			serverSize: 20,
+		};
+		async function deployOnce(places: NonNullable<Config["places"]>) {
+			return deploy({
+				build: () => {},
+				codegenWriter: {
+					async write() {
+						return { data: undefined, success: true };
+					},
+				},
+				config: { codegen: { enabled: true }, environments: { production: {} }, places },
+				emit: () => [],
+				environment: "production",
+				live: false,
+				readFile: async () => new Uint8Array(),
+				registry: registryFor(http),
+				statePort: store.port,
+			});
+		}
+
+		const first = await deployOnce({ lobby });
+		assert(first.success, JSON.stringify(first));
+
+		const renamed = await deployOnce({ hub: { ...lobby, movedFrom: "lobby" } });
+		assert(renamed.success, JSON.stringify(renamed));
+
+		expect(requestLines(http)).toStrictEqual([CREATE_URL, PATCH_URL, PUBLISH_URL]);
+		expect(store.states.get("production")!.resources).toStrictEqual([
+			expect.objectContaining({
+				key: "hub",
+				filePath: "lobby.rbxl",
+				outputs: { placeId: NEW_PLACE_ID, versionNumber: 1 },
+			}),
+		]);
+	});
+});

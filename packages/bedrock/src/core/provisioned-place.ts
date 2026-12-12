@@ -58,13 +58,20 @@ export function withoutTrackedProvisions(
 		readonly resources: ReadonlyArray<ResourceDesiredInput>;
 	},
 ): ReadonlyArray<ResourceDesiredState | RetiredInput> {
-	const tracked = new Set<ResourceKey>(
+	const tracked = new Set<string>(
 		prior.filter((resource) => resource.kind === "place").map(({ key }) => key),
 	);
 	const provisioned = new Set<ResourceKey>(
 		resources.filter((input) => isProvisionedBuildablePlace(input)).map(({ key }) => key),
 	);
 	return desired.filter((entry) => {
-		return entry.kind !== "place" || !provisioned.has(entry.key) || !tracked.has(entry.key);
+		if (entry.kind !== "place" || !provisioned.has(entry.key)) {
+			return true;
+		}
+
+		// A renamed Key is still tracked under the Key it moves from.
+		const isTracked =
+			tracked.has(entry.key) || ("movedFrom" in entry && tracked.has(entry.movedFrom));
+		return !isTracked;
 	});
 }
