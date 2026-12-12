@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 
 import type { flattenConfig } from "./flatten.ts";
+import { resolveUniverseId } from "./resolve-roblox-id.ts";
 import type { ResourceCurrentState } from "./resources.ts";
 import type { ResolvedConfig } from "./schema.ts";
 import type { BedrockState } from "./state.ts";
@@ -35,6 +36,19 @@ export function matchesVisibilityPreparation(
 }
 
 /**
+ * Whether a saved resource is the universe with this Roblox ID.
+ * @param resource - A saved resource of any Kind.
+ * @param universeId - Roblox ID of the managed universe.
+ * @returns `true` when the resource is that universe.
+ */
+export function isManagedUniverse(
+	resource: ResourceCurrentState,
+	universeId: string | undefined,
+): resource is ResourceCurrentState<"universe"> {
+	return resource.kind === "universe" && resolveUniverseId(resource, resource) === universeId;
+}
+
+/**
  * Remove visibility ownership without changing any other managed field.
  * @param resource - A confirmed resource snapshot.
  * @returns The resource with visibility ownership removed.
@@ -58,9 +72,7 @@ export function withoutUncertainVisibility(
 	resource: ResourceCurrentState,
 	universeId: string | undefined,
 ): ResourceCurrentState {
-	return resource.kind === "universe" && resource.universeId === universeId
-		? withoutVisibility(resource)
-		: resource;
+	return isManagedUniverse(resource, universeId) ? withoutVisibility(resource) : resource;
 }
 
 /**
@@ -95,14 +107,9 @@ export function visibilityBaseline(
 	readonly confirmed: "private" | "public" | undefined;
 	readonly journal: BedrockState["universeVisibility"];
 } {
-	const live = liveResources?.find(
-		(resource) => resource.kind === "universe" && resource.universeId === universeId,
-	);
+	const live = liveResources?.find((resource) => isManagedUniverse(resource, universeId));
 	const current =
-		live ??
-		saved.resources.find(
-			(resource) => resource.kind === "universe" && resource.universeId === universeId,
-		);
+		live ?? saved.resources.find((resource) => isManagedUniverse(resource, universeId));
 	const journal = reconcileConfirmedJournal(saved.universeVisibility, live);
 	return { confirmed: lastConfirmedVisibility(current, { journal, universeId }), journal };
 }

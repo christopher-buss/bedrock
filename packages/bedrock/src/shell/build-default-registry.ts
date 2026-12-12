@@ -11,6 +11,7 @@ import { createDeveloperProductDriver } from "../adapters/developer-product-driv
 import { createGamePassDriver } from "../adapters/game-pass-driver.ts";
 import { createPlaceDriver } from "../adapters/place-driver.ts";
 import { createUniverseDriver } from "../adapters/universe-driver.ts";
+import { resolveUniverseId } from "../core/resolve-roblox-id.ts";
 import type { ResolvedConfig } from "../core/schema.ts";
 import type { DriverRegistry } from "../ports/resource-driver.ts";
 import { asRobloxAssetId } from "../types/ids.ts";
@@ -109,7 +110,7 @@ export function buildDefaultRegistry(
 		return missingApiKey();
 	}
 
-	const rawUniverseId = deps.config.universe?.universeId;
+	const rawUniverseId = resolveUniverseId(deps.config.universe);
 	if (rawUniverseId === undefined) {
 		return missingUniverseId();
 	}
