@@ -1,4 +1,5 @@
-import { ApiError, OpenCloudError, type RequestOptions, type Result } from "@bedrock-rbx/ocale";
+import type { OpenCloudError } from "@bedrock-rbx/ocale";
+import { ApiError, type RequestOptions, type Result } from "@bedrock-rbx/ocale";
 import type { AssetsClient } from "@bedrock-rbx/ocale/assets";
 import type { PlacesClient } from "@bedrock-rbx/ocale/places";
 import type { UniverseOwner, UniversesClient } from "@bedrock-rbx/ocale/universes";
@@ -12,8 +13,6 @@ import {
 import { withRedactedIcon } from "../core/redacted-icon.ts";
 import { resolvePlaceId, savedPlaceId } from "../core/resolve-roblox-id.ts";
 import type { PlaceDesiredState, PlaceOutputs, ResourceCurrentState } from "../core/resources.ts";
-import { retiredResourceName } from "../core/retired-resource-name.ts";
-import { rootPlaceRetirementRefusal } from "../core/retirement-refusals.ts";
 import { DEFAULT_TEMPLATE_PLACE_ID } from "../core/template-place.ts";
 import type { ResourceApplyContext, ResourceDriver } from "../ports/resource-driver.ts";
 import { asRobloxAssetId, type RobloxAssetId } from "../types/ids.ts";
@@ -21,6 +20,7 @@ import { reconcileAssetIconAsync, recordedImageInputs, setAssetIconAsync } from 
 import { applyRequestOptions, createRequestOptions } from "./create-request-options.ts";
 import { liveIconReader, placeIconOutputs } from "./live-icon-outputs.ts";
 import { listPlacesAsync, type PlaceLiveReadDeps, readPlaceAsync } from "./place-live-reads.ts";
+import { retirePlaceAsync } from "./place-retire.ts";
 
 /**
  * Dependencies of `createPlaceDriver`. `universeId` is captured at
@@ -115,6 +115,11 @@ interface PublishInputs {
  * File paths, hashes and published versions are unreadable and stay absent.
  * A missing place returns `Ok(undefined)`; other read failures are retained.
  *
+ * `retire` refuses the root place, then clears the description and sets
+ * `serverSize` to 1. An adopted place takes a timestamped deprecated name. A
+ * provisioned place is renamed `[Retired] <Key>` and loses its icon, which
+ * needs the assets client; Open Cloud cannot delete it, so it stays live.
+ *
  * @since 0.1.0
  *
  * @param deps - Injected ocale client, file reader, and owning universe.
@@ -206,7 +211,7 @@ export function createPlaceDriver(deps: PlaceDriverDeps): ResourceDriver<"place"
 			return readPlaceAsync(liveReadDeps(deps), placeId);
 		},
 		async retire(current, context) {
-			return retirePlaceAsync(deps, { context, current });
+			return retirePlaceAsync(deps, { current, options: applyRequestOptions(context) });
 		},
 		// eslint-disable-next-line better-max-params/better-max-params -- signature is fixed by the ResourceDriver.update port contract (current, desired, context).
 		async update(current, desired, context) {
@@ -265,46 +270,6 @@ async function createdPlaceIdAsync(
 	return created.success
 		? { data: asRobloxAssetId(created.data.placeId), success: true }
 		: created;
-}
-
-async function retirePlaceAsync(
-	dependencies: PlaceDriverDeps,
-	{
-		context,
-		current,
-	}: {
-		readonly context: ResourceApplyContext | undefined;
-		readonly current: ResourceCurrentState<"place">;
-	},
-): Promise<Result<undefined, OpenCloudError>> {
-	const options = applyRequestOptions(context);
-	const placeId = savedPlaceId(current);
-	const place = await dependencies.client.get(
-		{ placeId, universeId: dependencies.universeId },
-		options,
-	);
-	if (!place.success) {
-		return place;
-	}
-
-	if (place.data.root) {
-		return {
-			err: new OpenCloudError(rootPlaceRetirementRefusal(current.key, placeId)),
-			success: false,
-		};
-	}
-
-	const updated = await dependencies.client.update(
-		{
-			description: "",
-			displayName: retiredResourceName(new Date()),
-			placeId,
-			serverSize: 1,
-			universeId: dependencies.universeId,
-		},
-		options,
-	);
-	return updated.success ? { data: undefined, success: true } : updated;
 }
 
 function detectFormat(filePath: string): "rbxl" | "rbxlx" | undefined {
