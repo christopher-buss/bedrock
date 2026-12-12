@@ -71,14 +71,12 @@ export interface IncompletePlaceEntryError {
 }
 
 /**
- * Failure surfaced when a merged `universe` block lacks `universeId`.
- * The schema-level XOR rule normally prevents this by requiring
- * `universeId` either at the root or on every per-environment overlay;
- * this error remains as a typed safety net for callers that bypass
- * `validateConfig` and hand a `Config` to `selectEnvironment` directly.
+ * Failure surfaced when the merged `universe` block of the selected
+ * Environment names no `universeId`, so bedrock provisions it, and its
+ * `startPlace` names no place entry that Environment deploys. Validation
+ * checks this only for the Environment a run selects, so a config whose
+ * other Environments adopt their universe still deploys them.
  *
- * @deprecated No longer returned: a universe without `universeId` is
- *   provisioned.
  * @since 0.1.0
  */
 export interface IncompleteUniverseEntryError {
@@ -86,8 +84,11 @@ export interface IncompleteUniverseEntryError {
 	readonly environment: string;
 	/** Literal discriminator for narrowing. */
 	readonly kind: "incompleteUniverseEntry";
-	/** Field that the merged entry lacks. V1 only surfaces `"universeId"`. */
-	readonly missingField: "universeId";
+	/**
+	 * Field that the merged entry lacks. Only `"startPlace"` is returned:
+	 * a universe without `universeId` is provisioned.
+	 */
+	readonly missingField: "startPlace" | "universeId";
 }
 
 /**
@@ -160,7 +161,6 @@ export type SelectEnvironmentError =
 	// eslint-disable-next-line ts/no-deprecated -- kept in the public union until a breaking release removes it.
 	| IncompletePlaceEntryError
 	| IncompleteProductEntryError
-	// eslint-disable-next-line ts/no-deprecated -- kept in the public union until a breaking release removes it.
 	| IncompleteUniverseEntryError
 	| UnknownEnvironmentError;
 
@@ -677,9 +677,26 @@ function resolveProducts(
 	return { data: resolved, success: true };
 }
 
-function resolveUniverse({ universe }: MergedConfig): ResolvedUniverseEntry | undefined {
-	// `universeId` stays optional: a universe without one is provisioned.
-	return universe === undefined ? undefined : resolveNone(universe);
+function resolveUniverse(
+	{ places, universe }: MergedConfig,
+	environment: string,
+): Result<ResolvedUniverseEntry | undefined, IncompleteUniverseEntryError> {
+	if (universe === undefined) {
+		return { data: undefined, success: true };
+	}
+
+	// `universeId` stays optional: a universe without one is provisioned,
+	// and its `startPlace` names the place entry that takes its root place.
+	const { startPlace, universeId } = universe;
+	const start = startPlace === undefined ? undefined : places?.[startPlace];
+	if (universeId === undefined && (start === undefined || "retired" in start)) {
+		return {
+			err: { environment, kind: "incompleteUniverseEntry", missingField: "startPlace" },
+			success: false,
+		};
+	}
+
+	return { data: resolveNone(universe), success: true };
 }
 
 function resolvePlaces({
@@ -724,14 +741,17 @@ function resolveOtherCollections(
 		return products;
 	}
 
-	const universe = resolveUniverse(merged);
+	const universe = resolveUniverse(merged, environment);
+	if (!universe.success) {
+		return universe;
+	}
 
 	return {
 		data: {
 			...(passes.data === undefined ? {} : { passes: passes.data }),
 			...(places === undefined ? {} : { places }),
 			...(products.data === undefined ? {} : { products: products.data }),
-			...(universe === undefined ? {} : { universe }),
+			...(universe.data === undefined ? {} : { universe: universe.data }),
 		},
 		success: true,
 	};
