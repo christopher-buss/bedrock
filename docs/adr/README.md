@@ -47,6 +47,7 @@ things are the way they are.
 | [035](./035-live-state-out-of-band-edits-and-import.md)        | Live State, Out-of-Band Edits, and Import                                           | Accepted   | 2026-11-09 |
 | [036](./036-renovate-change-intents.md)                        | Repository-owned Renovate change intents                                            | Accepted   | 2026-11-12 |
 | [037](./037-config-editing-for-import.md)                      | Config editing for import                                                           | Accepted   | 2026-11-13 |
+| [038](./038-provisioning-universes-and-places.md)              | Provisioning universes and places                                                   | Accepted   | 2026-12-12 |
 
 ## Creating a New ADR
 
