@@ -47,7 +47,9 @@ pnpm add @bedrock-rbx/ocale
 example `{ kind: "apiKey", apiKey }`. Generate an API key at
 [Creator Hub > Credentials > API Keys](https://create.roblox.com/dashboard/credentials)
 and grant it the scopes for the operations you plan to call (each method's JSDoc
-lists its required scopes).
+lists its required scopes). Create the key on a user account: ocale and bedrock
+support user-owned API keys only. For CI, use a dedicated service account user
+that holds the group roles your group-owned experiences need.
 
 ## Quick start
 

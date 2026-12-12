@@ -145,3 +145,11 @@ Use OAuth 2.0 instead of API keys.
   this ADR protects. Use them only where an authenticated equivalent is missing,
   and respect their own rate limits (see
   [ADR-034](./034-capacity-check-and-deferred-creates.md)).
+- **2026-12-12:** Bedrock supports user-owned API keys only. The key belongs to
+  a dedicated service account user that holds the group roles its group-owned
+  experiences need; that is the fix for any problem a group-owned API key
+  causes. A universe's group owner is declared with `groupId` in config (see
+  [ADR-038](./038-provisioning-universes-and-places.md)), never inferred from
+  the key. Roblox deprecated group-owned API keys, and what such a key creates
+  still belongs to a user account, so they give no real ownership distinction.
+  Add no support, probes or code paths for them.

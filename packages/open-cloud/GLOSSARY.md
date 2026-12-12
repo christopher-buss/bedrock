@@ -50,6 +50,17 @@ single token it uses. Roblox meters requests per API key owner or per OAuth
 authorization, so the identity, never a token value, names whose quota a request
 spends. _Avoid_: token, API key (as the quota owner)
 
+**API key owner**: The Roblox user who owns an API key **Credential**. What the
+key creates belongs to this user unless the request names a group, for example a
+universe's `groupId`. The owner is always a user; for CI, a **Service account**.
+_Avoid_: group key, group-owned key (unsupported, see ADR-007's 2026-12-12
+amendment)
+
+**Service account**: A dedicated Roblox user that exists only to own the API key
+for automated deploys. It holds a group role with the permissions each
+group-owned experience needs, and is the fix for any problem a group-owned API
+key seems to solve. _Avoid_: bot account
+
 **Rotation**: The exchange of an OAuth refresh token for a new access token and
 a new refresh token. The old refresh token stops working, so the new one must be
 saved before the new access token is used, or the **Credential** is lost.
