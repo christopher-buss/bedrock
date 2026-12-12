@@ -14,9 +14,4 @@ export default mergeConfig(sharedConfig, {
 		},
 		plugins: [rawText],
 	},
-	test: {
-		coverage: {
-			exclude: [...sharedConfig.test.coverage.exclude, "src/cli/run.ts"],
-		},
-	},
 });
