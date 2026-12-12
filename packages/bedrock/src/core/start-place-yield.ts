@@ -1,4 +1,5 @@
 import { asResourceKey, type ResourceKey } from "../types/ids.ts";
+import { resolvePlaceId } from "./resolve-roblox-id.ts";
 import type { ResolvedConfig, ResolvedPlaceEntry, ResourceEntry } from "./schema.ts";
 
 /** Place fields the universe also sets on its start place. */
@@ -59,7 +60,7 @@ export function yieldStartPlaceFields(
 	const fields = contestedStartPlaceFields(config);
 	const entries = Object.entries(config.places ?? {});
 	const skipped = entries.flatMap(([key, entry]) => {
-		return entry.placeId === startPlaceId
+		return resolvePlaceId(entry) === startPlaceId
 			? fields
 					.filter((field) => declares(entry, field))
 					.map((field) => ({ key: asResourceKey(key), field }))
@@ -69,7 +70,7 @@ export function yieldStartPlaceFields(
 		entries.map(([key, entry]) => {
 			return [
 				key,
-				entry.placeId === startPlaceId ? fields.reduce(withoutField, entry) : entry,
+				resolvePlaceId(entry) === startPlaceId ? fields.reduce(withoutField, entry) : entry,
 			];
 		}),
 	);

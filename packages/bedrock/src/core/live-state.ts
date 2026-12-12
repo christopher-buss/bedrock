@@ -2,6 +2,7 @@ import type { Except } from "type-fest";
 
 import type { ResourceKey, RobloxAssetId } from "../types/ids.ts";
 import { changedFieldsBetween } from "./kinds/dispatch.ts";
+import { resolvePlaceId } from "./resolve-roblox-id.ts";
 import type { ResourceCurrentState, ResourceKind, ResourceOutputs } from "./resources.ts";
 
 const fieldOrder = new Intl.Collator();
@@ -109,7 +110,7 @@ export function resourceRobloxId(current: ResourceCurrentState): RobloxAssetId {
 			return current.outputs.assetId;
 		}
 		case "place": {
-			return current.placeId;
+			return resolvePlaceId(current, current);
 		}
 		case "universe": {
 			return current.universeId;
