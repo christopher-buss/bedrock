@@ -135,11 +135,11 @@ user-owned key that has both scopes:
   places. A provisioned universe's `startPlace` therefore keeps the Baseplate
   template and publishes its own content with `filePath`; the user docs say so.
 - `{}` still gets `400` on both routes and creates nothing.
-
 - A user-owned key with access to the test universe but without
   `universe.place:write` and `universe:write` gets `403` for `{}` on both
   routes. This is the reply the key check relies on.
 
-Still open, because no key of that kind was available: the owner of a universe a
-group-owned key creates with no `groupId`. That probe skips until its key is
-set.
+Not probed: the owner of a universe that a group-owned key creates with no
+`groupId`. Roblox deprecates group-owned keys, and bedrock does not support
+them. Use a user-owned key, for example on a service account, and declare the
+owner with `groupId`.

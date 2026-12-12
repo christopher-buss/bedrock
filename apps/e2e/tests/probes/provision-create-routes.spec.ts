@@ -9,8 +9,7 @@ import { assert, describe, it } from "vitest";
 // Provisioning relies on. A created place or universe cannot be deleted, so
 // these probes live outside the smoke suite, which runs on every PR. Run them
 // by hand with `BEDROCK_RUN_PROBES=1 pnpm --filter @bedrock-rbx/e2e
-// test:probes`. Every probe expects Roblox to refuse the request, except the
-// group-owned key probe, which creates one universe per run.
+// test:probes`. Every probe expects Roblox to refuse the request.
 //
 // Known results:
 //
@@ -22,21 +21,15 @@ import { assert, describe, it } from "vitest";
 //    accepts the same owned places.
 //  - 2026-12-12, user-owned key with access to the test universe but without
 //    the create scopes: `{}` gets HTTP 403 on both routes.
-//  - Not yet run: a group-owned key.
 const RUN_PROBES = process.env["BEDROCK_RUN_PROBES"] === "1";
 const API_KEY = process.env["BEDROCK_API_KEY"];
 const UNIVERSE_ID = process.env["ROBLOX_TEST_UNIVERSE_ID"];
 // A key with access to the test universe but without `universe.place:write`
 // and `universe:write`.
 const UNSCOPED_API_KEY = process.env["BEDROCK_TEST_UNSCOPED_API_KEY"];
-// A key that a group owns, with `universe:write` on all experiences.
-const GROUP_API_KEY = process.env["BEDROCK_TEST_GROUP_API_KEY"];
-
-const BASEPLATE_PLACE_ID = "95206881";
 
 const HAS_KEY = RUN_PROBES && API_KEY !== undefined && UNIVERSE_ID !== undefined;
 const HAS_UNSCOPED_KEY = RUN_PROBES && UNSCOPED_API_KEY !== undefined && UNIVERSE_ID !== undefined;
-const HAS_GROUP_KEY = RUN_PROBES && GROUP_API_KEY !== undefined;
 
 function clients(apiKey: string): { places: PlacesClient; universes: UniversesClient } {
 	const credential = { apiKey, kind: "apiKey" } as const;
@@ -167,33 +160,6 @@ describe("universe create template", () => {
 			expect(reply.err).toBeInstanceOf(ApiError);
 			expect(reply.err).toHaveProperty("statusCode", 400);
 			expect(reply.err.message).toContain("Invalid template place.");
-		},
-	);
-});
-
-describe("universe owner", () => {
-	// Creates one universe per run. Records which owner Roblox gives a
-	// universe that a group-owned key creates with no groupId.
-	it.skipIf(!HAS_GROUP_KEY)(
-		"should record the owner of a universe a group-owned key creates with no groupId",
-		async ({ annotate, expect }) => {
-			expect.assertions(1);
-
-			assert(GROUP_API_KEY !== undefined);
-
-			const { universes } = clients(GROUP_API_KEY);
-			const created = await universes.create({ templatePlaceId: BASEPLATE_PLACE_ID });
-
-			assert(created.success, "expected the group-owned key to create a universe");
-
-			const universe = await universes.get({ universeId: created.data.universeId });
-
-			assert(universe.success, "expected the new universe to be readable");
-
-			const { id, kind } = universe.data.owner;
-			await annotate(`universe ${created.data.universeId} owner: ${kind} ${id}`);
-
-			expect(["group", "user"]).toContain(kind);
 		},
 	);
 });
