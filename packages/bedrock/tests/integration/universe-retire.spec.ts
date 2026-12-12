@@ -22,6 +22,7 @@ import { UniversesClient } from "@bedrock-rbx/ocale/universes";
 
 import { assert, describe, it, vi } from "vitest";
 
+import { previewDiffAsync } from "#src/shell/preview-diff";
 import {
 	formRequestPartAsync,
 	mockIconUpdate,
@@ -519,5 +520,91 @@ describe("retiring a provisioned universe", () => {
 		expect(urls).toContain(
 			`https://apis.roblox.com/legacy-develop/v1/universes/${UNIVERSE_ID}/deactivate`,
 		);
+	});
+});
+
+const RETIREMENT_LISTS = new Map<string, unknown>([
+	["/developer-products/", { developerProducts: [] }],
+	["/game-passes/", { gamePasses: [] }],
+	["/places/", validPlaceBody()],
+	["badges.roblox.com", { data: [] }],
+]);
+
+function retirementOpenCloudBody(url: string): unknown {
+	const list = [...RETIREMENT_LISTS].find(([part]) => url.includes(part));
+	return (
+		list?.[1] ??
+		validUniverseBody({
+			path: `universes/${UNIVERSE_ID}`,
+			rootPlace: `universes/${UNIVERSE_ID}/places/${ROOT_PLACE_ID}`,
+		})
+	);
+}
+
+function stubRetirementOpenCloud(onTestFinished: (callback: () => void) => void): Array<string> {
+	const urls: Array<string> = [];
+	vi.stubGlobal("fetch", async (input: Request | string) => {
+		const url = typeof input === "string" ? input : input.url;
+		urls.push(url);
+		return Response.json(retirementOpenCloudBody(url));
+	});
+	onTestFinished(() => {
+		vi.unstubAllGlobals();
+	});
+	return urls;
+}
+
+async function previewRetirementAsync(state: BedrockState) {
+	return previewDiffAsync({
+		config: CONFIG,
+		environment: "production",
+		getEnv: environmentFrom({ BEDROCK_API_KEY: "rbx-test" }),
+		statePort: fakeStateStore({ initial: { production: state } }).port,
+	});
+}
+
+describe("previewing the retirement of a provisioned universe", () => {
+	it("should read the universe State tracks with BEDROCK_API_KEY and plan its retirement", async ({
+		expect,
+		onTestFinished,
+	}) => {
+		expect.assertions(3);
+
+		const urls = stubRetirementOpenCloud(onTestFinished);
+		const result = await previewRetirementAsync(provisionedState());
+		assert(result.success, JSON.stringify(result));
+
+		expect(urls).toContain(`https://apis.roblox.com/cloud/v2/universes/${UNIVERSE_ID}`);
+		expect(result.data.liveCheck!.checkedKinds).toContain("universe");
+		expect(result.data.ops).toContainEqual(
+			expect.objectContaining({ key: "main", type: "retire" }),
+		);
+	});
+
+	it("should refuse to remove an adopted universe and read nothing", async ({
+		expect,
+		onTestFinished,
+	}) => {
+		expect.assertions(2);
+
+		const urls = stubRetirementOpenCloud(onTestFinished);
+		const result = await previewRetirementAsync({
+			environment: "production",
+			resources: [universeCurrent({ outputs: { rootPlaceId: ROOT_PLACE_ID } }), startPlace()],
+			version: 1,
+		});
+
+		expect(result).toStrictEqual({
+			err: {
+				cause: {
+					key: "main",
+					kind: "retirementRejected",
+					message: "Universe removal is not available at this time.",
+				},
+				kind: "buildDesiredFailed",
+			},
+			success: false,
+		});
+		expect(urls).toBeEmpty();
 	});
 });

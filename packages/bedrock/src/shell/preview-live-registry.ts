@@ -67,9 +67,16 @@ export async function readPreviewLiveRegistryAsync(
 		return { err: { cause: prior.err, kind: "stateReadFailed" }, success: false };
 	}
 
-	const config = withSavedUniverseId(inputs.config, prior.data.state);
+	const tracked = prior.data.state?.resources.find(
+		(resource): resource is ResourceCurrentState<"universe"> => resource.kind === "universe",
+	);
+	// A universe that left config is read at the saved ID to plan its
+	// retirement, as the Deploy does, but the diff must still see it removed
+	// (and refuses it, before any read, when bedrock did not provision it).
+	const readers = withSavedUniverseId(inputs.config, tracked);
+	const config = inputs.config.universe === undefined ? inputs.config : readers;
 	const registry = previewLiveRegistry(
-		{ ...inputs, config },
+		{ ...inputs, config: readers },
 		(prior.data.state?.resources.length ?? 0) > 0 ||
 			collectImports(config, environment).length > 0,
 	);
@@ -95,21 +102,19 @@ export function getEnvironmentOf(options: {
 
 /**
  * Fill in the ID of a universe bedrock provisioned, which only State
- * records, as the Deploy does before it builds its Drivers.
+ * records, as the Deploy does before it builds its Drivers. A universe that
+ * left config gets an entry with only that ID.
  *
  * @param config - The resolved config of the Environment.
- * @param state - The saved State of the Environment.
+ * @param tracked - The universe State tracks.
  * @returns The config with the saved universe ID, or the config as it was.
  */
 function withSavedUniverseId(
 	config: ResolvedConfig,
-	state: BedrockState | undefined,
+	tracked: ResourceCurrentState<"universe"> | undefined,
 ): ResolvedConfig {
-	const tracked = state?.resources.find(
-		(resource): resource is ResourceCurrentState<"universe"> => resource.kind === "universe",
-	);
 	const { universe } = config;
-	return tracked === undefined || universe === undefined || universe.universeId !== undefined
+	return tracked === undefined || universe?.universeId !== undefined
 		? config
 		: { ...config, universe: { ...universe, universeId: savedUniverseId(tracked) } };
 }
