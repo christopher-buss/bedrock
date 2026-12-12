@@ -46,7 +46,7 @@ describe(unconfirmedCreatesDetail, () => {
 		};
 
 		expect(unconfirmedCreatesDetail([universe])).toBe(
-			`a universe create sent at ${SENT_AT} ended without a known result, so Roblox may have made the universe. If it exists, import it: set universeId to its ID in config; if it does not, remove the universe marker from unconfirmedPaidCreates in State`,
+			`a universe create sent at ${SENT_AT} ended without a known result, so Roblox may have made the universe. If it exists, import it: set universeId to its ID in config, and the startPlace entry takes its root place; if it does not, remove the universe marker from unconfirmedPaidCreates in State`,
 		);
 	});
 });

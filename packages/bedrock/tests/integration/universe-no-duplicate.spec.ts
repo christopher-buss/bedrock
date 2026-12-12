@@ -190,7 +190,7 @@ describe("never creating a second universe", () => {
 	it("should keep stopping without a request until the config names the universe's ID, then drop the hold", async ({
 		expect,
 	}) => {
-		expect.assertions(4);
+		expect.assertions(5);
 
 		const universes = createFakeHttpClient()
 			.mockApiError({ statusCode: 400 })
@@ -201,24 +201,25 @@ describe("never creating a second universe", () => {
 		assert(!first.success);
 
 		const second = await deployWith(provisionConfig(), { places, store, universes });
-		assert(!second.success);
+		assert(!second.success && second.err.kind === "unconfirmedPaidCreates");
 
-		expect(second.err.kind).toBe("unconfirmedPaidCreates");
 		expect(requestLines(universes)).toHaveLength(2);
 
-		universes.mockResponse({ body: universeBody(), status: 200 });
+		universes
+			.mockResponse({ body: universeBody(), status: 200 })
+			.mockResponse({ body: universeBody(), status: 200 });
 		places.mockResponse({ body: validPlaceBody(), status: 200 });
 		const imported = await deployWith(
-			{
-				environments: { production: { places: { start: { placeId: ROOT_PLACE_ID } } } },
-				places: { start: { displayName: "Start" } },
-				universe: { universeId: NEW_UNIVERSE_ID, voiceChatEnabled: true },
-			},
+			provisionConfig({ universeId: NEW_UNIVERSE_ID, voiceChatEnabled: true }),
 			{ places, store, universes },
 		);
 		assert(imported.success, JSON.stringify(imported));
 
 		expect(requestLines(universes).slice(2)).not.toContain(CREATE_URL);
+		expect(requestLines(places)).toStrictEqual([PLACE_PATCH_URL]);
+		expect(store.states.get("production")!.resources).toContainEqual(
+			expect.objectContaining({ key: "start", outputs: { placeId: ROOT_PLACE_ID } }),
+		);
 		expect(store.states.get("production")!.unconfirmedPaidCreates).toBeUndefined();
 	});
 
