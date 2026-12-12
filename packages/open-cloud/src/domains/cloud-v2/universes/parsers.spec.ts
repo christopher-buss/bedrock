@@ -337,6 +337,18 @@ describe(parseUniverseResponse, () => {
 			expect(result.err).toBeInstanceOf(UnexpectedResponseError);
 		});
 
+		it("should reject a group resource path that does not match groups/{id}", ({ expect }) => {
+			expect.assertions(1);
+
+			const result = parseUniverseResponse(
+				okResponse(validUniverseBody({ group: "teams/42", user: undefined })),
+			);
+
+			assert(!result.success);
+
+			expect(result.err).toBeInstanceOf(UnexpectedResponseError);
+		});
+
 		it("should prefer the user field over the group field when both are present", ({
 			expect,
 		}) => {
