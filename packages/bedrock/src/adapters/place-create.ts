@@ -1,0 +1,69 @@
+import type { OpenCloudError, Result } from "@bedrock-rbx/ocale";
+import type { PlacesClient } from "@bedrock-rbx/ocale/places";
+
+import type { PlaceDesiredState, ResourceCurrentState } from "../core/resources.ts";
+import { DEFAULT_TEMPLATE_PLACE_ID } from "../core/template-place.ts";
+import type { ResourceApplyContext } from "../ports/resource-driver.ts";
+import { asRobloxAssetId, type RobloxAssetId } from "../types/ids.ts";
+import { createRequestOptions } from "./create-request-options.ts";
+
+/** What a place create needs. */
+export interface PlaceCreateInputs {
+	/** Apply context of the create. */
+	readonly context: ResourceApplyContext | undefined;
+	/** Desired state of the place. */
+	readonly desired: PlaceDesiredState;
+	/**
+	 * Publish the place's file (when it declares one), then apply its
+	 * metadata and icon, all to `placeId`.
+	 */
+	readonly publish: (inputs: {
+		readonly current: ResourceCurrentState<"place"> | undefined;
+		readonly desired: PlaceDesiredState;
+		readonly placeId: RobloxAssetId;
+	}) => Promise<PlaceResult>;
+}
+
+type PlaceResult = Result<ResourceCurrentState<"place">, OpenCloudError>;
+
+/**
+ * Create a place. An adopted place is published to the ID it names. A
+ * provisioned place (no `placeId`) is first copied from its
+ * `templatePlaceId` (Roblox's Baseplate when absent) and gets its metadata
+ * and icon; its file is then published over the template content. The new
+ * place is reported through `onCreated` before that publish, so a failed
+ * publish still leaves its ID in State.
+ *
+ * @param deps - Places client and the universe that owns the place.
+ * @param inputs - The desired state, the apply context, and the publish step.
+ * @returns `Ok` with the Current state of the place, or the first failure.
+ */
+export async function createPlaceAsync(
+	{ client, universeId }: { readonly client: PlacesClient; readonly universeId: RobloxAssetId },
+	{ context, desired, publish }: PlaceCreateInputs,
+): Promise<PlaceResult> {
+	if (desired.placeId !== undefined) {
+		return publish({ current: undefined, desired, placeId: desired.placeId });
+	}
+
+	const created = await client.create(
+		{ templatePlaceId: desired.templatePlaceId ?? DEFAULT_TEMPLATE_PLACE_ID, universeId },
+		createRequestOptions(context),
+	);
+	if (!created.success) {
+		return created;
+	}
+
+	const placeId = asRobloxAssetId(created.data.placeId);
+	const template = await publish({
+		current: undefined,
+		desired: { ...desired, fileHash: undefined, filePath: undefined },
+		placeId,
+	});
+	if (!template.success || desired.filePath === undefined) {
+		return template;
+	}
+
+	context?.onCreated?.(template.data);
+	return publish({ current: template.data, desired, placeId });
+}

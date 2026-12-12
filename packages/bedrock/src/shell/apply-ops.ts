@@ -6,6 +6,7 @@ import type { Except } from "type-fest";
 import { currentResourceIdentity } from "../core/current-resource-identity.ts";
 import { findModeratedName } from "../core/moderated-name.ts";
 import type { Operation, RetireOperation, UpdateOperation } from "../core/operations.ts";
+import { isProvisionedBuildablePlace } from "../core/provisioned-place.ts";
 import type {
 	ResourceCurrentState,
 	ResourceDesiredState,
@@ -337,6 +338,99 @@ export async function applyOps(
 	});
 }
 
+function retiringSubject(current: RetireOperation["current"]): {
+	readonly name: string;
+	readonly resourceKind: ResourceKind;
+	readonly robloxId: string;
+} {
+	return { resourceKind: current.kind, ...currentResourceIdentity(current) };
+}
+
+function operationSubject(
+	op: DriverOperation,
+): ReturnType<typeof retiringSubject> | { readonly resourceKind: ResourceKind } {
+	return op.type === "retire" ? retiringSubject(op.current) : { resourceKind: op.desired.kind };
+}
+
+function reportingReason(op: DriverOperation): Pick<UpdateOperation, "reason"> {
+	return op.type === "update" && op.reason !== undefined ? { reason: op.reason } : {};
+}
+
+function createSucceededEvent({ key, environment, state }: CreateSucceededInput): ProgressEvent {
+	// The four arms differ only in their `resourceKind` literal, but the event
+	// union correlates that literal with the matching `outputs` shape, so a
+	// single `resourceKind: state.kind` return does not type-check.
+	const base = { key, environment, kind: "resourceOpSucceeded", opType: "create" } as const;
+	switch (state.kind) {
+		case "badge": {
+			return { ...base, outputs: state.outputs, resourceKind: "badge" };
+		}
+		case "developerProduct": {
+			return { ...base, outputs: state.outputs, resourceKind: "developerProduct" };
+		}
+		case "gamePass": {
+			return { ...base, outputs: state.outputs, resourceKind: "gamePass" };
+		}
+		case "place": {
+			return { ...base, outputs: state.outputs, resourceKind: "place" };
+		}
+		case "universe": {
+			return { ...base, outputs: state.outputs, resourceKind: "universe" };
+		}
+	}
+}
+
+function toSucceededEvent({
+	environment,
+	op,
+	state,
+}: {
+	readonly environment: string;
+	readonly op: DriverOperation;
+	readonly state: ResourceCurrentState;
+}): ProgressEvent {
+	const resource = { key: op.key, environment };
+
+	if (op.type === "retire") {
+		return {
+			...resource,
+			kind: "resourceOpSucceeded",
+			opType: "retire",
+			...retiringSubject(op.current),
+			...(isRetiredStillLive(op.current) ? { staysLive: true } : {}),
+		};
+	}
+
+	if (op.type === "update") {
+		return {
+			...resource,
+			changedFields: op.changedFields,
+			...reportingReason(op),
+			kind: "resourceOpSucceeded",
+			opType: "update",
+			resourceKind: op.desired.kind,
+		};
+	}
+
+	return createSucceededEvent({ key: op.key, environment, state });
+}
+
+function toTerminalEvent({ environment, op, outcome }: TerminalEventInput): ProgressEvent {
+	const resource = { key: op.key, environment };
+	if (!outcome.success) {
+		return {
+			...resource,
+			error: outcome.err,
+			kind: "resourceOpFailed",
+			opType: op.type,
+			...operationSubject(op),
+			...reportingReason(op),
+		};
+	}
+
+	return toSucceededEvent({ environment, op, state: outcome.data });
+}
+
 function driverFailure(
 	key: ResourceKey,
 	cause: OpenCloudError,
@@ -466,99 +560,6 @@ async function dispatchOpAsync(
 	}
 }
 
-function retiringSubject(current: RetireOperation["current"]): {
-	readonly name: string;
-	readonly resourceKind: ResourceKind;
-	readonly robloxId: string;
-} {
-	return { resourceKind: current.kind, ...currentResourceIdentity(current) };
-}
-
-function operationSubject(
-	op: DriverOperation,
-): ReturnType<typeof retiringSubject> | { readonly resourceKind: ResourceKind } {
-	return op.type === "retire" ? retiringSubject(op.current) : { resourceKind: op.desired.kind };
-}
-
-function reportingReason(op: DriverOperation): Pick<UpdateOperation, "reason"> {
-	return op.type === "update" && op.reason !== undefined ? { reason: op.reason } : {};
-}
-
-function createSucceededEvent({ key, environment, state }: CreateSucceededInput): ProgressEvent {
-	// The four arms differ only in their `resourceKind` literal, but the event
-	// union correlates that literal with the matching `outputs` shape, so a
-	// single `resourceKind: state.kind` return does not type-check.
-	const base = { key, environment, kind: "resourceOpSucceeded", opType: "create" } as const;
-	switch (state.kind) {
-		case "badge": {
-			return { ...base, outputs: state.outputs, resourceKind: "badge" };
-		}
-		case "developerProduct": {
-			return { ...base, outputs: state.outputs, resourceKind: "developerProduct" };
-		}
-		case "gamePass": {
-			return { ...base, outputs: state.outputs, resourceKind: "gamePass" };
-		}
-		case "place": {
-			return { ...base, outputs: state.outputs, resourceKind: "place" };
-		}
-		case "universe": {
-			return { ...base, outputs: state.outputs, resourceKind: "universe" };
-		}
-	}
-}
-
-function toSucceededEvent({
-	environment,
-	op,
-	state,
-}: {
-	readonly environment: string;
-	readonly op: DriverOperation;
-	readonly state: ResourceCurrentState;
-}): ProgressEvent {
-	const resource = { key: op.key, environment };
-
-	if (op.type === "retire") {
-		return {
-			...resource,
-			kind: "resourceOpSucceeded",
-			opType: "retire",
-			...retiringSubject(op.current),
-			...(isRetiredStillLive(op.current) ? { staysLive: true } : {}),
-		};
-	}
-
-	if (op.type === "update") {
-		return {
-			...resource,
-			changedFields: op.changedFields,
-			...reportingReason(op),
-			kind: "resourceOpSucceeded",
-			opType: "update",
-			resourceKind: op.desired.kind,
-		};
-	}
-
-	return createSucceededEvent({ key: op.key, environment, state });
-}
-
-function toTerminalEvent({ environment, op, outcome }: TerminalEventInput): ProgressEvent {
-	const resource = { key: op.key, environment };
-	if (!outcome.success) {
-		return {
-			...resource,
-			error: outcome.err,
-			kind: "resourceOpFailed",
-			opType: op.type,
-			...operationSubject(op),
-			...reportingReason(op),
-		};
-	}
-
-	return toSucceededEvent({ environment, op, state: outcome.data });
-}
-
 function checkModeratedName(
 	op: DriverOperation,
 	outcome: Result<ResourceCurrentState, ApplyError>,
@@ -575,6 +576,33 @@ function checkModeratedName(
 	return {
 		outcome: { err: { key: op.key, kind: "moderatedName", ...moderated }, success: false },
 		persisted: outcome.data,
+	};
+}
+
+/**
+ * Record what a create reports through `onCreated`, so a failed later step
+ * of the create still persists the resource it made. Only a provisioned
+ * place with a file has a step (the publish) after the create.
+ *
+ * @param op - The operation about to be dispatched.
+ * @returns The recorder, or `undefined` when the op reports nothing.
+ */
+function createdRecorder(op: DriverOperation):
+	| undefined
+	| {
+			readonly record: (state: ResourceCurrentState) => void;
+			readonly state: () => ResourceCurrentState | undefined;
+	  } {
+	if (op.type !== "create" || !isProvisionedBuildablePlace(op.desired)) {
+		return undefined;
+	}
+
+	let created: ResourceCurrentState | undefined;
+	return {
+		record: (state) => {
+			created = state;
+		},
+		state: () => created,
 	};
 }
 
@@ -607,10 +635,12 @@ function applyContext(
 	{
 		artifact,
 		interrupt,
+		onCreated,
 		reporting,
 	}: {
 		readonly artifact: Uint8Array | undefined;
 		readonly interrupt: InterruptWatch | undefined;
+		readonly onCreated: ResourceApplyContext["onCreated"];
 		readonly reporting: ApplyOpsReporting | undefined;
 	},
 ): ResourceApplyContext | undefined {
@@ -620,6 +650,7 @@ function applyContext(
 		artifact === undefined &&
 		!forceIconUpload &&
 		interrupt === undefined &&
+		onCreated === undefined &&
 		onIconPendingModeration === undefined
 	) {
 		return undefined;
@@ -628,18 +659,36 @@ function applyContext(
 	return {
 		...(artifact === undefined ? {} : { artifact }),
 		...(forceIconUpload ? { forceIconUpload: true } : {}),
+		...(onCreated === undefined ? {} : { onCreated }),
 		...(onIconPendingModeration === undefined ? {} : { onIconPendingModeration }),
 		...(interrupt === undefined ? {} : { signal: interrupt.requests }),
 	};
 }
 
-async function reportAndDispatchAsync({
+async function dispatchCheckedAsync({
 	artifacts,
 	interrupt,
 	op,
 	registry,
 	reporting,
-}: ReportAndDispatchInput): Promise<OutcomePair> {
+}: ReportAndDispatchInput): Promise<Except<OutcomePair, "op">> {
+	const created = createdRecorder(op);
+	const context = applyContext(op, {
+		artifact: artifacts?.get(op.key),
+		interrupt,
+		onCreated: created?.record,
+		reporting,
+	});
+	const checked = checkModeratedName(op, await dispatchOpAsync(op, { context, registry }));
+	if (checked.outcome.success || checked.persisted !== undefined) {
+		return checked;
+	}
+
+	return { ...checked, persisted: created?.state() };
+}
+
+async function reportAndDispatchAsync(input: ReportAndDispatchInput): Promise<OutcomePair> {
+	const { interrupt, op, reporting } = input;
 	if (interrupt?.stop.aborted === true) {
 		return {
 			op,
@@ -659,11 +708,7 @@ async function reportAndDispatchAsync({
 		});
 	}
 
-	const context = applyContext(op, { artifact: artifacts?.get(op.key), interrupt, reporting });
-	const { outcome, persisted } = checkModeratedName(
-		op,
-		await dispatchOpAsync(op, { context, registry }),
-	);
+	const { outcome, persisted } = await dispatchCheckedAsync(input);
 	if (reporting !== undefined) {
 		reporting.progress.emit(
 			toTerminalEvent({ environment: reporting.environment, op, outcome }),
