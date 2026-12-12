@@ -94,7 +94,7 @@ function managedDeployResources(
 	);
 	return current.map((saved) => {
 		const live = liveResources.get(`${saved.kind}:${saved.key}`);
-		const fields = new Map<string, unknown>(Object.entries(Object(live)));
+		const fields = new Map<string, unknown>(Object.entries({ ...live }));
 		// An unverified replacement must remain detectable after a failed Apply.
 		if ("icon" in saved) {
 			fields.set("outputs", savedIconOutputs(saved, live));
