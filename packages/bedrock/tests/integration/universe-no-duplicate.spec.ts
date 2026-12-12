@@ -149,6 +149,42 @@ describe("never creating a second universe", () => {
 		]);
 	});
 
+	it.for([
+		[
+			"a success reply with a malformed body",
+			(http: FakeHttpClient) => http.mockResponse({ body: {}, status: 200 }),
+		],
+		[
+			"a connection reset after the send",
+			(http: FakeHttpClient) => {
+				return http.mockNetworkError({
+					cause: Object.assign(new Error("socket hang up"), { code: "ECONNRESET" }),
+				});
+			},
+		],
+	] as const)(
+		"should hold the universe after %s and send no second create on the next Deploy",
+		async ([, mockOutcome], { expect }) => {
+			expect.assertions(3);
+
+			const universes = mockOutcome(createFakeHttpClient().mockApiError({ statusCode: 400 }));
+			const places = createFakeHttpClient();
+			const store = fakeStateStore();
+			const first = await deployWith(provisionConfig(), { places, store, universes });
+			assert(!first.success);
+
+			expect(store.states.get("production")!.unconfirmedPaidCreates).toStrictEqual([
+				expect.objectContaining({ key: "main", kind: "universe" }),
+			]);
+
+			const second = await deployWith(provisionConfig(), { places, store, universes });
+			assert(!second.success);
+
+			expect(second.err.kind).toBe("unconfirmedPaidCreates");
+			expect(requestLines(universes)).toStrictEqual([CREATE_URL, CREATE_URL]);
+		},
+	);
+
 	it("should keep stopping without a request until the config names the universe's ID, then drop the hold", async ({
 		expect,
 	}) => {
