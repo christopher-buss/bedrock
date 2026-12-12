@@ -67,9 +67,11 @@ export interface ProvisionUniverseInputs {
 
 /**
  * Give a universe entry that names no `universeId` the ID of its universe,
- * creating the universe when State tracks none. State is written at once
- * with the new universe, and with its root place as the `startPlace`
- * entry's Output, so a later run never creates the universe again. A start
+ * creating the universe when State tracks none. State that tracks places but
+ * no universe refuses the create, since those places belong to a universe
+ * bedrock does not know. State is written at once with the new universe,
+ * and with its root place as the `startPlace` entry's Output, so a later
+ * run never creates the universe again. A start
  * place entry that names no `placeId` and that State does not track yet is
  * bound to the root place of a universe that already exists, so the Diff
  * never creates it.
@@ -159,6 +161,18 @@ function withUniverseId(config: ResolvedConfig, universeId: RobloxAssetId): Reso
 	return { ...config, universe: { ...config.universe, universeId } };
 }
 
+function orphanedPlacesError(
+	places: ReadonlyArray<ResourceCurrentState>,
+): UniverseProvisionFailedError {
+	const keys = places.map(({ key }) => key).join(", ");
+	return {
+		cause: new OpenCloudError(
+			`State tracks places (${keys}) but no universe, so bedrock will not create a universe for them. Untrack those places (retired: "untrack"), or import their universe by naming its universeId, then deploy again.`,
+		),
+		kind: "universeProvisionFailed",
+	};
+}
+
 function templatePlaceId(config: ResolvedConfig): RobloxAssetId {
 	const key = config.universe?.startPlace;
 	const entry = key === undefined ? undefined : config.places?.[key];
@@ -216,19 +230,20 @@ async function createAndRecordAsync(
 	inputs: ProvisionUniverseInputs,
 	prior: StateRecord,
 ): Promise<Result<ResolvedConfig, ProvisionUniverseError>> {
+	const places = (prior.state?.resources ?? []).filter(({ kind }) => kind === "place");
+	if (places.length > 0) {
+		return { err: orphanedPlacesError(places), success: false };
+	}
+
 	const created = await createUniverseAsync(inputs);
 	if (!created.success) {
 		return created;
 	}
 
 	const key = inputs.config.universe?.startPlace;
-	const resources = prior.state?.resources ?? [];
-	const startTracked = resources.some(
-		(resource) => resource.kind === "place" && resource.key === key,
-	);
 	const recorded = [
 		universeStub(created.data),
-		...(key === undefined || startTracked
+		...(key === undefined
 			? []
 			: [startPlaceStub(asResourceKey(key), created.data.rootPlaceId)]),
 	];

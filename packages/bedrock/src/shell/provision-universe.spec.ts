@@ -307,32 +307,41 @@ describe(provisionUniverseAsync, () => {
 		);
 	});
 
-	it("should keep a start place State already tracks", async ({ expect }) => {
-		expect.assertions(1);
+	it("should refuse to create a universe while State tracks places but no universe", async ({
+		expect,
+	}) => {
+		expect.assertions(4);
 
-		const { driver } = fakeDriver();
+		const { calls, driver } = fakeDriver();
 		const start = placeCurrent({ key: asResourceKey("start") });
-		const store = fakeStateStore({ initial: { [ENVIRONMENT]: stateWith(start) } });
+		const lobby = placeCurrent({ key: asResourceKey("lobby") });
+		const store = fakeStateStore({ initial: { [ENVIRONMENT]: stateWith(start, lobby) } });
 
-		await provisionUniverseAsync({
+		const result = await provisionUniverseAsync({
 			config: provisionConfig(),
 			driver: () => ({ data: driver, success: true }),
 			environment: ENVIRONMENT,
 			statePort: store.port,
 		});
+		assert(!result.success);
+		assert(result.err.kind === "universeProvisionFailed");
 
-		expect(store.states.get(ENVIRONMENT)!.resources).toStrictEqual([universeStub(), start]);
+		expect(result.err.cause).toBeInstanceOf(OpenCloudError);
+		expect(result.err.cause.message).toBe(
+			'State tracks places (start, lobby) but no universe, so bedrock will not create a universe for them. Untrack those places (retired: "untrack"), or import their universe by naming its universeId, then deploy again.',
+		);
+		expect(calls).toStrictEqual([]);
+		expect(store.writes).toStrictEqual([]);
 	});
 
-	it("should still give the start place its root place when State tracks only other places and a pass of that key", async ({
+	it("should still give the start place its root place when State tracks only a pass of that key", async ({
 		expect,
 	}) => {
 		expect.assertions(1);
 
 		const { driver } = fakeDriver();
-		const lobby = placeCurrent({ key: asResourceKey("lobby") });
 		const pass = gamePassCurrent({ key: asResourceKey("start") });
-		const store = fakeStateStore({ initial: { [ENVIRONMENT]: stateWith(lobby, pass) } });
+		const store = fakeStateStore({ initial: { [ENVIRONMENT]: stateWith(pass) } });
 
 		await provisionUniverseAsync({
 			config: provisionConfig(),
@@ -344,7 +353,6 @@ describe(provisionUniverseAsync, () => {
 		expect(store.states.get(ENVIRONMENT)!.resources).toStrictEqual([
 			universeStub(),
 			startPlaceStub(),
-			lobby,
 			pass,
 		]);
 	});
