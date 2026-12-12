@@ -111,6 +111,18 @@ describe(validateMultipartContract, () => {
 			await expect(multipart("POST", CREATE_ASSET_URL)(body)).resolves.toStrictEqual([]);
 		});
 
+		it("should not read header-like text inside a field as a part header", async ({
+			expect,
+		}) => {
+			expect.assertions(1);
+
+			const body = new FormData();
+			body.append("request", 'ok\r\nContent-Disposition: form-data; name="extra"\r\n');
+			body.append("fileContent", image(), "icon.png");
+
+			await expect(multipart("POST", CREATE_ASSET_URL)(body)).resolves.toStrictEqual([]);
+		});
+
 		it("should skip a FormData body on an operation with no multipart schema", async ({
 			expect,
 		}) => {

@@ -14,6 +14,7 @@ const JSON_MEDIA_TYPE = "application/json";
 const MULTIPART_MEDIA_TYPE = "multipart/form-data";
 const CONTENT_DISPOSITION =
 	/^content-disposition: form-data; name="([^"]*)"(?:; filename="([^"]*)")?/gim;
+const BOUNDARY = /boundary=(\S+)/;
 
 /**
  * Schema-validation mode for the fake HTTP client. `"strict"` (the
@@ -97,7 +98,9 @@ export function validateRequestContract(request: HttpRequest): Array<SchemaViola
 /**
  * Validates a `FormData` request body against the matched operation's
  * `multipart/form-data` schema. The body is encoded through a real
- * `Response`, so each part's `filename` is what the runtime sends: a
+ * `Response`, so each part's `filename` is what the runtime sends. Only
+ * the header section of each part is read, so field text that looks
+ * like a header is not taken as a part. A
  * `format: binary` part must carry a filename, any other part must not,
  * and every part must be declared by the schema. Returns no violations
  * when no operation matches (see {@link validateRequestContract}) or the
@@ -118,11 +121,17 @@ export async function validateMultipartContract(
 	}
 
 	const response = new Response(body);
+	const boundary = BOUNDARY.exec(String(response.headers.get("content-type")));
+	assert(boundary !== null);
 	const encoded = await response.text();
-	const errors = Array.from(
-		encoded.matchAll(CONTENT_DISPOSITION),
-		([, name = "", filename = ""]) => partError(properties, { name, filename }),
-	).filter((error) => error !== undefined);
+	const errors = encoded
+		.split(`--${boundary[1]}`)
+		.slice(1, -1)
+		.flatMap((part) => {
+			return [...part.slice(0, part.indexOf("\r\n\r\n")).matchAll(CONTENT_DISPOSITION)];
+		})
+		.map(([, name = "", filename = ""]) => partError(properties, { name, filename }))
+		.filter((error) => error !== undefined);
 	if (errors.length === 0) {
 		return [];
 	}
