@@ -1403,9 +1403,10 @@ async function loadReconcileInputsAsync({
 /**
  * Check the API key before the first place create, so a key that may not
  * create places fails the run before any Operation. A config whose places
- * all name a `placeId` creates none, so it skips the Diff. The Diff covers
- * every stage, since a place may be created in any of them. A Diff that
- * cannot be planned sends no check: the stage reports that failure.
+ * all name a `placeId` creates none, so it skips the Diff. Publish creates
+ * no place, so it sends no check. The Diff covers the deploy and provision
+ * stages, since either may create a place. A Diff that cannot be planned
+ * sends no check: the stage reports that failure.
  *
  * @param environment - The Environment being deployed.
  * @param deps - The resolved dependencies, including the place Driver.
@@ -1966,11 +1967,6 @@ async function runCheckedAsync({
 	readonly environment: string;
 	readonly runner: ReconcileRunner;
 }): Promise<Result<DeployedState, DeployError>> {
-	const keyChecked = await checkDeployPlaceKeyAsync(environment, deps);
-	if (!keyChecked.success) {
-		return keyChecked;
-	}
-
 	if (visibilityStage(runner) === "publish") {
 		const { result } = await runVisibleReconcileAsync({
 			deps,
@@ -1978,6 +1974,11 @@ async function runCheckedAsync({
 			runner,
 		});
 		return result;
+	}
+
+	const keyChecked = await checkDeployPlaceKeyAsync(environment, deps);
+	if (!keyChecked.success) {
+		return keyChecked;
 	}
 
 	const capacity = await checkDeployCapacityAsync(environment, deps);

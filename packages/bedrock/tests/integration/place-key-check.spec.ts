@@ -8,6 +8,7 @@ import {
 	type ProgressEvent,
 	type ProgressPort,
 	provision,
+	publish,
 } from "@bedrock-rbx/core";
 import { PlacesClient } from "@bedrock-rbx/ocale/places";
 import {
@@ -20,9 +21,13 @@ import { assert, describe, it } from "vitest";
 
 import type { Config } from "#src/core/schema";
 import { requestLines } from "#tests/helpers/asset-icon";
+import { placeCurrent } from "#tests/helpers/resources";
 import { fakeStateStore } from "#tests/helpers/state-store";
 
 const UNIVERSE_ID = "123";
+const RBXL_BYTES = new Uint8Array([
+	0x3c, 0x72, 0x6f, 0x62, 0x6c, 0x6f, 0x78, 0x21, 0x89, 0xff, 0x0d, 0x0a, 0x1a, 0x0a,
+]);
 const NEW_PLACE_ID = "777";
 const CREATE_URL = `POST /universes/v1/user/universes/${UNIVERSE_ID}/places`;
 const PATCH_URL = `PATCH /cloud/v2/universes/${UNIVERSE_ID}/places/${NEW_PLACE_ID}?updateMask=displayName`;
@@ -36,7 +41,10 @@ const trap = {
 	},
 };
 
-function registryFor(http: FakeHttpClient): DriverRegistry {
+function registryFor(
+	http: FakeHttpClient,
+	readFile: () => Promise<Uint8Array> = async () => new Uint8Array(),
+): DriverRegistry {
 	return {
 		badge: trap,
 		developerProduct: trap,
@@ -47,7 +55,7 @@ function registryFor(http: FakeHttpClient): DriverRegistry {
 				httpClient: http,
 				sleep: async () => {},
 			}),
-			readFile: async () => new Uint8Array(),
+			readFile,
 			universeId: asRobloxAssetId(UNIVERSE_ID),
 		}),
 		universe: trap,
@@ -297,6 +305,46 @@ describe("checking the API key before the first place create", () => {
 
 		expect(requestLines(http).slice(3)).toStrictEqual([
 			"PATCH /cloud/v2/universes/123/places/4711?updateMask=displayName",
+		]);
+	});
+
+	it("should send no check when publish only uploads the places that owe a rebuild", async ({
+		expect,
+	}) => {
+		expect.assertions(1);
+
+		const http = createFakeHttpClient().mockResponse({
+			body: { versionNumber: 2 },
+			status: 200,
+		});
+		async function bytes(): Promise<Uint8Array> {
+			return RBXL_BYTES;
+		}
+
+		const result = await publish({
+			config: {
+				environments: { production: { places: { "start-place": { placeId: "4711" } } } },
+				places: { "lobby": {}, "start-place": { filePath: "places/start.rbxl" } },
+			},
+			environment: "production",
+			live: false,
+			readFile: bytes,
+			registry: registryFor(http, bytes),
+			statePort: fakeStateStore({
+				initial: {
+					production: {
+						environment: "production",
+						pendingRebuild: new Set([asResourceKey("start-place")]),
+						resources: [placeCurrent()],
+						version: 1,
+					},
+				},
+			}).port,
+		});
+		assert(result.success, JSON.stringify(result));
+
+		expect(requestLines(http)).toStrictEqual([
+			`POST /universes/v1/${UNIVERSE_ID}/places/4711/versions?versionType=Published`,
 		]);
 	});
 
