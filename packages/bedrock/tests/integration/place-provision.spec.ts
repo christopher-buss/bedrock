@@ -21,6 +21,7 @@ import { assert, describe, it } from "vitest";
 
 import { none } from "#src/core/none";
 import type { Config } from "#src/core/schema";
+import type { BedrockState } from "#src/core/state";
 import { mockIconUpdate, requestLines } from "#tests/helpers/asset-icon";
 import { fakeStateStore } from "#tests/helpers/state-store";
 
@@ -218,6 +219,124 @@ describe("provisioning a config-only place", () => {
 			`PATCH /cloud/v2/universes/${UNIVERSE_ID}/places/${NEW_PLACE_ID}?updateMask=displayName`,
 		]);
 		expect(http.pendingMocks).toBe(0);
+	});
+
+	it("should write the new placeId to State right after the create, before the metadata update", async ({
+		expect,
+	}) => {
+		expect.assertions(2);
+
+		const http = keyCheckPassing()
+			.mockResponse({ body: { placeId: Number(NEW_PLACE_ID) }, status: 200 })
+			.mockResponse({ body: validPlaceBody(), status: 200 });
+		const store = fakeStateStore();
+		const firstWrite: Array<{ readonly requests: number; readonly state: BedrockState }> = [];
+
+		const result = await deploy({
+			config: lobbyConfig(),
+			environment: "production",
+			live: false,
+			readFile: async () => new Uint8Array(),
+			registry: registryFor(http),
+			statePort: {
+				...store.port,
+				write: async (state, expected) => {
+					firstWrite.push({ requests: http.requests.length, state });
+					return store.port.write(state, expected);
+				},
+			},
+		});
+		assert(result.success, JSON.stringify(result));
+
+		// The key check, then the create: the metadata update has not been sent.
+		expect(firstWrite[0]!.requests).toBe(2);
+		expect(firstWrite[0]!.state.resources).toStrictEqual([
+			expect.objectContaining({
+				key: "lobby",
+				displayName: undefined,
+				kind: "place",
+				outputs: { placeId: NEW_PLACE_ID, versionNumber: undefined },
+			}),
+		]);
+	});
+
+	it("should keep the new placeId in State when a later step fails, and plan no create on the next deploy", async ({
+		expect,
+	}) => {
+		expect.assertions(3);
+
+		const store = fakeStateStore();
+		const failing = keyCheckPassing()
+			.mockResponse({ body: { placeId: Number(NEW_PLACE_ID) }, status: 200 })
+			.mockApiError({ statusCode: 400 });
+		const first = await deploy({
+			config: lobbyConfig(),
+			environment: "production",
+			live: false,
+			readFile: async () => new Uint8Array(),
+			registry: registryFor(failing),
+			statePort: store.port,
+		});
+
+		expect(first.success).toBeFalse();
+		expect(store.states.get("production")!.resources).toStrictEqual([
+			expect.objectContaining({
+				key: "lobby",
+				outputs: { placeId: NEW_PLACE_ID, versionNumber: undefined },
+			}),
+		]);
+
+		const http = createFakeHttpClient().mockResponse({ body: validPlaceBody(), status: 200 });
+		const second = await deploy({
+			config: lobbyConfig(),
+			environment: "production",
+			live: false,
+			readFile: async () => new Uint8Array(),
+			registry: registryFor(http),
+			statePort: store.port,
+		});
+		assert(second.success, JSON.stringify(second));
+
+		expect(requestLines(http)).toStrictEqual([
+			`PATCH /cloud/v2/universes/${UNIVERSE_ID}/places/${NEW_PLACE_ID}?updateMask=displayName,description,serverSize`,
+		]);
+	});
+
+	it("should keep the new placeId in State after an Interrupt that comes once the place exists", async ({
+		expect,
+	}) => {
+		expect.assertions(2);
+
+		const http = keyCheckPassing()
+			.mockResponse({ body: { placeId: Number(NEW_PLACE_ID) }, status: 200 })
+			.mockResponse({ body: validPlaceBody(), status: 200 });
+		const store = fakeStateStore();
+		const interrupt = new AbortController();
+
+		await deploy({
+			config: lobbyConfig(),
+			environment: "production",
+			interruptGraceEnd: interrupt.signal,
+			live: false,
+			readFile: async () => new Uint8Array(),
+			registry: registryFor(http),
+			signal: interrupt.signal,
+			statePort: {
+				...store.port,
+				write: async (state, expected) => {
+					interrupt.abort();
+					return store.port.write(state, expected);
+				},
+			},
+		});
+
+		expect(store.writes.length).toBeGreaterThan(0);
+		expect(store.states.get("production")!.resources).toStrictEqual([
+			expect.objectContaining({
+				key: "lobby",
+				outputs: { placeId: NEW_PLACE_ID, versionNumber: undefined },
+			}),
+		]);
 	});
 
 	it("should stop without touching the place when Roblox refuses the create", async ({

@@ -31,8 +31,9 @@ type PlaceResult = Result<ResourceCurrentState<"place">, OpenCloudError>;
  * provisioned place (no `placeId`) is first copied from its
  * `templatePlaceId` (Roblox's Baseplate when absent) and gets its metadata
  * and icon; its file is then published over the template content. The new
- * place is reported through `onCreated` before that publish, so a failed
- * publish still leaves its ID in State.
+ * place is reported through `onCreated` right after the create and again
+ * before that publish, so a failure in any later step still leaves its ID in
+ * State.
  *
  * @param deps - Places client and the universe that owns the place.
  * @param inputs - The desired state, the apply context, and the publish step.
@@ -55,6 +56,7 @@ export async function createPlaceAsync(
 	}
 
 	const placeId = asRobloxAssetId(created.data.placeId);
+	await context?.onCreated?.(createdPlace(desired, placeId));
 	const template = await publish({
 		current: undefined,
 		desired: { ...desired, fileHash: undefined, filePath: undefined },
@@ -64,6 +66,30 @@ export async function createPlaceAsync(
 		return template;
 	}
 
-	context?.onCreated?.(template.data);
+	await context?.onCreated?.(template.data);
 	return publish({ current: template.data, desired, placeId });
+}
+
+/**
+ * The Current state of a place the create has just made: its ID, and none of
+ * the fields the rest of the apply sets, so a later Diff still plans them.
+ *
+ * @param desired - The desired state of the place.
+ * @param placeId - The ID Roblox gave the new place.
+ * @returns The Current state to record before the rest of the apply.
+ */
+function createdPlace(
+	desired: PlaceDesiredState,
+	placeId: RobloxAssetId,
+): ResourceCurrentState<"place"> {
+	return {
+		key: desired.key,
+		description: undefined,
+		displayName: undefined,
+		fileHash: undefined,
+		filePath: undefined,
+		kind: "place",
+		outputs: { placeId, versionNumber: undefined },
+		serverSize: undefined,
+	};
 }
