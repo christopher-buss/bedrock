@@ -6,6 +6,7 @@ import {
 	type MissingLiveResource,
 	type OutOfBandEdit,
 	type ResourceLiveState,
+	resourceRobloxId,
 } from "../core/live-state.ts";
 import type { ResourceCurrentState, ResourceKind } from "../core/resources.ts";
 import type { DriverRegistry, ResourceDriver } from "../ports/resource-driver.ts";
@@ -205,14 +206,20 @@ async function readTrackedAsync<K extends ResourceKind>(
 	return { data: entries, success: true };
 }
 
+function trackedIds(
+	current: ReadonlyArray<ResourceCurrentState>,
+	kind: "place" | "universe",
+): ReadonlyArray<RobloxAssetId> {
+	return current.flatMap((resource) => {
+		return resource.kind === kind ? [resourceRobloxId(resource)] : [];
+	});
+}
+
 async function readMetadataAsync(
 	registry: Partial<DriverRegistry> | undefined,
 	current: ReadonlyArray<ResourceCurrentState>,
 ): Promise<Result<LiveSnapshot, LiveCheckError>> {
-	const places = await readTrackedAsync<"place">(
-		registry?.place,
-		current.flatMap((resource) => (resource.kind === "place" ? [resource.placeId] : [])),
-	);
+	const places = await readTrackedAsync<"place">(registry?.place, trackedIds(current, "place"));
 	if (!places.success) {
 		return {
 			err: { cause: places.err, kind: "liveCheckFailed", resourceKind: "place" },
@@ -222,7 +229,7 @@ async function readMetadataAsync(
 
 	const universes = await readTrackedAsync<"universe">(
 		registry?.universe,
-		current.flatMap((resource) => (resource.kind === "universe" ? [resource.universeId] : [])),
+		trackedIds(current, "universe"),
 	);
 	if (!universes.success) {
 		return {

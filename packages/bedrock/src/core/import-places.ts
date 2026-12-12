@@ -2,6 +2,7 @@ import { asRobloxAssetId, type RobloxAssetId } from "../types/ids.ts";
 import type { EditFields } from "./config-editor/edit-config.ts";
 import { environmentPrefix, withoutPrefix } from "./environment-prefix.ts";
 import type { LiveSnapshot, ResourceLiveState } from "./live-state.ts";
+import { resolvePlaceId } from "./resolve-roblox-id.ts";
 import type { Config } from "./schema.ts";
 
 /**
@@ -82,7 +83,8 @@ export function declaredPlaceIds(
 ): ReadonlyArray<readonly [RobloxAssetId, string]> {
 	const overlay = config.environments[environment]?.places ?? {};
 	return Object.entries(overlay).flatMap(([key, entry]) => {
-		return "placeId" in entry ? [[asRobloxAssetId(entry.placeId), key] as const] : [];
+		const placeId = resolvePlaceId(entry);
+		return placeId === undefined ? [] : [[asRobloxAssetId(placeId), key] as const];
 	});
 }
 

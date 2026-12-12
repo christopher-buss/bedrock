@@ -17,6 +17,7 @@ import type {
 
 import { changedUniverseFields } from "../core/kinds/universe.ts";
 import type { ResourceLiveState } from "../core/live-state.ts";
+import { resolveUniverseId } from "../core/resolve-roblox-id.ts";
 import {
 	type ResourceCurrentState,
 	SOCIAL_LINK_FIELDS,
@@ -232,7 +233,7 @@ function buildParameters(
 	// Assigned into a fresh local rather than folded with a spread: the rule
 	// against spreading a reduce accumulator applies, and mutating a value that
 	// never escapes this function keeps the declared parameter type exact.
-	const parameters: UpdateUniverseParameters = { universeId: desired.universeId };
+	const parameters: UpdateUniverseParameters = { universeId: resolveUniverseId(desired) };
 	for (const flag of UNIVERSE_MANAGED_FLAGS) {
 		if (fields.has(flag)) {
 			Object.assign(parameters, { [flag]: desired[flag] });
@@ -255,7 +256,7 @@ function buildParameters(
 function wrapUpdateError(err: OpenCloudError, desired: UniverseDesiredState): OpenCloudError {
 	if (err instanceof ApiError && err.statusCode === 404) {
 		return new ApiError(
-			`Universe ${desired.universeId} (key '${desired.key}') was not found; adoption failed`,
+			`Universe ${resolveUniverseId(desired)} (key '${desired.key}') was not found; adoption failed`,
 			{ ...requestContextOf(err), cause: err, statusCode: 404 },
 		);
 	}
@@ -285,7 +286,7 @@ async function resolveUniverseAsync(
 ): Promise<Result<ResolvedUniverse, OpenCloudError>> {
 	const result = await (hasUniverseLevelUpdate(fields)
 		? dependencies.universes.update(buildParameters(desired, fields), options)
-		: dependencies.universes.get({ universeId: desired.universeId }, options));
+		: dependencies.universes.get({ universeId: resolveUniverseId(desired) }, options));
 
 	if (!result.success) {
 		return { err: wrapUpdateError(result.err, desired), success: false };
@@ -295,7 +296,7 @@ async function resolveUniverseAsync(
 	if (rootPlaceId === undefined) {
 		return {
 			err: new UnexpectedResponseError(
-				`Malformed universe response for ${desired.universeId}: rootPlaceId missing`,
+				`Malformed universe response for ${resolveUniverseId(desired)}: rootPlaceId missing`,
 				{ statusCode: 200 },
 			),
 			success: false,
@@ -360,7 +361,7 @@ async function reconcileFieldsAsync(
 	const displayName = fields.has("displayName") ? desired.displayName : undefined;
 	if (displayName !== undefined) {
 		const result = await deps.places.update(
-			{ displayName, placeId: rootPlaceId, universeId: desired.universeId },
+			{ displayName, placeId: rootPlaceId, universeId: resolveUniverseId(desired, current) },
 			options,
 		);
 		if (!result.success) {
@@ -386,7 +387,7 @@ async function reconcileUniverseAsync(
 	const visibility = fields.has("visibility") ? inputs.desired.visibility : undefined;
 	if (visibility === "private") {
 		const result = await inputs.deps.universes.deactivate(
-			{ universeId: inputs.desired.universeId },
+			{ universeId: resolveUniverseId(inputs.desired, inputs.current) },
 			applyRequestOptions(inputs.context),
 		);
 		if (!result.success) {
@@ -401,7 +402,7 @@ async function reconcileUniverseAsync(
 
 	if (visibility === "public") {
 		const activated = await inputs.deps.universes.activate(
-			{ universeId: inputs.desired.universeId },
+			{ universeId: resolveUniverseId(inputs.desired, inputs.current) },
 			applyRequestOptions(inputs.context),
 		);
 		if (!activated.success) {

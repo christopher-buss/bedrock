@@ -3,6 +3,7 @@ import type { Result } from "@bedrock-rbx/ocale";
 import type { ResourceKey } from "../types/ids.ts";
 import type { BuildDesiredError } from "./kinds/module.ts";
 import { universeKind } from "./kinds/universe.ts";
+import { resolvePlaceId } from "./resolve-roblox-id.ts";
 import type { ResourceCurrentState, ResourceKind } from "./resources.ts";
 import { rootPlaceRetirementRefusal } from "./retirement-refusals.ts";
 import type { OrphanPolicy } from "./schema.ts";
@@ -113,14 +114,15 @@ function placeRetirementRefusal(
 		readonly rootPlaceId: string | undefined;
 	},
 ): string | undefined {
-	if (rootPlaceId === place.placeId) {
-		return rootPlaceRetirementRefusal(place.key, place.placeId);
+	const placeId = resolvePlaceId(place, place);
+	if (rootPlaceId === placeId) {
+		return rootPlaceRetirementRefusal(place.key, placeId);
 	}
 
-	const adopted = declarations.find((desired) => desired.placeId === place.placeId);
+	const adopted = declarations.find((desired) => resolvePlaceId(desired) === placeId);
 	return adopted === undefined
 		? undefined
-		: `Cannot retire place '${place.key}' (${place.placeId}): it is still adopted by place '${adopted.key}'.`;
+		: `Cannot retire place '${place.key}' (${placeId}): it is still adopted by place '${adopted.key}'.`;
 }
 
 function assertPlaceRetirements(
@@ -273,7 +275,7 @@ function implicitPlaceSource(
 	const source = current.find((resource) => {
 		return (
 			resource.kind === "place" &&
-			resource.placeId === entry.placeId &&
+			resolvePlaceId(resource, resource) === resolvePlaceId(entry) &&
 			declarations.every(
 				(desired) => desired.kind !== "place" || desired.key !== resource.key,
 			)

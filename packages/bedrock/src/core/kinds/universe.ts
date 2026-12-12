@@ -6,6 +6,7 @@ import { type } from "arktype";
 import { asRobloxAssetId } from "../../types/ids.ts";
 import type { UniverseDesiredInput } from "../flatten.ts";
 import { copyDeclaredIcon, hashIconLocalesAsync, iconHashesEqual, iconMap } from "../icons.ts";
+import { resolveUniverseId } from "../resolve-roblox-id.ts";
 import {
 	copyDeclaredSocialLinks,
 	type ResourceCurrentState,
@@ -110,10 +111,13 @@ function changedFieldsBetween(
 ): ReadonlyArray<string> {
 	return [
 		...(desired.visibility === undefined ||
-		(desired.universeId === current.universeId && desired.visibility === current.visibility)
+		(resolveUniverseId(desired, current) === resolveUniverseId(current, current) &&
+			desired.visibility === current.visibility)
 			? []
 			: ["visibility"]),
-		...(desired.universeId === current.universeId ? [] : ["universeId"]),
+		...(resolveUniverseId(desired, current) === resolveUniverseId(current, current)
+			? []
+			: ["universeId"]),
 		...UNIVERSE_MANAGED_FLAGS.filter((flag) => {
 			const isDesiredEnabled = desired[flag];
 			return isDesiredEnabled !== undefined && isDesiredEnabled !== current[flag];
