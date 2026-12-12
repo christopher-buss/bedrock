@@ -51,6 +51,14 @@ export interface ResourceApplyContext {
 	 */
 	readonly forceIconUpload?: boolean;
 	/**
+	 * Called when a create has made the resource on Roblox but still has
+	 * steps to run, with its Current state so far. When a later step fails,
+	 * Bedrock records that state, so the next run finishes the resource
+	 * instead of creating it again. Only the place Kind calls it.
+	 * @since unreleased
+	 */
+	readonly onCreated?: (state: ResourceCurrentState) => void;
+	/**
 	 * Called with the image asset ID when an icon the apply uploaded is still
 	 * under moderation review. Only the place and universe Kinds call it.
 	 * @since 0.5.2

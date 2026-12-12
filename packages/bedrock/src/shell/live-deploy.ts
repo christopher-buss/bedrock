@@ -188,6 +188,26 @@ async function readCheckpointAsync(
 			});
 }
 
+/**
+ * The live snapshot plus each resource an earlier stage of the run created.
+ * The snapshot is read before the first stage, so it misses those; a later
+ * stage compares them with the checkpoint and does not create them twice.
+ *
+ * @param live - Resources read live before the first stage.
+ * @param checkpoint - The State an earlier stage of the run wrote, if any.
+ * @returns The resources a stage compares its Desired state with.
+ */
+function withCreated(
+	live: ReadonlyArray<ResourceCurrentState>,
+	checkpoint: BedrockState | undefined,
+): ReadonlyArray<ResourceCurrentState> {
+	const read = new Set(live.map(({ key, kind }) => `${kind}:${key}`));
+	const created = (checkpoint?.resources ?? []).filter(({ key, kind }) => {
+		return !read.has(`${kind}:${key}`);
+	});
+	return [...live, ...created];
+}
+
 function beforeFirstWrite(
 	inputs: Inputs,
 	{
@@ -220,7 +240,7 @@ function beforeFirstWrite(
 	}
 
 	return {
-		liveResources: () => resources,
+		liveResources: () => withCreated(resources, checkpoint),
 		statePort: { read: readAsync, write: writeAsync },
 	};
 }
