@@ -1,9 +1,10 @@
 import { ApiError, type OpenCloudError, type Result } from "@bedrock-rbx/ocale";
 import type { AssetsClient } from "@bedrock-rbx/ocale/assets";
-import type { Universe, UniversesClient } from "@bedrock-rbx/ocale/universes";
+import type { Universe, UniverseOwner, UniversesClient } from "@bedrock-rbx/ocale/universes";
 
 import type { ResourceLiveState } from "../core/live-state.ts";
 import { SOCIAL_LINK_FIELDS } from "../core/resources.ts";
+import type { ResourceDriver } from "../ports/resource-driver.ts";
 import { asRobloxAssetId } from "../types/ids.ts";
 import { readLiveIconOutputsAsync } from "./asset-icon.ts";
 
@@ -15,6 +16,25 @@ export interface UniverseLiveReadDeps {
 	readonly icon?: undefined | { readonly assets: AssetsClient };
 	/** Universes client that reads the universe. */
 	readonly universes: UniversesClient;
+}
+
+/**
+ * Build the universe Driver method that reads who owns a live universe.
+ *
+ * @param universes - The client that reads the universe.
+ * @returns The `readOwner` method of the universe Driver.
+ */
+export function universeOwnerReader(
+	universes: Pick<UniversesClient, "get">,
+): Pick<ResourceDriver<"universe">, "readOwner"> {
+	async function readOwnerAsync(
+		universeId: string,
+	): Promise<Result<UniverseOwner, OpenCloudError>> {
+		const result = await universes.get({ universeId });
+		return result.success ? { data: result.data.owner, success: true } : result;
+	}
+
+	return { readOwner: readOwnerAsync };
 }
 
 /**

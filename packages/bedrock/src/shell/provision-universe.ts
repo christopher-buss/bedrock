@@ -1,0 +1,204 @@
+import { OpenCloudError, type Result } from "@bedrock-rbx/ocale";
+
+import { savedUniverseId } from "../core/resolve-roblox-id.ts";
+import { type ResourceCurrentState, UNIVERSE_SINGLETON_KEY } from "../core/resources.ts";
+import type { ResolvedConfig } from "../core/schema.ts";
+import type { BedrockState, StateError, StateRecord } from "../core/state.ts";
+import { DEFAULT_TEMPLATE_PLACE_ID } from "../core/template-place.ts";
+import type { ProvisionedUniverse, ResourceDriver } from "../ports/resource-driver.ts";
+import type { StatePort } from "../ports/state-port.ts";
+import { asResourceKey, asRobloxAssetId, type RobloxAssetId } from "../types/ids.ts";
+import type { MissingCredentialError } from "./build-state-port.ts";
+
+/**
+ * Bedrock could not create the universe for a universe entry that names no
+ * `universeId`. The Deploy ran no Operation and wrote no State.
+ *
+ * @since unreleased
+ *
+ * @example
+ * ```ts
+ * import { OpenCloudError } from "@bedrock-rbx/ocale";
+ * import type { UniverseProvisionFailedError } from "@bedrock-rbx/core";
+ *
+ * const failure: UniverseProvisionFailedError = {
+ *     cause: new OpenCloudError("Missing scope"),
+ *     kind: "universeProvisionFailed",
+ * };
+ * expect(failure.kind).toBe("universeProvisionFailed");
+ * ```
+ */
+export interface UniverseProvisionFailedError {
+	/** Why the universe Driver could not create the universe. */
+	readonly cause: OpenCloudError;
+	/** Stage discriminator. */
+	readonly kind: "universeProvisionFailed";
+}
+
+/** Why the universe provision stage stopped the run. */
+export type ProvisionUniverseError =
+	| MissingCredentialError
+	| UniverseProvisionFailedError
+	| { readonly cause: StateError; readonly kind: "stateReadFailed" }
+	| {
+			readonly cause: StateError;
+			readonly kind: "stateWriteFailed";
+			readonly unrecorded: ReadonlyArray<ResourceCurrentState>;
+			readonly unsavedState: BedrockState;
+	  };
+
+/** Inputs of {@link provisionUniverseAsync}. */
+export interface ProvisionUniverseInputs {
+	/** The resolved config of the Environment. */
+	readonly config: ResolvedConfig;
+	/** Builds the universe Driver, called only when a universe is created. */
+	readonly driver: () => Result<ResourceDriver<"universe">, MissingCredentialError>;
+	/** The Environment the run deploys. */
+	readonly environment: string;
+	/** The Interrupt request signal, passed to the create request. */
+	readonly signal?: AbortSignal | undefined;
+	/** Reads and writes the Environment's State. */
+	readonly statePort: StatePort;
+}
+
+/**
+ * Give a universe entry that names no `universeId` the ID of its universe,
+ * creating the universe when State tracks none. State is written at once
+ * with the new universe, and with its root place as the `startPlace`
+ * entry's Output, so a later run never creates the universe again.
+ *
+ * @param inputs - The config, Environment, State, and universe Driver.
+ * @returns The config with the universe ID filled in, or why the stage
+ *   stopped the run.
+ */
+export async function provisionUniverseAsync(
+	inputs: ProvisionUniverseInputs,
+): Promise<Result<ResolvedConfig, ProvisionUniverseError>> {
+	const { config, environment, statePort } = inputs;
+	if (config.universe === undefined || config.universe.universeId !== undefined) {
+		return { data: config, success: true };
+	}
+
+	const prior = await statePort.read(environment);
+	if (!prior.success) {
+		return { err: { cause: prior.err, kind: "stateReadFailed" }, success: false };
+	}
+
+	const tracked = prior.data.state?.resources.find(
+		(resource): resource is ResourceCurrentState<"universe"> => resource.kind === "universe",
+	);
+	if (tracked !== undefined) {
+		return { data: withUniverseId(config, savedUniverseId(tracked)), success: true };
+	}
+
+	const created = await createUniverseAsync(inputs);
+	if (!created.success) {
+		return created;
+	}
+
+	const written = await recordAsync(inputs, { created: created.data, prior: prior.data });
+	return written.success
+		? { data: withUniverseId(config, created.data.universeId), success: true }
+		: written;
+}
+
+function withUniverseId(config: ResolvedConfig, universeId: RobloxAssetId): ResolvedConfig {
+	return { ...config, universe: { ...config.universe, universeId } };
+}
+
+function templatePlaceId(config: ResolvedConfig): RobloxAssetId {
+	const key = config.universe?.startPlace;
+	const entry = key === undefined ? undefined : config.places?.[key];
+	const template = entry?.templatePlaceId;
+	return template === undefined ? DEFAULT_TEMPLATE_PLACE_ID : asRobloxAssetId(template);
+}
+
+async function createUniverseAsync(
+	inputs: ProvisionUniverseInputs,
+): Promise<Result<ProvisionedUniverse, ProvisionUniverseError>> {
+	const driver = inputs.driver();
+	if (!driver.success) {
+		return driver;
+	}
+
+	if (driver.data.createUniverse === undefined) {
+		return {
+			err: {
+				cause: new OpenCloudError("The universe Driver cannot create universes"),
+				kind: "universeProvisionFailed",
+			},
+			success: false,
+		};
+	}
+
+	const groupId = inputs.config.universe?.groupId;
+	const created = await driver.data.createUniverse(
+		{
+			...(groupId === undefined ? {} : { groupId }),
+			templatePlaceId: templatePlaceId(inputs.config),
+		},
+		inputs.signal === undefined ? {} : { signal: inputs.signal },
+	);
+	return created.success
+		? created
+		: { err: { cause: created.err, kind: "universeProvisionFailed" }, success: false };
+}
+
+function universeStub(created: ProvisionedUniverse): ResourceCurrentState<"universe"> {
+	return {
+		key: UNIVERSE_SINGLETON_KEY,
+		consoleEnabled: undefined,
+		desktopEnabled: undefined,
+		displayName: undefined,
+		kind: "universe",
+		mobileEnabled: undefined,
+		outputs: { rootPlaceId: created.rootPlaceId, universeId: created.universeId },
+		tabletEnabled: undefined,
+		voiceChatEnabled: undefined,
+		vrEnabled: undefined,
+	};
+}
+
+function startPlaceStub(key: string, created: ProvisionedUniverse): ResourceCurrentState<"place"> {
+	return {
+		key: asResourceKey(key),
+		description: undefined,
+		displayName: undefined,
+		fileHash: undefined,
+		filePath: undefined,
+		kind: "place",
+		outputs: { placeId: created.rootPlaceId, versionNumber: undefined },
+		serverSize: undefined,
+	};
+}
+
+async function recordAsync(
+	inputs: ProvisionUniverseInputs,
+	{ created, prior }: { readonly created: ProvisionedUniverse; readonly prior: StateRecord },
+): Promise<Result<void, ProvisionUniverseError>> {
+	const key = inputs.config.universe?.startPlace;
+	const resources = prior.state?.resources ?? [];
+	const startTracked = resources.some(
+		(resource) => resource.kind === "place" && resource.key === key,
+	);
+	const recorded = [
+		universeStub(created),
+		...(key === undefined || startTracked ? [] : [startPlaceStub(key, created)]),
+	];
+	const state: BedrockState = {
+		...(prior.state ?? { environment: inputs.environment, version: 1 }),
+		resources: [...recorded, ...resources],
+	};
+	const written = await inputs.statePort.write(state, prior.version);
+	return written.success
+		? written
+		: {
+				err: {
+					cause: written.err,
+					kind: "stateWriteFailed",
+					unrecorded: recorded,
+					unsavedState: state,
+				},
+				success: false,
+			};
+}

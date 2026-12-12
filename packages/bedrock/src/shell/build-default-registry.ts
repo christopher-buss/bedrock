@@ -6,6 +6,8 @@ import { GamePassesClient } from "@bedrock-rbx/ocale/game-passes";
 import { PlacesClient } from "@bedrock-rbx/ocale/places";
 import { UniversesClient } from "@bedrock-rbx/ocale/universes";
 
+import type { Except } from "type-fest";
+
 import { createBadgeDriver } from "../adapters/badge-driver.ts";
 import { createDeveloperProductDriver } from "../adapters/developer-product-driver.ts";
 import { createGamePassDriver } from "../adapters/game-pass-driver.ts";
@@ -13,7 +15,7 @@ import { createPlaceDriver } from "../adapters/place-driver.ts";
 import { createUniverseDriver } from "../adapters/universe-driver.ts";
 import { resolveUniverseId } from "../core/resolve-roblox-id.ts";
 import type { ResolvedConfig } from "../core/schema.ts";
-import type { DriverRegistry } from "../ports/resource-driver.ts";
+import type { DriverRegistry, ResourceDriver } from "../ports/resource-driver.ts";
 import { asRobloxAssetId } from "../types/ids.ts";
 import type { MissingCredentialError } from "./build-state-port.ts";
 
@@ -105,8 +107,8 @@ interface AssembleRegistryInputs {
 export function buildDefaultRegistry(
 	deps: BuildDefaultRegistryDependencies,
 ): Result<DriverRegistry, MissingCredentialError | RegistryConfigError> {
-	const credential = deps.credential ?? apiKeyCredential(deps.getEnv);
-	if (credential === undefined) {
+	const clientOptions = resolveClientOptions(deps);
+	if (clientOptions === undefined) {
 		return missingApiKey();
 	}
 
@@ -117,12 +119,34 @@ export function buildDefaultRegistry(
 
 	return {
 		data: assembleRegistry({
-			clientOptions:
-				deps.httpClient === undefined
-					? { credential }
-					: { credential, httpClient: deps.httpClient },
+			clientOptions,
 			readFile: deps.readFile,
 			universeId: asRobloxAssetId(rawUniverseId),
+		}),
+		success: true,
+	};
+}
+
+/**
+ * Construct the default universe Driver, which needs no universe ID. A
+ * Deploy uses it to create a universe the config names no ID for.
+ *
+ * @param deps - Credential, transport, and file-reader seams.
+ * @returns The universe Driver, or the missing API key.
+ */
+export function buildUniverseDriver(
+	deps: Except<BuildDefaultRegistryDependencies, "config">,
+): Result<ResourceDriver<"universe">, MissingCredentialError> {
+	const clientOptions = resolveClientOptions(deps);
+	if (clientOptions === undefined) {
+		return missingApiKey();
+	}
+
+	return {
+		data: createUniverseDriver({
+			icon: { assets: new AssetsClient(clientOptions), readFile: deps.readFile },
+			places: new PlacesClient(clientOptions),
+			universes: new UniversesClient(clientOptions),
 		}),
 		success: true,
 	};
@@ -135,7 +159,20 @@ function apiKeyCredential(
 	return apiKey === undefined ? undefined : { apiKey, kind: "apiKey" };
 }
 
-function missingApiKey(): Result<DriverRegistry, MissingCredentialError> {
+function resolveClientOptions(
+	deps: Except<BuildDefaultRegistryDependencies, "config">,
+): OpenCloudClientOptions | undefined {
+	const credential = deps.credential ?? apiKeyCredential(deps.getEnv);
+	if (credential === undefined) {
+		return undefined;
+	}
+
+	return deps.httpClient === undefined
+		? { credential }
+		: { credential, httpClient: deps.httpClient };
+}
+
+function missingApiKey(): Result<never, MissingCredentialError> {
 	return {
 		err: {
 			kind: "missingCredential",

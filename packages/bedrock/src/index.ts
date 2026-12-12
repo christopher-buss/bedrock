@@ -271,8 +271,10 @@ export type {
 } from "./ports/progress-port.ts";
 export type {
 	DriverRegistry,
+	ProvisionedUniverse,
 	ResourceApplyContext,
 	ResourceDriver,
+	UniverseCreateInput,
 } from "./ports/resource-driver.ts";
 export type {
 	StateLockAcquireOptions,
@@ -338,6 +340,7 @@ export {
 	type StateBackendUnavailable,
 	type StateMoveOutcome,
 } from "./shell/move-state.ts";
+export type { UniverseProvisionFailedError } from "./shell/provision-universe.ts";
 export type { LiveCheckOptions, OutOfBandEditsError } from "./shell/read-live-state.ts";
 export type { CodegenError } from "./shell/run-codegen.ts";
 export {

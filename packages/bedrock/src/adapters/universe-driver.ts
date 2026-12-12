@@ -29,7 +29,8 @@ import { asRobloxAssetId, type RobloxAssetId } from "../types/ids.ts";
 import { reconcileAssetIconAsync, recordedImageInputs, setAssetIconAsync } from "./asset-icon.ts";
 import { applyRequestOptions } from "./create-request-options.ts";
 import { experienceIconOutputs, liveIconReader } from "./live-icon-outputs.ts";
-import { readUniverseAsync } from "./universe-live-reads.ts";
+import { universeCreator } from "./universe-create.ts";
+import { readUniverseAsync, universeOwnerReader } from "./universe-live-reads.ts";
 
 /**
  * Dependencies of `createUniverseDriver`. The driver reconciles the
@@ -192,14 +193,12 @@ export function createUniverseDriver(deps: UniverseDriverDeps): ResourceDriver<"
 		async create(desired, context) {
 			return reconcileKnownUniverseAsync({ context, current: undefined, deps, desired });
 		},
+		...universeCreator(deps.universes),
 		async read(universeId) {
 			return readUniverseAsync(deps, universeId);
 		},
 		...liveIconReader<"universe">(deps.icon?.assets),
-		async readOwner(universeId) {
-			const result = await deps.universes.get({ universeId });
-			return result.success ? { data: result.data.owner, success: true } : result;
-		},
+		...universeOwnerReader(deps.universes),
 		// eslint-disable-next-line ts/require-await -- required async driver contract; this kind refuses retirement without I/O.
 		async retire() {
 			return {

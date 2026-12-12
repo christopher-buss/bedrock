@@ -1,4 +1,4 @@
-import { PermissionError } from "@bedrock-rbx/ocale";
+import { type OpenCloudError, PermissionError } from "@bedrock-rbx/ocale";
 
 import { safeStringify } from "../core/error-chain.ts";
 import type { DeployError } from "../shell/deploy.ts";
@@ -21,7 +21,8 @@ export type PreflightFailure =
 					| "liveCheckFailed"
 					| "outOfBandEdits"
 					| "unconfirmedPaidCreates"
-					| "universeOwnerMismatch";
+					| "universeOwnerMismatch"
+					| "universeProvisionFailed";
 			}
 	  >;
 
@@ -37,7 +38,8 @@ export function isPreflightFailure(err: DeployError): err is PreflightFailure {
 		err.kind === "liveCheckFailed" ||
 		err.kind === "outOfBandEdits" ||
 		err.kind === "unconfirmedPaidCreates" ||
-		err.kind === "universeOwnerMismatch"
+		err.kind === "universeOwnerMismatch" ||
+		err.kind === "universeProvisionFailed"
 	);
 }
 
@@ -52,9 +54,11 @@ export function preflightErrorMessage(err: PreflightFailure): string {
 	}
 
 	if (err.kind === "liveCheckFailed") {
-		const { cause } = err;
-		const detail = cause instanceof PermissionError ? permissionDetail(cause) : cause.message;
-		return `live check failed for ${err.resourceKind}: ${detail}`;
+		return `live check failed for ${err.resourceKind}: ${causeDetail(err.cause)}`;
+	}
+
+	if (err.kind === "universeProvisionFailed") {
+		return `universe create failed; refusing before any operation: ${causeDetail(err.cause)}`;
 	}
 
 	if (err.kind === "outOfBandEdits") {
@@ -79,4 +83,8 @@ export function preflightErrorMessage(err: PreflightFailure): string {
 	}
 
 	return configErrorMessage(err);
+}
+
+function causeDetail(cause: OpenCloudError): string {
+	return cause instanceof PermissionError ? permissionDetail(cause) : cause.message;
 }

@@ -68,7 +68,11 @@ import type { StatePort } from "../ports/state-port.ts";
 import type { ResourceKey, Sha256Hex } from "../types/ids.ts";
 import type { AggregateApplyError } from "./apply-ops.ts";
 import { withPaymentSource } from "./badge-payment-source.ts";
-import { buildDefaultRegistry, type RegistryConfigError } from "./build-default-registry.ts";
+import {
+	buildDefaultRegistry,
+	buildUniverseDriver,
+	type RegistryConfigError,
+} from "./build-default-registry.ts";
 import { buildDesired, type BuildDesiredError } from "./build-desired.ts";
 import {
 	buildStateBackend,
@@ -87,6 +91,7 @@ import { importIntoStatePortAsync } from "./import-live.ts";
 import { prepareLiveDeployAsync } from "./live-deploy.ts";
 import { type LoadConfigOptions, type LoadedProject, loadProjectAsync } from "./load-config.ts";
 import { type BadgeSpend, paidBadgeCreates, type PayingBadgeDriver } from "./paid-badge-creates.ts";
+import { provisionUniverseAsync, type UniverseProvisionFailedError } from "./provision-universe.ts";
 import { createEnvironmentStateReader } from "./read-environment-state.ts";
 import type {
 	LiveCheck,
@@ -263,6 +268,7 @@ export type DeployError = (
 	| RegistryConfigError
 	| StateNotConfiguredError
 	| UniverseOwnerMismatchError
+	| UniverseProvisionFailedError
 	| UnknownEnvironmentError
 	| UnsupportedBackendError
 	| {
@@ -696,8 +702,35 @@ interface ResolvedDependencies extends ResolvedDependenciesBase {
 	readonly progress: ProgressPort;
 }
 
+/**
+ * Driven dependencies picked from environment and config once the effective
+ * config resolves.
+ */
+interface DrivenDependencies extends LiveCheckOptions {
+	readonly allowSpend: boolean | undefined;
+	readonly codegen: CodegenBundle | undefined;
+	readonly confirmNoBadge: ReadonlyArray<string> | undefined;
+	readonly interruptGraceEnd: AbortSignal | undefined;
+	readonly lockingDisabled: boolean;
+	readonly registry: Result<DriverRegistry, MissingCredentialError | RegistryConfigError>;
+	/** Builds the Drivers again for a config that names a new universe ID. */
+	readonly registryFor: (
+		config: ResolvedConfig,
+	) => Result<DriverRegistry, MissingCredentialError | RegistryConfigError>;
+	readonly signal: AbortSignal | undefined;
+	readonly stateLockPort: StateLockPort | undefined;
+	readonly statePort: StatePort;
+	/**
+	 * Builds the universe Driver that creates a universe the config names no
+	 * ID for.
+	 */
+	readonly universeDriver: () => Result<ResourceDriver<"universe">, MissingCredentialError>;
+}
+
 interface PendingDependenciesBase extends RunDependenciesBase {
 	readonly registry: Result<DriverRegistry, MissingCredentialError | RegistryConfigError>;
+	readonly registryFor: DrivenDependencies["registryFor"];
+	readonly universeDriver: DrivenDependencies["universeDriver"];
 }
 
 type PendingDependencies = PendingDependenciesBase & { readonly progress: ProgressPort };
@@ -778,22 +811,6 @@ interface AssetStageInputs {
 	readonly storedHash: Sha256Hex | undefined;
 	readonly unconfirmed: ReadonlyArray<UnconfirmedPaidCreate>;
 	readonly version: StateVersion | undefined;
-}
-
-/**
- * Driven dependencies picked from environment and config once the effective
- * config resolves.
- */
-interface DrivenDependencies extends LiveCheckOptions {
-	readonly allowSpend: boolean | undefined;
-	readonly codegen: CodegenBundle | undefined;
-	readonly confirmNoBadge: ReadonlyArray<string> | undefined;
-	readonly interruptGraceEnd: AbortSignal | undefined;
-	readonly lockingDisabled: boolean;
-	readonly registry: Result<DriverRegistry, MissingCredentialError | RegistryConfigError>;
-	readonly signal: AbortSignal | undefined;
-	readonly stateLockPort: StateLockPort | undefined;
-	readonly statePort: StatePort;
 }
 
 /**
@@ -1146,6 +1163,20 @@ function pickRegistry(
 	});
 }
 
+function pickUniverseDriver(
+	inputs: DrivenInputs,
+): Result<ResourceDriver<"universe">, MissingCredentialError> {
+	if (inputs.options.registry !== undefined) {
+		return { data: inputs.options.registry.universe, success: true };
+	}
+
+	return buildUniverseDriver({
+		credential: inputs.options.credential,
+		getEnv: getEnvironmentOf(inputs.options),
+		readFile: inputs.readFile,
+	});
+}
+
 function pickCodegen(options: DeployOptions, config: ResolvedConfig): CodegenBundle | undefined {
 	if (!isCodegenEnabled(config.codegen)) {
 		return undefined;
@@ -1189,7 +1220,9 @@ function pickDrivenDependencies(inputs: DrivenInputs): Result<DrivenDependencies
 			interruptGraceEnd: options.interruptGraceEnd,
 			live: options.live,
 			registry,
+			registryFor: (provisioned) => pickRegistry({ ...inputs, config: provisioned }),
 			signal: options.signal,
+			universeDriver: () => pickUniverseDriver(inputs),
 		},
 		success: true,
 	};
@@ -2180,11 +2213,42 @@ async function runRegisteredAsync(
 	);
 }
 
-async function runWithRegistryAsync({
+/**
+ * Give a universe entry that names no `universeId` its universe, creating
+ * it when State tracks none, and build the Drivers for that universe.
+ *
+ * @param context - The run's dependencies and Environment.
+ * @returns The dependencies for the universe, or why the run stopped.
+ */
+async function provisionUniverseStageAsync({
 	deps,
 	environment,
-	runner,
-}: HeldRunContext): Promise<Result<DeployedState, DeployError>> {
+}: HeldRunContext): Promise<Result<PendingDependencies, DeployError>> {
+	const provisioned = await provisionUniverseAsync({
+		config: deps.config,
+		driver: deps.universeDriver,
+		environment,
+		signal: deps.signal,
+		statePort: deps.statePort,
+	});
+	if (!provisioned.success) {
+		return provisioned;
+	}
+
+	const config = provisioned.data;
+	return { data: { ...deps, config, registry: deps.registryFor(config) }, success: true };
+}
+
+async function runWithRegistryAsync(
+	context: HeldRunContext,
+): Promise<Result<DeployedState, DeployError>> {
+	const ready = await provisionUniverseStageAsync(context);
+	if (!ready.success) {
+		return ready;
+	}
+
+	const { environment, runner } = context;
+	const deps = ready.data;
 	if (deps.registry.success) {
 		return runRegisteredAsync({ deps, environment, runner }, deps.registry.data);
 	}
