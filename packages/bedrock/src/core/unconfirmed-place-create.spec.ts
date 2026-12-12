@@ -4,6 +4,7 @@ import {
 	OpenCloudError,
 	RequestAbortedError,
 	RequestDeadlineExceededError,
+	UnexpectedResponseError,
 } from "@bedrock-rbx/ocale";
 
 import { describe, it } from "vitest";
@@ -16,6 +17,18 @@ import {
 } from "./unconfirmed-place-create.ts";
 
 const SENT_AT = "2026-12-12T10:00:00.000Z";
+const PRE_SEND_CODES = [
+	"ENOTFOUND",
+	"EAI_AGAIN",
+	"ECONNREFUSED",
+	"ENETUNREACH",
+	"EHOSTDOWN",
+	"EHOSTUNREACH",
+] as const;
+
+function withCode(code: string): Error {
+	return Object.assign(new Error(code), { code });
+}
 
 describe(isUnknownCreateOutcome, () => {
 	it.for([
@@ -34,7 +47,29 @@ describe(isUnknownCreateOutcome, () => {
 			}),
 			true,
 		],
-		["a network error before the send", new NetworkError("refused"), false],
+		[
+			"a success reply whose body would not parse",
+			new ApiError("bad body", { statusCode: 200, unparsedBodyLength: 3 }),
+			true,
+		],
+		[
+			"a success reply of the wrong shape",
+			new UnexpectedResponseError("Malformed place response", { statusCode: 200 }),
+			true,
+		],
+		["a network error with no code", new NetworkError("failed"), true],
+		[
+			"a connection reset after the send",
+			new NetworkError("failed", { cause: withCode("ECONNRESET") }),
+			true,
+		],
+		...PRE_SEND_CODES.map((code) => {
+			return [
+				`a network error before the send (${code})`,
+				new NetworkError("failed", { cause: withCode(code) }),
+				false,
+			] as const;
+		}),
 		["a local failure", new OpenCloudError("bad input"), false],
 	] as const)("should judge %s", ([, err, unknown], { expect }) => {
 		expect.assertions(1);

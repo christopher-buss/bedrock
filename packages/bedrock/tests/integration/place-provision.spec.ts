@@ -547,6 +547,18 @@ describe("provisioning a config-only place", () => {
 		it.for([
 			["a server error", (http: FakeHttpClient) => http.mockApiError({ statusCode: 503 })],
 			[
+				"a success reply with a malformed body",
+				(http: FakeHttpClient) => http.mockResponse({ body: {}, status: 200 }),
+			],
+			[
+				"a connection reset after the send",
+				(http: FakeHttpClient) => {
+					return http.mockNetworkError({
+						cause: Object.assign(new Error("socket hang up"), { code: "ECONNRESET" }),
+					});
+				},
+			],
+			[
 				"a time limit that ran out",
 				(http: FakeHttpClient) => {
 					return http.mockNetworkError({
