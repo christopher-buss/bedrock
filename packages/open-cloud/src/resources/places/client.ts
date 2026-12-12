@@ -31,16 +31,33 @@ import {
 } from "../../domains/develop/places/operations.ts";
 import { parsePlacesListResponse } from "../../domains/develop/places/parsers.ts";
 import type { ListPlacesParameters, PlaceSummary } from "../../domains/develop/places/types.ts";
-import { buildPublishRequest } from "../../domains/universes/places/builders.ts";
 import {
+	buildCreatePlaceRequest,
+	buildPublishRequest,
+} from "../../domains/universes/places/builders.ts";
+import {
+	CREATE_PLACE_OPERATION_LIMIT,
+	CREATE_PLACE_REQUIRED_SCOPES,
 	PUBLISH_OPERATION_LIMIT,
 	PUBLISH_REQUIRED_SCOPES,
 } from "../../domains/universes/places/operations.ts";
-import { parsePublishResponse } from "../../domains/universes/places/parsers.ts";
-import type { PlaceVersion, PublishParameters } from "../../domains/universes/places/types.ts";
+import {
+	parseCreatePlaceResponse,
+	parsePublishResponse,
+} from "../../domains/universes/places/parsers.ts";
+import type {
+	CreatedPlace,
+	CreatePlaceParameters,
+	PlaceVersion,
+	PublishParameters,
+} from "../../domains/universes/places/types.ts";
 import type { OpenCloudError } from "../../errors/base.ts";
 import { waitForQuotaReset } from "../../internal/http/retry-guidance.ts";
-import { IDEMPOTENT_METHOD_DEFAULTS, UPLOAD_METHOD_DEFAULTS } from "../../internal/http/retry.ts";
+import {
+	CREATE_METHOD_DEFAULTS,
+	IDEMPOTENT_METHOD_DEFAULTS,
+	UPLOAD_METHOD_DEFAULTS,
+} from "../../internal/http/retry.ts";
 import {
 	pollUntilDoneCoreAsync,
 	type PollUntilDoneOptions,
@@ -178,6 +195,15 @@ function makePublishSpec(
 const PUBLISH_SPEC = makePublishSpec("Published");
 const SAVE_SPEC = makePublishSpec("Saved");
 
+const CREATE_PLACE_SPEC: ResourceMethodSpec<CreatePlaceParameters, CreatedPlace> = Object.freeze({
+	buildRequest: buildCreatePlaceRequest,
+	methodDefaults: CREATE_METHOD_DEFAULTS,
+	methodKind: "create",
+	operationLimit: CREATE_PLACE_OPERATION_LIMIT,
+	parse: parseCreatePlaceResponse,
+	requiredScopes: CREATE_PLACE_REQUIRED_SCOPES,
+});
+
 const GET_PLACE_SPEC: ResourceMethodSpec<GetPlaceParameters, Place> = Object.freeze({
 	buildRequest: buildGetRequest,
 	methodDefaults: {},
@@ -253,6 +279,50 @@ export class PlacesClient {
 	constructor(options: OpenCloudClientOptions) {
 		this.#inner = new ResourceClient(options);
 		this.luauExecution = createLuauExecutionHandle(this.#inner);
+	}
+
+	/**
+	 * Creates a place in a universe by copying a template place. The new
+	 * place gets Roblox's default name; set its metadata with
+	 * {@link update} and its content with {@link publish}.
+	 *
+	 * Roblox marks this route `EXPERIMENTAL`; it may change or disappear.
+	 *
+	 * A create is not idempotent, so only a rate-limited send is retried. A
+	 * 5xx, a timeout or a network failure returns at once: the place may or
+	 * may not exist, and only the caller can decide how to check.
+	 *
+	 * @experimental
+	 * @since unreleased
+	 * @param parameters - The receiving universe and the template place.
+	 * @param options - Optional per-request overrides.
+	 * @returns A {@link Result} wrapping the new place's ID, or the
+	 *   {@link OpenCloudError} that caused the request to fail.
+	 *
+	 * @example
+	 *
+	 * ```ts
+	 * import { createFakeHttpClient } from "@bedrock-rbx/ocale/testing";
+	 * import { PlacesClient } from "@bedrock-rbx/ocale/places";
+	 *
+	 * const httpClient = createFakeHttpClient().mockResponse({
+	 *     body: { placeId: 4711 },
+	 *     status: 200,
+	 * });
+	 * const client = new PlacesClient({
+	 *     credential: { apiKey: "your-key", kind: "apiKey" },
+	 *     httpClient,
+	 * });
+	 *
+	 * const result = client.create({ templatePlaceId: "95206881", universeId: "123" });
+	 * return expect(result).resolves.toEqual({ data: { placeId: "4711" }, success: true });
+	 * ```
+	 */
+	public async create(
+		parameters: CreatePlaceParameters,
+		options?: RequestOptions,
+	): Promise<Result<CreatedPlace, OpenCloudError>> {
+		return this.#inner.executeAsync({ options, parameters, spec: CREATE_PLACE_SPEC });
 	}
 
 	/**

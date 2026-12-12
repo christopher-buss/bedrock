@@ -13,5 +13,10 @@ export type {
 	ListPlacesParameters,
 	PlaceSummary,
 } from "../../domains/develop/places/types.ts";
-export type { PlaceVersion, PublishParameters } from "../../domains/universes/places/types.ts";
+export type {
+	CreatedPlace,
+	CreatePlaceParameters,
+	PlaceVersion,
+	PublishParameters,
+} from "../../domains/universes/places/types.ts";
 export { type LuauExecutionHandle, PlacesClient } from "./client.ts";
