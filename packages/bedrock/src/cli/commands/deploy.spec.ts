@@ -301,6 +301,27 @@ describe(deployCommand, () => {
 		);
 	});
 
+	it("should report zero Robux when neither the spend nor the spend limit was recorded", async ({
+		expect,
+	}) => {
+		expect.assertions(1);
+
+		const loadProject = fakeLoad({ data: { environments: {} }, success: true });
+		const deploy = fakeDeploy([
+			{
+				data: { ...bedrockState("production", 1), paidCreates: [asResourceKey("a-badge")] },
+				success: true,
+			},
+		]);
+		const dependencies = makeDependencies({ deploy, loadProject });
+
+		await deployCommand(dependencies)({ "allow-spend": true, "env": "production" });
+
+		expect(dependencies.clack!.logMessage).toHaveBeenCalledExactlyOnceWith(
+			'1 paid badge creates in "production": 0 Robux each, 0 Robux of the 0 Robux spend limit',
+		);
+	});
+
 	it("should report no paid badge creates when a deploy paid for none", async ({ expect }) => {
 		expect.assertions(1);
 
