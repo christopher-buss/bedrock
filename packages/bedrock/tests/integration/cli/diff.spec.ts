@@ -8,7 +8,12 @@ import { EMPTY_PLUGIN_REGISTRY } from "#src/core/plugin-registry";
 import type { Config } from "#src/core/schema";
 import type { DiffPreview, PreviewDiffError } from "#src/shell/preview-diff";
 import { fakeClackPort } from "#tests/helpers/clack";
-import { developerProductCurrent, gamePassCurrent, placeCurrent } from "#tests/helpers/resources";
+import {
+	developerProductCurrent,
+	gamePassCurrent,
+	placeCurrent,
+	universeCurrent,
+} from "#tests/helpers/resources";
 
 type LoadProjectFunc = NonNullable<ProgDeps["loadProject"]>;
 type PreviewDiffFunc = NonNullable<ProgDeps["previewDiff"]>;
@@ -262,5 +267,33 @@ describe("cli diff dispatch", () => {
 			"- place:start-place start-place (id 4711) retire; the place stays live on Roblox: Open Cloud cannot delete it",
 		);
 		expect(harness.clack.logMessage).toHaveBeenCalledWith("- place:old old (id 42) untrack");
+	});
+
+	it("should say a provisioned universe retire leaves the universe live on Roblox", async ({
+		expect,
+	}) => {
+		expect.assertions(2);
+
+		const { universeId: _named, ...fields } = universeCurrent();
+		const current = {
+			...fields,
+			displayName: undefined,
+			outputs: { rootPlaceId: asRobloxAssetId("4711"), universeId: asRobloxAssetId("900") },
+		};
+		const harness = buildHarness([
+			{
+				data: {
+					...emptyPreview("production"),
+					ops: [{ key: current.key, current, type: "retire" }],
+				},
+				success: true,
+			},
+		]);
+		dispatch(harness.prog, ["diff", "--env", "production"]);
+
+		await expect(harness.exitPromise).resolves.toBe(0);
+		expect(harness.clack.logMessage).toHaveBeenCalledWith(
+			"- universe:main main (id 900) retire; the universe stays live on Roblox: Open Cloud cannot delete it",
+		);
 	});
 });

@@ -3,10 +3,11 @@ import type { Result } from "@bedrock-rbx/ocale";
 import type { ResourceKey } from "../types/ids.ts";
 import type { BuildDesiredError } from "./kinds/module.ts";
 import { universeKind } from "./kinds/universe.ts";
+import { assertPlaceRetirements } from "./place-retirement-guard.ts";
 import { rebindPlaceIds } from "./rebind-place-ids.ts";
 import { resolvePlaceId } from "./resolve-roblox-id.ts";
 import type { ResourceCurrentState, ResourceKind } from "./resources.ts";
-import { rootPlaceRetirementRefusal } from "./retirement-refusals.ts";
+import { isProvisionedUniverse } from "./retired-place.ts";
 import type { OrphanPolicy } from "./schema.ts";
 import type { BedrockState } from "./state.ts";
 
@@ -211,76 +212,25 @@ function withDeclaredIconRemoval(
 		: resource;
 }
 
-function placeRetirementRefusal(
-	place: ResourceCurrentState<"place">,
-	{
-		declarations,
-		rootPlaceId,
-	}: {
-		readonly declarations: ReadonlyArray<Declaration>;
-		readonly rootPlaceId: string | undefined;
-	},
-): string | undefined {
-	const placeId = resolvePlaceId(place, place);
-	if (placeId === undefined) {
-		return undefined;
-	}
-
-	if (rootPlaceId === placeId) {
-		return rootPlaceRetirementRefusal(place.key, placeId);
-	}
-
-	const adopted = declarations.find((desired) => resolvePlaceId(desired) === placeId);
-	return adopted === undefined
-		? undefined
-		: `Cannot retire place '${place.key}' (${placeId}): it is still adopted by place '${adopted.key}'.`;
-}
-
-function assertPlaceRetirements(
-	declarations: ReadonlyArray<Declaration>,
-	current: ReadonlyArray<ResourceCurrentState>,
-): Result<undefined, RetirementError> {
-	const universe = current.find((resource) => resource.kind === "universe");
-	for (const entry of declarations) {
-		if (entry.kind !== "place" || entry.retired !== true) {
-			continue;
-		}
-
-		const place = current.find(
-			(resource) => resource.kind === "place" && resource.key === entry.key,
-		);
-		if (place?.kind !== "place") {
-			continue;
-		}
-
-		const message = placeRetirementRefusal(place, {
-			declarations,
-			rootPlaceId: universe?.outputs.rootPlaceId,
-		});
-		if (message !== undefined) {
-			return {
-				err: {
-					key: entry.key,
-					kind: "retirementRejected",
-					message,
-				},
-				success: false,
-			};
-		}
-	}
-
-	return { data: undefined, success: true };
-}
-
 function orphanRefusal(orphans: ReadonlyArray<ResourceCurrentState>): Result<never, OrphanError> {
+	const hasUniverse = orphans.some(({ kind }) => kind === "universe");
+	const others = orphans.length - (hasUniverse ? 1 : 0);
+	const remedies = [
+		...(others === 0
+			? []
+			: [
+					`Restore each ${hasUniverse ? "other " : ""}entry with retired: true to retire it, retired: "untrack" to stop managing it without changing Roblox, or movedFrom on its new entry to preserve its Roblox ID.`,
+				]),
+		...(hasUniverse
+			? ['A universe entry takes no retired field: set orphans: "retire" to retire it.']
+			: []),
+	];
 	return {
 		err: {
 			kind: "orphanRejected",
 			message: `Unresolved orphans: ${orphans
 				.map((entry) => `${entry.kind}:${entry.key}`)
-				.join(
-					", ",
-				)}. Restore each entry with retired: true to retire it, retired: "untrack" to stop managing it without changing Roblox, or movedFrom on its new entry to preserve its Roblox ID.`,
+				.join(", ")}. ${remedies.join(" ")}`,
 			orphans: orphans.map(({ key, kind }) => ({ key, kind })),
 		},
 		success: false,
@@ -317,7 +267,11 @@ function assertRetirements(
 	current: ReadonlyArray<ResourceCurrentState>,
 ): Result<undefined, RetirementError> {
 	const universe = current.find((resource) => resource.kind === "universe");
-	if (universe !== undefined && declarations.every((entry) => entry.kind !== "universe")) {
+	if (
+		universe !== undefined &&
+		!isProvisionedUniverse(universe) &&
+		declarations.every((entry) => entry.kind !== "universe")
+	) {
 		return universeKind.assertRetirable(universe.key);
 	}
 

@@ -133,8 +133,9 @@ export interface ResourceOpSucceededRetireEvent extends ResourceManagementEndedE
 	/** Operation type. */
 	readonly opType: "retire";
 	/**
-	 * Present when the retired resource stays live on Roblox: a place bedrock
-	 * provisioned, which Open Cloud can hide but cannot delete.
+	 * Present when the retired resource stays live on Roblox: a place or
+	 * universe bedrock provisioned, which Open Cloud can hide but cannot
+	 * delete.
 	 * @since unreleased
 	 */
 	readonly staysLive?: true;

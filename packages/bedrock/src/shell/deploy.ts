@@ -37,12 +37,14 @@ import { placesNeedingApiKey } from "../core/places-needing-api-key.ts";
 import { EMPTY_PLUGIN_REGISTRY, type PluginRegistry } from "../core/plugin-registry.ts";
 import { prepareReconcile } from "../core/prepare-reconcile.ts";
 import { withoutProvisionedFiles, withoutTrackedProvisions } from "../core/provisioned-place.ts";
+import { savedUniverseId } from "../core/resolve-roblox-id.ts";
 import { resolveStateConfig, type StateNotConfiguredError } from "../core/resolve-state-config.ts";
 import type {
 	ResourceCurrentState,
 	ResourceDesiredState,
 	ResourceRealDisplay,
 } from "../core/resources.ts";
+import { isProvisionedUniverse } from "../core/retired-place.ts";
 import type { Config, ResolvedConfig } from "../core/schema.ts";
 import {
 	type IncompleteBadgeEntryError,
@@ -2239,6 +2241,44 @@ async function provisionUniverseStageAsync({
 	return { data: { ...deps, config, registry: deps.registryFor(config) }, success: true };
 }
 
+/**
+ * Drivers for a config that names no universe, read from the universe State
+ * tracks. A missing registry field cannot hide a saved universe's removal:
+ * an adopted universe is refused, and a provisioned one gets Drivers that
+ * reach it, so its retirement can run. This path reads once under the same
+ * hold as reconciliation; it never hands a cached snapshot to a later stage.
+ *
+ * @param deps - The run's dependencies, whose registry failed.
+ * @param environment - The Environment the run deploys.
+ * @returns The Drivers, or why the run stopped.
+ */
+async function savedUniverseRegistryAsync(
+	deps: PendingDependencies,
+	environment: string,
+): Promise<Result<DriverRegistry, DeployError>> {
+	const prior = await deps.statePort.read(environment);
+	if (!prior.success) {
+		return { err: { cause: prior.err, kind: "stateReadFailed" }, success: false };
+	}
+
+	const universe = prior.data.state?.resources.find(
+		(resource): resource is ResourceCurrentState<"universe"> => resource.kind === "universe",
+	);
+	if (universe === undefined) {
+		return deps.registry;
+	}
+
+	if (!isProvisionedUniverse(universe)) {
+		const refused = universeKind.assertRetirable(universe.key);
+		return { err: { cause: refused.err, kind: "buildDesiredFailed" }, success: false };
+	}
+
+	return deps.registryFor({
+		...deps.config,
+		universe: { universeId: savedUniverseId(universe) },
+	});
+}
+
 async function runWithRegistryAsync(
 	context: HeldRunContext,
 ): Promise<Result<DeployedState, DeployError>> {
@@ -2249,25 +2289,12 @@ async function runWithRegistryAsync(
 
 	const { environment, runner } = context;
 	const deps = ready.data;
-	if (deps.registry.success) {
-		return runRegisteredAsync({ deps, environment, runner }, deps.registry.data);
-	}
-
-	// A missing registry field cannot hide a saved universe's removal. This
-	// terminal path reads once under the same hold as reconciliation; it never
-	// hands a cached snapshot to a later stage.
-	const prior = await deps.statePort.read(environment);
-	if (!prior.success) {
-		return { err: { cause: prior.err, kind: "stateReadFailed" }, success: false };
-	}
-
-	const universe = prior.data.state?.resources.find((resource) => resource.kind === "universe");
-	if (universe !== undefined) {
-		const refused = universeKind.assertRetirable(universe.key);
-		return { err: { cause: refused.err, kind: "buildDesiredFailed" }, success: false };
-	}
-
-	return deps.registry;
+	const registry = deps.registry.success
+		? deps.registry
+		: await savedUniverseRegistryAsync(deps, environment);
+	return registry.success
+		? runRegisteredAsync({ deps, environment, runner }, registry.data)
+		: registry;
 }
 
 /**

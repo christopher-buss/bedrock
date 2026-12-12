@@ -1,7 +1,7 @@
 import { assert, describe, it } from "vitest";
 
 import { gamePassCurrent, placeCurrent, universeCurrent } from "#tests/helpers/resources";
-import { asResourceKey } from "../types/ids.ts";
+import { asResourceKey, asRobloxAssetId } from "../types/ids.ts";
 import { rebindCurrent } from "./rebind-current.ts";
 import type { ResourceCurrentState } from "./resources.ts";
 
@@ -30,7 +30,57 @@ function unidentifiedPlace(key: string): ResourceCurrentState<"place"> {
 
 const SAVED_PLACE_ID = placeCurrent().placeId;
 
+function provisionedUniverse(): ResourceCurrentState<"universe"> {
+	const { universeId: _named, ...universe } = universeCurrent();
+	return {
+		...universe,
+		outputs: { rootPlaceId: asRobloxAssetId("901"), universeId: asRobloxAssetId("900") },
+	};
+}
+
+function provisionedRootPlace(): ResourceCurrentState<"place"> {
+	return {
+		...unidentifiedPlace("start"),
+		outputs: { placeId: asRobloxAssetId("901"), versionNumber: undefined },
+	};
+}
+
 describe(rebindCurrent, () => {
+	it("should refuse to retire the root place of a provisioned universe still in config", ({
+		expect,
+	}) => {
+		expect.hasAssertions();
+
+		const result = rebindCurrent(
+			[
+				{ key: UNIVERSE_KEY, kind: "universe" },
+				{ key: asResourceKey("start"), kind: "place", retired: true },
+			],
+			{ resources: [provisionedUniverse(), provisionedRootPlace()] },
+		);
+
+		expect(result).toMatchObject({
+			err: { key: "start", kind: "retirementRejected" },
+			success: false,
+		});
+	});
+
+	it("should leave the root place of a provisioned universe that left config to the universe", ({
+		expect,
+	}) => {
+		expect.hasAssertions();
+
+		const result = rebindCurrent([{ key: PASS_KEY, kind: "gamePass" }], {
+			orphanPolicy: "retire",
+			resources: [provisionedUniverse(), provisionedRootPlace(), gamePassCurrent()],
+		});
+
+		expect(result).toMatchObject({
+			data: { orphans: [{ kind: "universe" }, { key: "start", kind: "place" }] },
+			success: true,
+		});
+	});
+
 	it("should not rebind a saved place without an ID to a new place entry without one", ({
 		expect,
 	}) => {
@@ -126,4 +176,34 @@ describe(rebindCurrent, () => {
 			expect(rebound(declarations, [saved])).toStrictEqual([saved]);
 		},
 	);
+});
+
+describe("orphan refusal message", () => {
+	it("should tell the user to set orphans to retire for an orphaned universe", ({ expect }) => {
+		expect.assertions(1);
+
+		const result = rebindCurrent([], { resources: [provisionedUniverse()] });
+
+		expect(result).toStrictEqual({
+			err: {
+				kind: "orphanRejected",
+				message:
+					'Unresolved orphans: universe:main. A universe entry takes no retired field: set orphans: "retire" to retire it.',
+				orphans: [{ key: UNIVERSE_KEY, kind: "universe" }],
+			},
+			success: false,
+		});
+	});
+
+	it("should name both remedies when a universe and another entry are orphaned", ({ expect }) => {
+		expect.assertions(1);
+
+		const result = rebindCurrent([], { resources: [provisionedUniverse(), gamePassCurrent()] });
+
+		assert(!result.success);
+
+		expect(result.err.message).toBe(
+			`Unresolved orphans: universe:main, gamePass:${PASS_KEY}. Restore each other entry with retired: true to retire it, retired: "untrack" to stop managing it without changing Roblox, or movedFrom on its new entry to preserve its Roblox ID. A universe entry takes no retired field: set orphans: "retire" to retire it.`,
+		);
+	});
 });
