@@ -4,6 +4,7 @@ import type { Operation } from "./operations.ts";
 import type { ResourceCurrentState } from "./resources.ts";
 import type { ResolvedConfig } from "./schema.ts";
 import type { BedrockState, UnconfirmedPaidCreate } from "./state.ts";
+import type { UnconfirmedPlaceCreateError } from "./unconfirmed-place-create.ts";
 
 /**
  * Clear the **Unconfirmed paid creates** no create is left for: those the
@@ -153,4 +154,15 @@ export function withoutUniverseMarker(
 	markers: ReadonlyArray<UnconfirmedPaidCreate>,
 ): ReadonlyArray<UnconfirmedPaidCreate> {
 	return markers.filter(({ kind }) => kind !== "universe");
+}
+
+/**
+ * The **Unconfirmed paid create** marker that records a place create whose
+ * outcome is unknown, so the next Deploy refuses to create the Key again.
+ *
+ * @param err - The unconfirmed place create.
+ * @returns The marker to write to State.
+ */
+export function unconfirmedPlaceMarker(err: UnconfirmedPlaceCreateError): UnconfirmedPaidCreate {
+	return { key: err.key, name: err.key, kind: "place", sentAt: err.sentAt };
 }

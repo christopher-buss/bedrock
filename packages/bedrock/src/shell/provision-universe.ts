@@ -11,7 +11,7 @@ import type {
 } from "../core/state.ts";
 import { DEFAULT_TEMPLATE_PLACE_ID } from "../core/template-place.ts";
 import { universeMarker } from "../core/unconfirmed-paid-creates.ts";
-import { isUnknownCreateOutcome } from "../core/unconfirmed-place-create.ts";
+import { isUnknownCreateOutcome } from "../core/unknown-create-outcome.ts";
 import type { ProgressPort } from "../ports/progress-port.ts";
 import type { ProvisionedUniverse, ResourceDriver } from "../ports/resource-driver.ts";
 import type { StatePort } from "../ports/state-port.ts";
