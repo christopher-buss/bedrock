@@ -270,4 +270,47 @@ describe("checking the API key before the first place create", () => {
 			"PATCH /cloud/v2/universes/123/places/4711?updateMask=displayName",
 		]);
 	});
+
+	it("should fail the run before any Operation when the API key may not create places", async ({
+		expect,
+	}) => {
+		expect.assertions(3);
+
+		const http = createFakeHttpClient().mockApiError({ statusCode: 403 });
+		const store = fakeStateStore();
+
+		const result = await deploy({
+			config: LOBBY,
+			environment: "production",
+			readFile: async () => new Uint8Array(),
+			registry: registryFor(http),
+			statePort: store.port,
+		});
+
+		assert(!result.success);
+		assert(result.err.kind === "createKeyRejected");
+
+		expect(result.err.cause.requiredScopes).toStrictEqual(["universe.place:write"]);
+		expect(requestLines(http)).toStrictEqual([CREATE_URL]);
+		expect(store.writes).toStrictEqual([]);
+	});
+
+	it("should go on with the creates when the check gets a reply other than 400 or 403", async ({
+		expect,
+	}) => {
+		expect.assertions(1);
+
+		const http = mockCreate(createFakeHttpClient().mockApiError({ statusCode: 401 }));
+
+		const result = await deploy({
+			config: LOBBY,
+			environment: "production",
+			readFile: async () => new Uint8Array(),
+			registry: registryFor(http),
+			statePort: fakeStateStore().port,
+		});
+		assert(result.success, JSON.stringify(result));
+
+		expect(requestLines(http)).toStrictEqual([CREATE_URL, CREATE_URL, PATCH_URL]);
+	});
 });

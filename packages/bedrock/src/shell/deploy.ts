@@ -78,7 +78,7 @@ import {
 	type UnsupportedBackendError,
 } from "./build-state-port.ts";
 import { type CapacityPlan, checkCapacityAsync, type SpendPlan } from "./check-capacity.ts";
-import { checkPlaceKeyAsync } from "./check-create-key.ts";
+import { checkPlaceKeyAsync, type CreateKeyRejectedError } from "./check-create-key.ts";
 import {
 	checkUniverseOwnerAsync,
 	type UniverseOwnerMismatchError,
@@ -248,6 +248,7 @@ export interface DeployedState extends BedrockState {
  */
 export type DeployError = (
 	| BadgeQuotaExceededError
+	| CreateKeyRejectedError
 	| IncompleteBadgeEntryError
 	| IncompletePassEntryError
 	// eslint-disable-next-line ts/no-deprecated -- kept in the public union until a breaking release removes it.
@@ -1408,16 +1409,17 @@ async function loadReconcileInputsAsync({
  *
  * @param environment - The Environment being deployed.
  * @param deps - The resolved dependencies, including the place Driver.
+ * @returns Success, or the refusal.
  */
 async function checkDeployPlaceKeyAsync(
 	environment: string,
 	deps: ResolvedDependencies,
-): Promise<void> {
+): Promise<Result<undefined, DeployError>> {
 	const provisioned = flattenConfig(deps.config).some((input) => {
 		return input.kind === "place" && !("retired" in input) && input.placeId === undefined;
 	});
 	if (!provisioned) {
-		return;
+		return { data: undefined, success: true };
 	}
 
 	// Whether a place is created depends on State, not on file contents, and
@@ -1431,10 +1433,10 @@ async function checkDeployPlaceKeyAsync(
 		environment,
 	});
 	if (!loaded.success) {
-		return;
+		return { data: undefined, success: true };
 	}
 
-	await checkPlaceKeyAsync({ ops: loaded.data.ops, place: deps.registry.place });
+	return checkPlaceKeyAsync({ ops: loaded.data.ops, place: deps.registry.place });
 }
 
 /**
@@ -1959,7 +1961,10 @@ async function runCheckedAsync({
 	readonly environment: string;
 	readonly runner: ReconcileRunner;
 }): Promise<Result<DeployedState, DeployError>> {
-	await checkDeployPlaceKeyAsync(environment, deps);
+	const keyChecked = await checkDeployPlaceKeyAsync(environment, deps);
+	if (!keyChecked.success) {
+		return keyChecked;
+	}
 
 	if (visibilityStage(runner) === "publish") {
 		const { result } = await runVisibleReconcileAsync({
