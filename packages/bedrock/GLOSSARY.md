@@ -350,13 +350,21 @@ the raw key. _Avoid_: metadata, internal, reserved
 
 ### Patterns
 
-**Adoption**: The kind-level pattern where the user supplies the Roblox
-identifier (`universeId`, `placeId`) on the authored entry because Open Cloud
-cannot create the upstream entity. The `universe` and `place` **Kinds** are
-adopted; `gamePass` and `developerProduct` are provisioned, meaning bedrock
-creates them and learns the assigned ID as an **Output**. Distinct from
-**Import**, which brings an item that already exists under management. _Avoid_:
-attach, claim
+**Adoption**: The pattern where the user supplies the Roblox identifier
+(`universeId`, `placeId`) on the authored entry and bedrock never creates the
+upstream entity. The opposite of **Provisioning**. A `universe` or `place` entry
+that names its ID is adopted. Distinct from **Import**, which brings an item
+that already exists under management. _Avoid_: attach, claim
+
+**Provisioning**: The pattern where bedrock creates the upstream entity and
+learns its Roblox identifier as an **Output**. `gamePass` and `developerProduct`
+are always provisioned; a `universe` or `place` entry that names no ID is
+provisioned. _Avoid_: auto-create
+
+**Template place**: The existing place whose content Roblox copies into a
+provisioned place, or into the root place of a provisioned universe. Roblox
+cannot make an empty place, so every **Provisioning** of a place or universe
+names one. _Avoid_: base place, seed place
 
 **Managed field**: A field whose value bedrock writes and compares for
 **Drift**. On a provisioned **Kind** an absent key still takes the **Kind**'s
