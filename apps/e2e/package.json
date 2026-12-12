@@ -13,6 +13,7 @@
 	"scripts": {
 		"lint": "eslint --cache .",
 		"test": "vitest",
+		"test:probes": "vp test run tests/probes",
 		"test:smoke": "vp test run tests/smoke",
 		"typecheck": "tsgo --noEmit"
 	},
