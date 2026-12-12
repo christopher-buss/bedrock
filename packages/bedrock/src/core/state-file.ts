@@ -71,7 +71,7 @@ const envelopeSchema = type({
 		"unconfirmedPaidCreates?": type({
 			"key": type("string").matching(new RegExp(RESOURCE_KEY_PATTERN_SOURCE)),
 			"name": "string",
-			"kind?": "'place'",
+			"kind?": "'place' | 'universe'",
 			"sentAt": "string",
 		}).array(),
 		"universeVisibility?": {
