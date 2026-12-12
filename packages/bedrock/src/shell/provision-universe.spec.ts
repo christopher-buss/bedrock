@@ -1,4 +1,5 @@
 import { OpenCloudError, type Result } from "@bedrock-rbx/ocale";
+import { fromAny } from "@total-typescript/shoehorn";
 
 import { assert, describe, it } from "vitest";
 
@@ -391,5 +392,227 @@ describe(provisionUniverseAsync, () => {
 			},
 			success: false,
 		});
+	});
+});
+
+describe("binding the start place to the root place", () => {
+	function adoptedConfig(start?: Record<string, unknown>) {
+		return provisionConfig({
+			places: { start: start ?? { displayName: "Start" } },
+			universe: { startPlace: "start", universeId: CREATED.universeId },
+		});
+	}
+
+	function readingDriver(
+		outcome: Awaited<ReturnType<NonNullable<ResourceDriver<"universe">["read"]>>>,
+	) {
+		const reads: Array<string> = [];
+		const driver: ResourceDriver<"universe"> = {
+			...fakeDriver().driver,
+			async read(id) {
+				reads.push(id);
+				return outcome;
+			},
+		};
+		return { driver, reads };
+	}
+
+	function liveUniverse() {
+		return {
+			data: { outputs: { rootPlaceId: CREATED.rootPlaceId, universeId: CREATED.universeId } },
+			success: true,
+		} as const;
+	}
+
+	it("should bind the start place of an adopted universe to its live root place", async ({
+		expect,
+	}) => {
+		expect.assertions(3);
+
+		const { driver, reads } = readingDriver(fromAny(liveUniverse()));
+		const lobby = placeCurrent({ key: asResourceKey("lobby") });
+		const store = fakeStateStore({ initial: { [ENVIRONMENT]: stateWith(lobby) } });
+		const config = adoptedConfig();
+
+		const result = await provisionUniverseAsync({
+			config,
+			driver: () => ({ data: driver, success: true }),
+			environment: ENVIRONMENT,
+			statePort: store.port,
+		});
+
+		expect(result).toStrictEqual({ data: config, success: true });
+		expect(reads).toStrictEqual([CREATED.universeId]);
+		expect(store.states.get(ENVIRONMENT)!.resources).toStrictEqual([startPlaceStub(), lobby]);
+	});
+
+	it("should bind the start place to the root place of the universe State tracks", async ({
+		expect,
+	}) => {
+		expect.assertions(1);
+
+		const { universeId: _universeId, ...tracked } = universeCurrent({ outputs: CREATED });
+		const store = fakeStateStore({ initial: { [ENVIRONMENT]: stateWith(tracked) } });
+
+		await provisionUniverseAsync({
+			config: provisionConfig(),
+			driver: neverDriver,
+			environment: ENVIRONMENT,
+			statePort: store.port,
+		});
+
+		expect(store.states.get(ENVIRONMENT)!.resources).toStrictEqual([startPlaceStub(), tracked]);
+	});
+
+	it("should read nothing and write nothing when State already tracks the start place", async ({
+		expect,
+	}) => {
+		expect.assertions(1);
+
+		const start = placeCurrent({ key: asResourceKey("start") });
+		const store = fakeStateStore({ initial: { [ENVIRONMENT]: stateWith(start) } });
+
+		await provisionUniverseAsync({
+			config: adoptedConfig(),
+			driver: neverDriver,
+			environment: ENVIRONMENT,
+			statePort: store.port,
+		});
+
+		expect(store.writes).toStrictEqual([]);
+	});
+
+	it("should pass through without reading State when the start place names its placeId", async ({
+		expect,
+	}) => {
+		expect.assertions(1);
+
+		const store = fakeStateStore({
+			refuseRead: { [ENVIRONMENT]: { file: "f", kind: "stateError", reason: "x" } },
+		});
+		const config = adoptedConfig({ placeId: "4711" });
+
+		await expect(
+			provisionUniverseAsync({
+				config,
+				driver: neverDriver,
+				environment: ENVIRONMENT,
+				statePort: store.port,
+			}),
+		).resolves.toStrictEqual({ data: config, success: true });
+	});
+
+	it.for([
+		["the Driver cannot read", fakeDriver().driver],
+		["the live universe is gone", readingDriver({ data: undefined, success: true }).driver],
+	] as const)("should bind nothing when %s", async ([, driver], { expect }) => {
+		expect.assertions(1);
+
+		const store = fakeStateStore();
+
+		await provisionUniverseAsync({
+			config: adoptedConfig(),
+			driver: () => ({ data: driver, success: true }),
+			environment: ENVIRONMENT,
+			statePort: store.port,
+		});
+
+		expect(store.writes).toStrictEqual([]);
+	});
+
+	it("should stop when the live universe cannot be read", async ({ expect }) => {
+		expect.assertions(1);
+
+		const cause = new OpenCloudError("down");
+		const { driver } = readingDriver({ err: cause, success: false });
+
+		const result = await provisionUniverseAsync({
+			config: adoptedConfig(),
+			driver: () => ({ data: driver, success: true }),
+			environment: ENVIRONMENT,
+			statePort: fakeStateStore().port,
+		});
+
+		expect(result).toStrictEqual({
+			err: { cause, kind: "liveCheckFailed", resourceKind: "universe" },
+			success: false,
+		});
+	});
+
+	it("should stop when the universe Driver cannot be built for the read", async ({ expect }) => {
+		expect.assertions(1);
+
+		const missing = {
+			kind: "missingCredential",
+			purpose: "registry",
+			variable: "BEDROCK_API_KEY",
+		} as const;
+
+		const result = await provisionUniverseAsync({
+			config: adoptedConfig(),
+			driver: () => ({ err: missing, success: false }),
+			environment: ENVIRONMENT,
+			statePort: fakeStateStore().port,
+		});
+
+		expect(result).toStrictEqual({ err: missing, success: false });
+	});
+
+	it("should name the bound start place when the State write fails", async ({ expect }) => {
+		expect.assertions(1);
+
+		const { driver } = readingDriver(fromAny(liveUniverse()));
+		const refusal = { file: "f", kind: "stateConflict", reason: "moved" } as const;
+		const store = fakeStateStore({ refuseWrite: { [ENVIRONMENT]: refusal } });
+
+		const result = await provisionUniverseAsync({
+			config: adoptedConfig(),
+			driver: () => ({ data: driver, success: true }),
+			environment: ENVIRONMENT,
+			statePort: store.port,
+		});
+
+		expect(result).toMatchObject({
+			err: { cause: refusal, kind: "stateWriteFailed", unrecorded: [startPlaceStub()] },
+			success: false,
+		});
+	});
+
+	it("should keep the universe ID the config names when State tracks another universe", async ({
+		expect,
+	}) => {
+		expect.assertions(1);
+
+		const tracked = universeCurrent({ outputs: CREATED, universeId: asRobloxAssetId("1") });
+		const store = fakeStateStore({ initial: { [ENVIRONMENT]: stateWith(tracked) } });
+		const config = adoptedConfig();
+
+		await expect(
+			provisionUniverseAsync({
+				config,
+				driver: neverDriver,
+				environment: ENVIRONMENT,
+				statePort: store.port,
+			}),
+		).resolves.toStrictEqual({ data: config, success: true });
+	});
+
+	it("should still bind the start place when State tracks only a pass of that Key", async ({
+		expect,
+	}) => {
+		expect.assertions(1);
+
+		const { driver } = readingDriver(fromAny(liveUniverse()));
+		const pass = gamePassCurrent({ key: asResourceKey("start") });
+		const store = fakeStateStore({ initial: { [ENVIRONMENT]: stateWith(pass) } });
+
+		await provisionUniverseAsync({
+			config: adoptedConfig(),
+			driver: () => ({ data: driver, success: true }),
+			environment: ENVIRONMENT,
+			statePort: store.port,
+		});
+
+		expect(store.states.get(ENVIRONMENT)!.resources).toStrictEqual([startPlaceStub(), pass]);
 	});
 });

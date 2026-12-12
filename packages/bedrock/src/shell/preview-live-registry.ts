@@ -4,6 +4,7 @@ import process from "node:process";
 
 import { collectImports } from "../core/import-current.ts";
 import type { ResolvedConfig } from "../core/schema.ts";
+import { unboundStartPlaceKey } from "../core/start-place-binding.ts";
 import { contestedStartPlaceFields } from "../core/start-place-yield.ts";
 import type { BedrockState, StateError } from "../core/state.ts";
 import type { DriverRegistry } from "../ports/resource-driver.ts";
@@ -91,10 +92,18 @@ function apiKeyCredential(
 	return apiKey === undefined ? undefined : { apiKey, kind: "apiKey" };
 }
 
+function needsUniverseRead(config: ResolvedConfig): boolean {
+	return (
+		contestedStartPlaceFields(config).length > 0 ||
+		(config.universe?.universeId !== undefined && unboundStartPlaceKey(config) !== undefined)
+	);
+}
+
 /**
  * Resolve live readers, skipping when no Open Cloud credential is available.
  * With nothing tracked, only a universe reader is built, and only when the
- * universe and a place both declare a start place field.
+ * universe and a place both declare a start place field, or the start place
+ * entry names no `placeId` and so takes the universe's root place.
  * @param inputs - Driver overrides, credentials, config, and file reader.
  * @param hasTrackedResources - Whether saved State or an import needs a live read.
  * @returns Authenticated readers, an explicit skip, or a missing config failure.
@@ -117,12 +126,13 @@ function previewLiveRegistry(
 		return { data: undefined, success: true };
 	}
 
-	if (!hasTrackedResources && contestedStartPlaceFields(inputs.config).length === 0) {
+	if (!hasTrackedResources && !needsUniverseRead(inputs.config)) {
 		return { data: {}, success: true };
 	}
 
 	// With nothing tracked, only the universe is read: it names the start
-	// place that yields the fields the universe also declares.
+	// place that takes the root place and yields the fields the universe
+	// also declares.
 	const built = buildDefaultRegistry({ ...inputs, credential });
 	return hasTrackedResources || !built.success
 		? built

@@ -21,6 +21,7 @@ import { UniversesClient } from "@bedrock-rbx/ocale/universes";
 import { assert, describe, it, vi } from "vitest";
 
 import type { Config } from "#src/core/schema";
+import { previewDiffAsync } from "#src/shell/preview-diff";
 import { requestLines } from "#tests/helpers/asset-icon";
 import { environmentFrom } from "#tests/helpers/environment";
 import { type FakeStateStore, fakeStateStore } from "#tests/helpers/state-store";
@@ -28,6 +29,7 @@ import { type FakeStateStore, fakeStateStore } from "#tests/helpers/state-store"
 const NEW_UNIVERSE_ID = "900";
 const ROOT_PLACE_ID = "901";
 const CREATE_URL = "POST /universes/v1/universes/create";
+const PLACE_CREATE_URL = `POST /universes/v1/user/universes/${NEW_UNIVERSE_ID}/places`;
 
 const trap = {
 	create() {
@@ -94,6 +96,19 @@ function universeBody(): unknown {
 		path: `universes/${NEW_UNIVERSE_ID}`,
 		rootPlace: `universes/${NEW_UNIVERSE_ID}/places/${ROOT_PLACE_ID}`,
 	});
+}
+
+function stubOpenCloud(onTestFinished: (callback: () => void) => void): Array<string> {
+	const urls: Array<string> = [];
+	vi.stubGlobal("fetch", async (input: Request | string) => {
+		const url = typeof input === "string" ? input : input.url;
+		urls.push(url);
+		return Response.json(url.includes("/places/") ? validPlaceBody() : universeBody());
+	});
+	onTestFinished(() => {
+		vi.unstubAllGlobals();
+	});
+	return urls;
 }
 
 function provisionConfig(universe: Record<string, unknown> = {}): Config {
@@ -337,5 +352,176 @@ describe("provisioning a universe", () => {
 
 		expect(result.err.kind).toBe("universeProvisionFailed");
 		expect(urls).toStrictEqual(["https://apis.roblox.com/universes/v1/universes/create"]);
+	});
+});
+
+describe("binding the start place to the universe's root place", () => {
+	function namedConfig(): Config {
+		return {
+			environments: { production: {} },
+			places: { start: { displayName: "Start" } },
+			universe: { startPlace: "start", universeId: NEW_UNIVERSE_ID },
+		};
+	}
+
+	it("should update the root place, never create a place, when the universe names its universeId", async ({
+		expect,
+	}) => {
+		expect.assertions(3);
+
+		const universes = createFakeHttpClient()
+			.mockResponse({ body: universeBody(), status: 200 })
+			.mockResponse({ body: universeBody(), status: 200 });
+		const places = createFakeHttpClient().mockResponse({ body: validPlaceBody(), status: 200 });
+		const store = fakeStateStore();
+
+		const result = await deploy(deployOptions(namedConfig(), { places, store, universes }));
+		assert(result.success, JSON.stringify(result));
+
+		expect(requestLines(places)).not.toContain(PLACE_CREATE_URL);
+		expect(requestLines(places)).toStrictEqual([
+			`PATCH /cloud/v2/universes/${NEW_UNIVERSE_ID}/places/${ROOT_PLACE_ID}?updateMask=displayName`,
+		]);
+		expect(
+			store.states.get("production")!.resources.filter(({ kind }) => kind === "place"),
+		).toStrictEqual([
+			expect.objectContaining({
+				key: "start",
+				outputs: { placeId: ROOT_PLACE_ID, versionNumber: undefined },
+			}),
+		]);
+	});
+
+	it("should preview an update of the root place, not a place create", async ({ expect }) => {
+		expect.assertions(1);
+
+		const universes = createFakeHttpClient()
+			.mockResponse({ body: universeBody(), status: 200 })
+			.mockResponse({ body: universeBody(), status: 200 });
+		const places = createFakeHttpClient().mockResponse({ body: validPlaceBody(), status: 200 });
+
+		const result = await previewDiffAsync({
+			...deployOptions(namedConfig(), { places, universes }),
+			live: true,
+		});
+		assert(result.success, JSON.stringify(result));
+
+		expect(result.data.ops.filter(({ key }) => key === "start")).toStrictEqual([
+			expect.objectContaining({ type: "update" }),
+		]);
+	});
+
+	it("should read the root place with BEDROCK_API_KEY before the first preview", async ({
+		expect,
+		onTestFinished,
+	}) => {
+		expect.assertions(2);
+
+		const urls = stubOpenCloud(onTestFinished);
+
+		const result = await previewDiffAsync({
+			config: namedConfig(),
+			environment: "production",
+			getEnv: environmentFrom({ BEDROCK_API_KEY: "rbx-test" }),
+			statePort: fakeStateStore().port,
+		});
+		assert(result.success, JSON.stringify(result));
+
+		expect(urls[0]).toBe(`https://apis.roblox.com/cloud/v2/universes/${NEW_UNIVERSE_ID}`);
+		expect(result.data.ops.filter(({ key }) => key === "start")).toStrictEqual([
+			expect.objectContaining({ type: "update" }),
+		]);
+	});
+
+	it("should read nothing before the first preview of a universe bedrock provisions", async ({
+		expect,
+		onTestFinished,
+	}) => {
+		expect.assertions(1);
+
+		const urls = stubOpenCloud(onTestFinished);
+
+		const result = await previewDiffAsync({
+			config: provisionConfig({ voiceChatEnabled: undefined }),
+			environment: "production",
+			getEnv: environmentFrom({ BEDROCK_API_KEY: "rbx-test" }),
+			statePort: fakeStateStore().port,
+		});
+		assert(result.success, JSON.stringify(result));
+
+		expect(urls).toBeEmpty();
+	});
+
+	it("should stop the preview when the universe cannot be read for its root place", async ({
+		expect,
+	}) => {
+		expect.assertions(1);
+
+		const universes = createFakeHttpClient().mockApiError({ statusCode: 403 });
+
+		const result = await previewDiffAsync({
+			...deployOptions(namedConfig(), { places: createFakeHttpClient(), universes }),
+			live: true,
+		});
+
+		expect(result).toMatchObject({
+			err: { kind: "liveCheckFailed", resourceKind: "universe" },
+			success: false,
+		});
+	});
+
+	it("should bind the start place to the root place of the universe State tracks in a preview", async ({
+		expect,
+	}) => {
+		expect.assertions(1);
+
+		const store = fakeStateStore();
+		const universes = createFakeHttpClient()
+			.mockResponse({ body: universeBody(), status: 200 })
+			.mockResponse({ body: universeBody(), status: 200 });
+		const places = createFakeHttpClient();
+		const first = await deploy(
+			deployOptions(
+				{ environments: { production: {} }, universe: { universeId: NEW_UNIVERSE_ID } },
+				{ places, store, universes },
+			),
+		);
+		assert(first.success, JSON.stringify(first));
+
+		universes.mockResponse({ body: universeBody(), status: 200 });
+		places.mockResponse({ body: validPlaceBody(), status: 200 });
+		const result = await previewDiffAsync({
+			...deployOptions(namedConfig(), { places, store, universes }),
+			live: true,
+		});
+		assert(result.success, JSON.stringify(result));
+
+		expect(result.data.ops.filter(({ key }) => key === "start")).toStrictEqual([
+			expect.objectContaining({ type: "update" }),
+		]);
+	});
+
+	it("should read nothing before the first preview when the start place names its placeId", async ({
+		expect,
+		onTestFinished,
+	}) => {
+		expect.assertions(2);
+
+		const urls = stubOpenCloud(onTestFinished);
+
+		const result = await previewDiffAsync({
+			config: {
+				environments: { production: { places: { start: { placeId: ROOT_PLACE_ID } } } },
+				places: { start: {} },
+				universe: { startPlace: "start", universeId: NEW_UNIVERSE_ID },
+			},
+			environment: "production",
+			getEnv: environmentFrom({ BEDROCK_API_KEY: "rbx-test" }),
+			statePort: fakeStateStore().port,
+		});
+		assert(result.success, JSON.stringify(result));
+
+		expect(urls).toBeEmpty();
+		expect(result.data.liveCheck!.checkedKinds).toBeEmpty();
 	});
 });

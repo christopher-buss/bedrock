@@ -26,6 +26,7 @@ import type { DriverRegistry } from "../ports/resource-driver.ts";
 import type { StateLockError, StateLockHolding, StateLockPort } from "../ports/state-lock-port.ts";
 import type { StatePort } from "../ports/state-port.ts";
 import type { ResourceKey } from "../types/ids.ts";
+import { bindStateStartPlaceAsync } from "./bind-start-place.ts";
 import type { RegistryConfigError } from "./build-default-registry.ts";
 import type { PluginStateBackendError, UnsupportedBackendError } from "./build-state-port.ts";
 import { type FreeBadgeQuota, freeBadgeQuotaOf } from "./check-capacity.ts";
@@ -421,6 +422,16 @@ async function runPreviewAsync(
 		return prior;
 	}
 
+	const bound = await bindStateStartPlaceAsync({
+		config: dependencies.config,
+		environment,
+		state: prior.data.state,
+		universe: () => ({ data: prior.data.registry?.universe, success: true }),
+	});
+	if (!bound.success) {
+		return bound;
+	}
+
 	const desired = await buildPreviewDesiredAsync({
 		...dependencies,
 		environment,
@@ -434,6 +445,6 @@ async function runPreviewAsync(
 		dependencies,
 		desired: desired.data,
 		environment,
-		prior: prior.data,
+		prior: { ...prior.data, state: bound.data },
 	});
 }
