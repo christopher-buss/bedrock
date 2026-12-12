@@ -1000,7 +1000,7 @@ describe.for([
 			expect(lock.released).toStrictEqual(["production"]);
 		});
 
-		it("should start no Operation after the Interrupt and still write State", async ({
+		it("should start no Operation and write no State when the Interrupt came before Apply", async ({
 			expect,
 		}) => {
 			expect.assertions(3);
@@ -1020,8 +1020,8 @@ describe.for([
 				statePort: tracingStatePort(trace),
 			});
 
-			expect(result.success).toBeFalse();
-			expect(trace).toStrictEqual(["write"]);
+			expect(result).toStrictEqual({ err: { kind: "interrupted" }, success: false });
+			expect(trace).toStrictEqual([]);
 			expect(lock.released).toStrictEqual(["production"]);
 		});
 	});

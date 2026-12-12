@@ -563,6 +563,54 @@ describe(provisionUniverseAsync, () => {
 		]);
 	});
 
+	it("should send no universe create and write no State once the Interrupt stopped the run", async ({
+		expect,
+	}) => {
+		expect.assertions(3);
+
+		const { calls, driver } = fakeDriver();
+		const store = fakeStateStore();
+
+		const result = await provisionUniverseAsync({
+			config: provisionConfig(),
+			driver: () => ({ data: driver, success: true }),
+			environment: ENVIRONMENT,
+			progress: SILENT,
+			statePort: store.port,
+			stop: AbortSignal.abort(),
+		});
+
+		expect(result).toStrictEqual({
+			err: {
+				cause: new RequestAbortedError("Interrupted before the universe create was sent"),
+				kind: "universeProvisionFailed",
+			},
+			success: false,
+		});
+		expect(calls).toStrictEqual([]);
+		expect(store.writes).toStrictEqual([]);
+	});
+
+	it("should send the universe create while the Interrupt has not stopped the run", async ({
+		expect,
+	}) => {
+		expect.assertions(1);
+
+		const { calls, driver } = fakeDriver();
+		const running = new AbortController();
+
+		await provisionUniverseAsync({
+			config: provisionConfig(),
+			driver: () => ({ data: driver, success: true }),
+			environment: ENVIRONMENT,
+			progress: SILENT,
+			statePort: fakeStateStore().port,
+			stop: running.signal,
+		});
+
+		expect(calls).toHaveLength(1);
+	});
+
 	it("should create the universe from Baseplate for the API key owner when the config names no group or template", async ({
 		expect,
 	}) => {
