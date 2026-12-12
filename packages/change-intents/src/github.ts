@@ -2,6 +2,7 @@ import { parseJSON, parseYAML } from "confbox";
 import { Buffer } from "node:buffer";
 
 import { treeChanges, workspaceManifest } from "./git-tree.ts";
+import type { Change } from "./git-tree.ts";
 import type { GithubConfig } from "./github-config.ts";
 import { artifactsFailedAsync, historyAsync } from "./github-history.ts";
 import type { CombinedStatus } from "./github-history.ts";
@@ -58,16 +59,19 @@ interface FileContent {
 	encoding: string;
 }
 
-interface Change {
-	filename: string;
-	removed: boolean;
-}
-
 class GithubReader {
 	private readonly config: GithubConfig;
 
 	constructor(config: GithubConfig) {
 		this.config = config;
+	}
+
+	public async baseTipAsync(ref: string): Promise<string> {
+		const path = ref.split("/").map(encodeURIComponent).join("/");
+		const branch = await this.jsonAsync<{ object: { sha: string } }>(
+			`repos/${this.config.repository}/git/ref/heads/${path}`,
+		);
+		return branch.object.sha;
 	}
 
 	public async fileAsync(sha: string, path: string): Promise<string> {
@@ -287,19 +291,16 @@ async function readStateAsync({
 		throw new Error("Writer requires an open same-repository Renovate PR");
 	}
 
-	if (pull.merge_commit_sha === null) {
+	const mergeSha = config.merge ?? pull.merge_commit_sha;
+	if (mergeSha === null) {
 		throw new MergePendingError("GitHub has no test merge; retry later");
 	}
 
-	const merge = await reader.jsonAsync<Commit>(`${prefix}/commits/${pull.merge_commit_sha}`);
-	const branch = await reader.jsonAsync<{ object: { sha: string } }>(
-		`${prefix}/git/ref/heads/${pull.base.ref.split("/").map(encodeURIComponent).join("/")}`,
-	);
-	const parents = freshMergeParents(
-		merge.parents.map(({ sha }) => sha),
-		{ base: branch.object.sha, head: pull.head.sha },
-	);
-	return snapshotStateAsync({ config, reader }, { merge: pull.merge_commit_sha, parents, pull });
+	const merge = await reader.jsonAsync<Commit>(`${prefix}/commits/${mergeSha}`);
+	const base = config.merge === undefined ? await reader.baseTipAsync(pull.base.ref) : undefined;
+	const observed = merge.parents.map(({ sha }) => sha);
+	const parents = freshMergeParents(observed, { base, head: pull.head.sha });
+	return snapshotStateAsync({ config, reader }, { merge: mergeSha, parents, pull });
 }
 
 async function writeAsync(

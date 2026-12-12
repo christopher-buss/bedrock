@@ -446,6 +446,81 @@ describe("gitHub change intents", () => {
 		await expect(checked).resolves.toMatchObject({ message: "GitHub test merge is stale" });
 	});
 
+	it("should read a pinned checkout merge on its own base after the branch moved", async ({
+		expect,
+	}) => {
+		expect.hasAssertions();
+
+		const { port, requests, responses } = fixture({ merge: "checkout" });
+		responses["repos/owner/repo/git/ref/heads/main"] = { object: { sha: "tip" } };
+		responses["repos/owner/repo/commits/merge"] = {
+			parents: [{ sha: "tip" }, { sha: "head" }],
+		};
+		responses["repos/owner/repo/commits/checkout"] = {
+			parents: [{ sha: "base" }, { sha: "head" }],
+		};
+		responses["repos/owner/repo/git/trees/checkout?recursive=1"] = {
+			tree: [],
+			truncated: false,
+		};
+		responses["repos/owner/repo/contents/pnpm-workspace.yaml?ref=checkout"] = {
+			content: btoa("packages: []"),
+			encoding: "base64",
+		};
+
+		const state = await port.read();
+
+		expect(state.base).toBe("base");
+		expect(state.mergeParents).toStrictEqual(["base", "head"]);
+
+		const paths = requests.map(({ path }) => path);
+
+		expect(paths).toContain("repos/owner/repo/git/trees/checkout?recursive=1");
+		expect(paths).not.toContain("repos/owner/repo/git/ref/heads/main");
+	});
+
+	it("should reject a pinned checkout merge of another head", async ({
+		expect,
+		onTestFinished,
+	}) => {
+		expect.hasAssertions();
+
+		vi.useFakeTimers();
+		onTestFinished(() => {
+			vi.useRealTimers();
+		});
+
+		const { port, responses } = fixture({ merge: "checkout" });
+		responses["repos/owner/repo/commits/checkout"] = {
+			parents: [{ sha: "base" }, { sha: "old" }],
+		};
+
+		const checked = port.read().catch((err) => err);
+		await vi.runAllTimersAsync();
+
+		await expect(checked).resolves.toMatchObject({ message: "GitHub test merge is stale" });
+	});
+
+	it("should reject a pinned checkout merge without parents", async ({
+		expect,
+		onTestFinished,
+	}) => {
+		expect.hasAssertions();
+
+		vi.useFakeTimers();
+		onTestFinished(() => {
+			vi.useRealTimers();
+		});
+
+		const { port, responses } = fixture({ merge: "checkout" });
+		responses["repos/owner/repo/commits/checkout"] = { parents: [] };
+
+		const checked = port.read().catch((err) => err);
+		await vi.runAllTimersAsync();
+
+		await expect(checked).resolves.toMatchObject({ message: "GitHub test merge is stale" });
+	});
+
 	it("should reject unavailable merges", async ({ expect, onTestFinished }) => {
 		expect.hasAssertions();
 

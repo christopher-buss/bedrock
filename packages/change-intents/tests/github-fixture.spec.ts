@@ -1,5 +1,6 @@
 import { parseJSON } from "confbox";
 
+import type { GithubConfig } from "../src/github-config.ts";
 import { createGithubPort } from "../src/github.ts";
 
 /** An open same-repository Renovate PR. */
@@ -13,9 +14,10 @@ export const pull = {
 
 /**
  * Create an isolated GitHub transport fixture.
+ * @param overrides - Port configuration to replace.
  * @returns The port, captured requests and configurable wire responses.
  */
-export function fixture() {
+export function fixture(overrides: Partial<GithubConfig> = {}) {
 	const requests: Array<{
 		/** Serialized HTTP request payload. */
 		body: string | undefined;
@@ -67,6 +69,7 @@ export function fixture() {
 		},
 		token: "test",
 		writerLogin: "writer[bot]",
+		...overrides,
 	});
 	return { port, requests, responses };
 }
