@@ -161,6 +161,44 @@ describe(collectPublicApiSymbols, () => {
 		expect(symbols).toStrictEqual([]);
 	});
 
+	it("should skip a barrel export list that has no module specifier", ({ expect }) => {
+		expect.assertions(1);
+
+		const read = moduleMap({
+			"index.ts": "const local = 1;\nexport { local };",
+		});
+
+		const symbols = collectPublicApiSymbols(BARREL, read);
+
+		expect(symbols).toStrictEqual([]);
+	});
+
+	it("should follow a re-export past a local export list in an intermediate module", ({
+		expect,
+	}) => {
+		expect.assertions(1);
+
+		const read = moduleMap({
+			"core/diff.ts": "export function diff() {}",
+			"index.ts": 'export { diff } from "./middle.ts";',
+			"middle.ts": [
+				"const local = 1;",
+				"export { local };",
+				'export { diff } from "./core/diff.ts";',
+			].join("\n"),
+		});
+
+		const symbols = collectPublicApiSymbols(BARREL, read);
+
+		expect(symbols).toStrictEqual([
+			{
+				name: "diff",
+				declarationFile: declarationFileOf("core/diff.ts"),
+				sinceTag: undefined,
+			},
+		]);
+	});
+
 	it("should read the @since version from the declaration's JSDoc", ({ expect }) => {
 		expect.assertions(1);
 
