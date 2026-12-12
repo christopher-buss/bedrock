@@ -39,4 +39,8 @@ export type {
 	RestartState,
 	RestartStatus,
 } from "../../domains/server-management/restarts/types.ts";
+export type {
+	CreatedUniverse,
+	CreateUniverseParameters,
+} from "../../domains/universes/universes/types.ts";
 export { UniversesClient } from "./client.ts";

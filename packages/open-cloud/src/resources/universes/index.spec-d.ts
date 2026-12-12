@@ -1,7 +1,15 @@
+import type { OpenCloudError, Result } from "@bedrock-rbx/ocale";
+
 import { describe, expectTypeOf, it } from "vitest";
 
 import type { RobloxLanguageCode, RobloxLocale } from "#src/locales/index";
-import type { DeleteExperienceIconParameters, UploadExperienceIconParameters } from "./index.ts";
+import type {
+	CreatedUniverse,
+	CreateUniverseParameters,
+	DeleteExperienceIconParameters,
+	UniversesClient,
+	UploadExperienceIconParameters,
+} from "./index.ts";
 
 describe("UploadExperienceIconParameters", () => {
 	it("should require universeId, languageCode, and image", () => {
@@ -65,5 +73,22 @@ describe("DeleteExperienceIconParameters", () => {
 		};
 
 		expectTypeOf(parameters).toExtend<DeleteExperienceIconParameters>();
+	});
+});
+
+describe("CreateUniverseParameters", () => {
+	it("should take an optional group and template and return both new IDs", () => {
+		expectTypeOf<CreateUniverseParameters>().toEqualTypeOf<{
+			readonly groupId?: string;
+			readonly isPublish?: boolean;
+			readonly templatePlaceId?: string;
+		}>();
+		expectTypeOf<ReturnType<UniversesClient["create"]>>().toEqualTypeOf<
+			Promise<Result<CreatedUniverse, OpenCloudError>>
+		>();
+		expectTypeOf<CreatedUniverse>().toEqualTypeOf<{
+			readonly rootPlaceId: string;
+			readonly universeId: string;
+		}>();
 	});
 });
