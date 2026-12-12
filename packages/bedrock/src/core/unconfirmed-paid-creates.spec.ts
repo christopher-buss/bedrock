@@ -16,7 +16,7 @@ import type { BedrockState, UnconfirmedPaidCreate } from "./state.ts";
 import {
 	blockingUnconfirmed,
 	holdsPlace,
-	withoutConfirmed,
+	withoutClearedMarkers,
 	withoutHeldCreates,
 	withoutImported,
 } from "./unconfirmed-paid-creates.ts";
@@ -40,29 +40,45 @@ function stateWith(markers?: ReadonlyArray<UnconfirmedPaidCreate>): BedrockState
 	};
 }
 
-describe(withoutConfirmed, () => {
+const LOBBY_PLACES = fromPartial<Pick<ResolvedConfig, "places">>({ places: { lobby: {} } });
+
+describe(withoutClearedMarkers, () => {
 	it("should drop the markers of the confirmed keys", ({ expect }) => {
 		expect.assertions(1);
 
 		const state = stateWith([marker("a-badge"), marker("b-badge")]);
 
-		expect(withoutConfirmed(state, ["a-badge"])).toStrictEqual(stateWith([marker("b-badge")]));
+		expect(
+			withoutClearedMarkers(state, { config: {}, confirmNoBadge: ["a-badge"] }),
+		).toStrictEqual(stateWith([marker("b-badge")]));
 	});
 
-	it("should keep the marker of a place whose Key is confirmed", ({ expect }) => {
+	it("should keep the marker of a declared place whose Key is confirmed", ({ expect }) => {
 		expect.assertions(1);
 
 		const state = stateWith([placeMarker("lobby")]);
 
-		expect(withoutConfirmed(state, ["lobby"])).toStrictEqual(state);
+		expect(
+			withoutClearedMarkers(state, { config: LOBBY_PLACES, confirmNoBadge: ["lobby"] }),
+		).toStrictEqual(state);
 	});
 
-	it("should keep every marker when no key is confirmed", ({ expect }) => {
+	it("should drop the marker of a place config no longer declares", ({ expect }) => {
 		expect.assertions(1);
 
-		const state = stateWith([marker("a-badge")]);
+		const state = stateWith([placeMarker("lobby"), placeMarker("arena"), marker("arena")]);
 
-		expect(withoutConfirmed(state, undefined)).toStrictEqual(state);
+		expect(withoutClearedMarkers(state, { config: LOBBY_PLACES })).toStrictEqual(
+			stateWith([placeMarker("lobby"), marker("arena")]),
+		);
+	});
+
+	it("should drop every place marker when config declares no places", ({ expect }) => {
+		expect.assertions(1);
+
+		expect(
+			withoutClearedMarkers(stateWith([placeMarker("lobby")]), { config: {} }),
+		).toStrictEqual(stateWith([]));
 	});
 
 	it.for([undefined, stateWith()])(
@@ -70,7 +86,9 @@ describe(withoutConfirmed, () => {
 		(state, { expect }) => {
 			expect.assertions(1);
 
-			expect(withoutConfirmed(state, ["a-badge"])).toBe(state);
+			expect(withoutClearedMarkers(state, { config: {}, confirmNoBadge: ["a-badge"] })).toBe(
+				state,
+			);
 		},
 	);
 });

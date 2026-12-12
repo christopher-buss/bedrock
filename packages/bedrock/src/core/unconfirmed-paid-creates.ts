@@ -6,26 +6,36 @@ import type { ResolvedConfig } from "./schema.ts";
 import type { BedrockState, UnconfirmedPaidCreate } from "./state.ts";
 
 /**
- * Clear the **Unconfirmed paid creates** the user confirms made no badge.
- * Place markers stay: only an import clears them.
+ * Clear the **Unconfirmed paid creates** no create is left for: those the
+ * user confirms made no badge, and those of a place config no longer
+ * declares (the user removed the entry or gave it a new Key). Other place
+ * markers stay until an import clears them.
  *
  * @param state - Saved State of the Environment.
- * @param confirmed - Keys the user confirms Roblox made no badge for.
+ * @param inputs - The effective config, and the Keys the user confirms
+ *   Roblox made no badge for.
  * @returns State without those markers.
  */
-export function withoutConfirmed(
+export function withoutClearedMarkers(
 	state: BedrockState | undefined,
-	confirmed: ReadonlyArray<string> | undefined,
+	{
+		config,
+		confirmNoBadge,
+	}: {
+		readonly config: Pick<ResolvedConfig, "places">;
+		readonly confirmNoBadge?: ReadonlyArray<string> | undefined;
+	},
 ): BedrockState | undefined {
 	if (state?.unconfirmedPaidCreates === undefined) {
 		return state;
 	}
 
-	const keys = new Set(confirmed);
+	const confirmed = new Set(confirmNoBadge);
+	const places = new Set(Object.keys(config.places ?? {}));
 	return {
 		...state,
 		unconfirmedPaidCreates: state.unconfirmedPaidCreates.filter(({ key, kind }) => {
-			return kind === "place" || !keys.has(key);
+			return kind === "place" ? places.has(key) : !confirmed.has(key);
 		}),
 	};
 }

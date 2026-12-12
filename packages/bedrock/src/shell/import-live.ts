@@ -25,7 +25,7 @@ import type { BedrockState, StateError, UnconfirmedPaidCreate } from "../core/st
 import {
 	blockingUnconfirmed,
 	declaresHoldable,
-	withoutConfirmed,
+	withoutClearedMarkers,
 	withoutImported,
 } from "../core/unconfirmed-paid-creates.ts";
 import type { DriverRegistry, ResourceDriver } from "../ports/resource-driver.ts";
@@ -156,10 +156,7 @@ export async function importIntoStatePortAsync(
 		return { err: { cause: prior.err, kind: "stateReadFailed" }, success: false };
 	}
 
-	const recorded = await importLiveAsync(
-		inputs,
-		withoutConfirmed(prior.data.state, inputs.confirmNoBadge),
-	);
+	const recorded = await importLiveAsync(inputs, withoutClearedMarkers(prior.data.state, inputs));
 	if (!recorded.success) {
 		return recorded;
 	}

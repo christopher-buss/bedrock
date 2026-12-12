@@ -626,6 +626,72 @@ describe("provisioning a config-only place", () => {
 			});
 			expect(requestLines(http)).toStrictEqual([]);
 		});
+
+		function markedStore() {
+			return fakeStateStore({
+				initial: {
+					production: {
+						environment: "production",
+						resources: [],
+						unconfirmedPaidCreates: [MARKER],
+						version: 1,
+					},
+				},
+			});
+		}
+
+		it("should clear the marker on the next deploy once config gives the place a new Key", async ({
+			expect,
+		}) => {
+			expect.assertions(2);
+
+			const http = keyCheckPassing()
+				.mockResponse({ body: { placeId: Number(NEW_PLACE_ID) }, status: 200 })
+				.mockResponse({ body: validPlaceBody(), status: 200 });
+			const store = markedStore();
+			const config = lobbyConfig();
+
+			const result = await deploy({
+				config: { ...config, places: { hub: config.places!["lobby"]! } },
+				environment: "production",
+				live: false,
+				readFile: async () => new Uint8Array(),
+				registry: registryFor(http),
+				statePort: store.port,
+			});
+			assert(result.success, JSON.stringify(result));
+
+			expect(store.states.get("production")).not.toHaveProperty("unconfirmedPaidCreates");
+			expect(store.states.get("production")!.resources).toStrictEqual([
+				expect.objectContaining({ key: "hub" }),
+			]);
+		});
+
+		it("should clear the marker on the next deploy once config drops the place", async ({
+			expect,
+		}) => {
+			expect.assertions(2);
+
+			const http = keyCheckPassing()
+				.mockResponse({ body: { placeId: Number(NEW_PLACE_ID) }, status: 200 })
+				.mockResponse({ body: validPlaceBody(), status: 200 });
+			const store = markedStore();
+
+			const result = await deploy({
+				config: { environments: { production: {} }, places: { arena: { serverSize: 10 } } },
+				environment: "production",
+				live: false,
+				readFile: async () => new Uint8Array(),
+				registry: registryFor(http),
+				statePort: store.port,
+			});
+			assert(result.success, JSON.stringify(result));
+
+			expect(store.states.get("production")).not.toHaveProperty("unconfirmedPaidCreates");
+			expect(store.states.get("production")!.resources).toStrictEqual([
+				expect.objectContaining({ key: "arena" }),
+			]);
+		});
 	});
 
 	it("should stop without touching the place when Roblox refuses the create", async ({
