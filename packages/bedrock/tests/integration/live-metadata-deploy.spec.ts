@@ -22,6 +22,7 @@ import { UniversesClient } from "@bedrock-rbx/ocale/universes";
 
 import { assert, describe, it } from "vitest";
 
+import { requireUniverseId } from "#src/core/resolve-roblox-id";
 import type { ResourceCurrentState } from "#src/core/resources";
 import { SOCIAL_LINK_FIELDS } from "#src/core/resources";
 import type { Config } from "#src/core/schema";
@@ -213,7 +214,7 @@ describe("adopted metadata deploy", () => {
 							price: 500,
 						},
 					},
-					universe: { universeId: universe.universeId, visibility: "private" },
+					universe: { universeId: requireUniverseId(universe), visibility: "private" },
 				},
 				fileBytes: new Uint8Array(),
 				resources: [universe, pass],
@@ -227,7 +228,7 @@ describe("adopted metadata deploy", () => {
 					universeVisibility: {
 						status: "confirmed",
 						target: "private",
-						universeId: universe.universeId,
+						universeId: requireUniverseId(universe),
 					},
 				},
 			},
@@ -243,7 +244,7 @@ describe("adopted metadata deploy", () => {
 						sleep: async () => {},
 					}),
 					readFile: fixture.options.readFile,
-					universeId: universe.universeId,
+					universeId: requireUniverseId(universe),
 				}),
 			},
 			statePort: store.port,
@@ -385,7 +386,7 @@ describe("adopted metadata deploy", () => {
 						production: { places: { "start-place": { placeId: "4711" } } },
 					},
 					places: { "start-place": { displayName: "Lobby" } },
-					universe: { universeId: universe.universeId, visibility: "private" },
+					universe: { universeId: requireUniverseId(universe), visibility: "private" },
 				},
 				resources: [place, universe],
 			},
@@ -398,7 +399,7 @@ describe("adopted metadata deploy", () => {
 					universeVisibility: {
 						status: "confirmed",
 						target: "private",
-						universeId: universe.universeId,
+						universeId: requireUniverseId(universe),
 					},
 				},
 			},
@@ -447,7 +448,7 @@ describe("adopted metadata deploy", () => {
 					universeVisibility: {
 						status: "confirmed",
 						target: "public",
-						universeId: current.universeId,
+						universeId: requireUniverseId(current),
 					},
 				},
 			},
@@ -479,7 +480,7 @@ describe("adopted metadata deploy", () => {
 			{
 				config: {
 					environments: { production: {} },
-					universe: { universeId: current.universeId, visibility: "private" },
+					universe: { universeId: requireUniverseId(current), visibility: "private" },
 				},
 				resources: [current],
 			},
@@ -492,7 +493,7 @@ describe("adopted metadata deploy", () => {
 					universeVisibility: {
 						status: "confirmed",
 						target: "private",
-						universeId: current.universeId,
+						universeId: requireUniverseId(current),
 					},
 				},
 			},
@@ -519,7 +520,7 @@ describe("adopted metadata deploy", () => {
 			{
 				config: {
 					environments: { production: {} },
-					universe: { universeId: current.universeId, visibility: "public" },
+					universe: { universeId: requireUniverseId(current), visibility: "public" },
 				},
 				resources: [current],
 			},
@@ -532,7 +533,7 @@ describe("adopted metadata deploy", () => {
 					universeVisibility: {
 						status: "intent",
 						target: "public",
-						universeId: current.universeId,
+						universeId: requireUniverseId(current),
 					},
 				},
 			},
@@ -562,7 +563,7 @@ describe("adopted metadata deploy", () => {
 			{
 				config: {
 					environments: { production: {} },
-					universe: { universeId: current.universeId, visibility: "public" },
+					universe: { universeId: requireUniverseId(current), visibility: "public" },
 				},
 				resources: [current],
 			},
@@ -576,7 +577,7 @@ describe("adopted metadata deploy", () => {
 						preparation: "obsolete",
 						status: "deferred",
 						target: "public",
-						universeId: current.universeId,
+						universeId: requireUniverseId(current),
 					},
 				},
 			},
@@ -610,7 +611,7 @@ describe("adopted metadata deploy", () => {
 			const current = universeCurrent({ visibility: target });
 			const config: Config = {
 				environments: { production: {} },
-				universe: { universeId: current.universeId, visibility: target },
+				universe: { universeId: requireUniverseId(current), visibility: target },
 			};
 			const http = createFakeHttpClient()
 				.mockResponse({ body: validUniverseBody({ visibility: live }), status: 200 })
@@ -624,7 +625,7 @@ describe("adopted metadata deploy", () => {
 						universeVisibility: {
 							status: "confirmed",
 							target,
-							universeId: current.universeId,
+							universeId: requireUniverseId(current),
 						},
 					},
 				},

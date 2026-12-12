@@ -1844,7 +1844,9 @@ describe(validateConfig, () => {
 		expect(result.data.universe!.vrEnabled).toBeFalse();
 	});
 
-	it("should reject a universe block missing universeId", ({ expect }) => {
+	it("should reject a universe block that names neither universeId nor startPlace", ({
+		expect,
+	}) => {
 		expect.assertions(1);
 
 		const result = validateConfig(
@@ -1855,7 +1857,67 @@ describe(validateConfig, () => {
 		assert(!result.success);
 		assert(result.err.kind === "validationFailed");
 
-		expect(result.err.issues[0]!.path).toStrictEqual(["universe", "universeId"]);
+		expect(result.err.issues[0]!.path).toStrictEqual(["universe", "startPlace"]);
+	});
+
+	it("should accept a universe block with no universeId whose startPlace names a place entry", ({
+		expect,
+	}) => {
+		expect.assertions(2);
+
+		const result = validateConfig(
+			{
+				environments: MinEnvironments,
+				places: { lobby: { displayName: "Lobby" } },
+				universe: { groupId: "42", startPlace: "lobby" },
+			},
+			SOURCE,
+		);
+
+		assert(result.success, JSON.stringify(result));
+
+		expect(result.data.universe!.startPlace).toBe("lobby");
+		expect(result.data.universe!.universeId).toBeUndefined();
+	});
+
+	it("should reject a startPlace that names no place entry", ({ expect }) => {
+		expect.assertions(2);
+
+		const result = validateConfig(
+			{
+				environments: MinEnvironments,
+				places: { lobby: { displayName: "Lobby" } },
+				universe: { startPlace: "arena" },
+			},
+			SOURCE,
+		);
+
+		assert(!result.success);
+		assert(result.err.kind === "validationFailed");
+
+		expect(result.err.issues[0]!.path).toStrictEqual(["universe", "startPlace"]);
+		expect(result.err.issues[0]!.message).toContain('"arena" names no place entry');
+	});
+
+	it.for([
+		["a number", 7],
+		["a string that is not a resource key", "Lobby Place"],
+	] as const)("should reject a startPlace that is %s", ([, startPlace], { expect }) => {
+		expect.assertions(1);
+
+		const result = validateConfig(
+			{
+				environments: MinEnvironments,
+				places: { lobby: { displayName: "Lobby" } },
+				universe: { startPlace, universeId: "1234567890" },
+			},
+			SOURCE,
+		);
+
+		assert(!result.success);
+		assert(result.err.kind === "validationFailed");
+
+		expect(result.err.issues[0]!.path).toStrictEqual(["universe", "startPlace"]);
 	});
 
 	it.for([
@@ -2312,7 +2374,7 @@ describe(validateConfig, () => {
 		expect(result.data.environments["production"]!.universe!.universeId).toBe("9999999999");
 	});
 
-	it("should reject a per-environment universe overlay missing universeId when no root universeId is declared", ({
+	it("should reject a per-environment universe overlay that names neither universeId nor startPlace when no root universeId is declared", ({
 		expect,
 	}) => {
 		expect.assertions(1);
@@ -2334,7 +2396,7 @@ describe(validateConfig, () => {
 			"environments",
 			"production",
 			"universe",
-			"universeId",
+			"startPlace",
 		]);
 	});
 
@@ -2365,7 +2427,7 @@ describe(validateConfig, () => {
 		]);
 	});
 
-	it("should reject a root universe block missing universeId when no environment supplies one", ({
+	it("should reject a root universe block missing universeId and startPlace when no environment supplies an ID", ({
 		expect,
 	}) => {
 		expect.assertions(2);
@@ -2382,9 +2444,9 @@ describe(validateConfig, () => {
 		assert(!result.success);
 		assert(result.err.kind === "validationFailed");
 
-		expect(result.err.issues[0]!.path).toStrictEqual(["universe", "universeId"]);
+		expect(result.err.issues[0]!.path).toStrictEqual(["universe", "startPlace"]);
 		expect(result.err.issues[0]!.message).toContain(
-			"universeId must be declared on the root universe block",
+			'Environment "production" provisions a new universe',
 		);
 	});
 
@@ -2458,32 +2520,26 @@ describe(validateConfig, () => {
 		);
 	});
 
-	it("should attribute the missing-env-universeId rejection with a descriptive message naming the root-must-supply requirement", ({
+	it("should accept a per-environment universe overlay with no universeId whose startPlace names a place entry", ({
 		expect,
 	}) => {
-		expect.assertions(2);
+		expect.assertions(1);
 
 		const result = validateConfig(
 			{
-				environments: { production: { universe: { voiceChatEnabled: true } } },
+				environments: {
+					production: { universe: { universeId: "9999999999" } },
+					sandbox: { places: { lobby: {} }, universe: { startPlace: "lobby" } },
+				},
 				state: { backend: "gist", gistId: "root-gist" },
 			},
 			SOURCE,
 		);
 
-		assert(!result.success);
-		assert(result.err.kind === "validationFailed");
-
-		expect(result.err.issues[0]!.path).toStrictEqual([
-			"environments",
-			"production",
-			"universe",
-			"universeId",
-		]);
-		expect(result.err.issues[0]!.message).toContain("root universe block does not provide one");
+		expect(result.success).toBeTrue();
 	});
 
-	it("should accept a config where the root carries shared universe fields without universeId, one env supplies its own, and another env omits the universe overlay entirely", ({
+	it("should provision the universe of an env that omits the universe overlay when the root carries shared fields without universeId", ({
 		expect,
 	}) => {
 		expect.assertions(2);
@@ -2494,8 +2550,9 @@ describe(validateConfig, () => {
 					production: { universe: { universeId: "9999999999" } },
 					staging: {},
 				},
+				places: { lobby: {} },
 				state: { backend: "gist", gistId: "root-gist" },
-				universe: { desktopEnabled: true },
+				universe: { desktopEnabled: true, startPlace: "lobby" },
 			},
 			SOURCE,
 		);
@@ -2506,7 +2563,7 @@ describe(validateConfig, () => {
 		expect(result.data.environments["production"]!.universe!.universeId).toBe("9999999999");
 	});
 
-	it("should reject a config where one env supplies universeId and another env declares a universe overlay without one", ({
+	it("should reject a config where one env supplies universeId and another env declares a universe overlay with neither universeId nor startPlace", ({
 		expect,
 	}) => {
 		expect.assertions(2);
@@ -2529,9 +2586,11 @@ describe(validateConfig, () => {
 			"environments",
 			"staging",
 			"universe",
-			"universeId",
+			"startPlace",
 		]);
-		expect(result.err.issues[0]!.message).toContain("root universe block does not provide one");
+		expect(result.err.issues[0]!.message).toContain(
+			'Environment "staging" provisions a new universe',
+		);
 	});
 
 	it("should accept a per-environment places overlay that declares placeId without filePath", ({

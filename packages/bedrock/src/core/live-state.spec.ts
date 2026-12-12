@@ -8,6 +8,7 @@ import {
 	universeCurrent,
 } from "#tests/helpers/resources";
 import { asResourceKey, asRobloxAssetId, compareLiveState, type LiveSnapshot } from "../index.ts";
+import { savedUniverseId } from "./resolve-roblox-id.ts";
 
 describe(compareLiveState, () => {
 	it("should report readable absent icons while retaining required last-known IDs in refreshed State", ({
@@ -92,7 +93,7 @@ describe(compareLiveState, () => {
 			]),
 			universe: new Map([
 				[
-					universe.universeId,
+					savedUniverseId(universe),
 					{ kind: "universe", outputs: { rootPlaceId: asRobloxAssetId("779") } },
 				],
 			]),
@@ -125,7 +126,7 @@ describe(compareLiveState, () => {
 			]),
 			universe: new Map([
 				[
-					universe.universeId,
+					savedUniverseId(universe),
 					{
 						kind: "universe",
 						outputs: { iconAssetIds: liveIcon, rootPlaceId: asRobloxAssetId("4800") },

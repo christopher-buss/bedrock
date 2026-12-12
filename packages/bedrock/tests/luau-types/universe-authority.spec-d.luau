@@ -36,11 +36,11 @@ t.describe("Universe identity authority", function()
 		local second = bedrock.defineConfig({ universe = { universeId = "111" }, environments = { production = {}, staging = { universe = { universeId = "222" } } } })
 	end)
 
-	t.it("should preserve the TypeScript union's absent-root and present-root distinction", function()
+	t.it("should accept universes without any identity, which bedrock provisions", function()
 		local noRoot = bedrock.defineConfig({ environments = { production = { universe = { voiceChatEnabled = true } } } })
 		t.expectTypeOf(noRoot.environments.production.universe.voiceChatEnabled):toEqualType<<boolean>>()
-		-- @expect-error
 		local sharedRoot = bedrock.defineConfig({ universe = { desktopEnabled = true }, environments = { production = { universe = { voiceChatEnabled = true } } } })
+		t.expectTypeOf(sharedRoot.universe.desktopEnabled):toEqualType<<boolean>>()
 	end)
 
 	t.it("should check the identities carried by a typed environment map", function()

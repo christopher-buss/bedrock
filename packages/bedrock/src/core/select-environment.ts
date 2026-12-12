@@ -77,6 +77,8 @@ export interface IncompletePlaceEntryError {
  * this error remains as a typed safety net for callers that bypass
  * `validateConfig` and hand a `Config` to `selectEnvironment` directly.
  *
+ * @deprecated No longer returned: a universe without `universeId` is
+ *   provisioned.
  * @since 0.1.0
  */
 export interface IncompleteUniverseEntryError {
@@ -158,6 +160,7 @@ export type SelectEnvironmentError =
 	// eslint-disable-next-line ts/no-deprecated -- kept in the public union until a breaking release removes it.
 	| IncompletePlaceEntryError
 	| IncompleteProductEntryError
+	// eslint-disable-next-line ts/no-deprecated -- kept in the public union until a breaking release removes it.
 	| IncompleteUniverseEntryError
 	| UnknownEnvironmentError;
 
@@ -674,23 +677,9 @@ function resolveProducts(
 	return { data: resolved, success: true };
 }
 
-function resolveUniverse(
-	{ universe }: MergedConfig,
-	environment: string,
-): Result<ResolvedUniverseEntry | undefined, IncompleteUniverseEntryError> {
-	if (universe === undefined) {
-		return { data: undefined, success: true };
-	}
-
-	const { universeId } = universe;
-	if (universeId === undefined) {
-		return {
-			err: { environment, kind: "incompleteUniverseEntry", missingField: "universeId" },
-			success: false,
-		};
-	}
-
-	return { data: resolveNone({ ...universe, universeId }), success: true };
+function resolveUniverse({ universe }: MergedConfig): ResolvedUniverseEntry | undefined {
+	// `universeId` stays optional: a universe without one is provisioned.
+	return universe === undefined ? undefined : resolveNone(universe);
 }
 
 function resolvePlaces({
@@ -735,17 +724,14 @@ function resolveOtherCollections(
 		return products;
 	}
 
-	const universe = resolveUniverse(merged, environment);
-	if (!universe.success) {
-		return universe;
-	}
+	const universe = resolveUniverse(merged);
 
 	return {
 		data: {
 			...(passes.data === undefined ? {} : { passes: passes.data }),
 			...(places === undefined ? {} : { places }),
 			...(products.data === undefined ? {} : { products: products.data }),
-			...(universe.data === undefined ? {} : { universe: universe.data }),
+			...(universe === undefined ? {} : { universe }),
 		},
 		success: true,
 	};

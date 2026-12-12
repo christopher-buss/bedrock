@@ -88,7 +88,11 @@ function resolveEnvironments(
 				return [];
 			}
 
-			return [{ memberName: pascalCase(name), state, universeId: universe.universeId }];
+			// A universe bedrock provisioned records its id in Outputs.
+			const universeId = universe.universeId ?? universe.outputs.universeId;
+			return universeId === undefined
+				? []
+				: [{ memberName: pascalCase(name), state, universeId }];
 		});
 }
 

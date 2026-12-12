@@ -121,6 +121,7 @@ export type PreviewDiffError =
 	// eslint-disable-next-line ts/no-deprecated -- kept in the public union until a breaking release removes it.
 	| IncompletePlaceEntryError
 	| IncompleteProductEntryError
+	// eslint-disable-next-line ts/no-deprecated -- kept in the public union until a breaking release removes it.
 	| IncompleteUniverseEntryError
 	| PluginStateBackendError
 	| PreviewReconcileError

@@ -220,6 +220,7 @@ export {
 	selectEnvironment,
 	// eslint-disable-next-line ts/no-deprecated -- still exported until a breaking release removes it.
 	type IncompletePlaceEntryError,
+	// eslint-disable-next-line ts/no-deprecated -- still exported until a breaking release removes it.
 	type IncompleteUniverseEntryError,
 	type SelectEnvironmentError,
 	type UnknownEnvironmentError,

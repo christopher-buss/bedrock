@@ -71,7 +71,7 @@ interface ExpectedUniverseDesiredState {
 	readonly tabletEnabled: boolean | undefined;
 	readonly twitchSocialLink?: SocialLink | undefined;
 	readonly twitterSocialLink?: SocialLink | undefined;
-	readonly universeId: RobloxAssetId;
+	readonly universeId?: RobloxAssetId;
 	readonly visibility?: "private" | "public";
 	readonly voiceChatEnabled: boolean | undefined;
 	readonly vrEnabled: boolean | undefined;
@@ -82,6 +82,7 @@ interface ExpectedUniverseOutputs {
 	readonly iconAssetIds?: Record<"en-us", RobloxAssetId>;
 	readonly iconStartPlaceId?: RobloxAssetId;
 	readonly rootPlaceId: RobloxAssetId;
+	readonly universeId?: RobloxAssetId;
 }
 
 describe("PlaceDesiredState", () => {
@@ -103,7 +104,7 @@ describe("UniverseDesiredState", () => {
 });
 
 describe("UniverseOutputs", () => {
-	it("should carry a readonly rootPlaceId and the experience icon outputs", () => {
+	it("should carry a readonly rootPlaceId, the experience icon outputs, and a provisioned universe ID", () => {
 		expectTypeOf<UniverseOutputs>().toEqualTypeOf<ExpectedUniverseOutputs>();
 	});
 });

@@ -109,9 +109,12 @@ export type UniverseEntry = {
 	mobileEnabled: boolean?,
 	privateServerPriceRobux: (number | "$none")?,
 	robloxGroupSocialLink: (SocialLink | "$none")?,
+	-- Place entry Key that takes the root place of a provisioned universe.
+	startPlace: string?,
 	tabletEnabled: boolean?,
 	twitchSocialLink: (SocialLink | "$none")?,
 	twitterSocialLink: (SocialLink | "$none")?,
+	-- Existing universe to adopt; omit it to provision one.
 	universeId: string?,
 	voiceChatEnabled: boolean?,
 	visibility: ("public" | "private")?,
@@ -402,12 +405,9 @@ type function CheckedConfig(actual: type, expected: type, authored: type, builti
 						if overlay:is("table") then
 							local identity = overlay:readproperty(types.singleton("universeId"))
 							local hasIdentity = identity ~= nil and not identity:issubtypeof(types.singleton(nil))
+							-- An overlay without an identity provisions its universe.
 							if rootAuthority and hasIdentity then
 								return path .. ".universe.universeId is already declared at the root"
-							elseif not rootAuthority then
-								if not hasIdentity or (identity and types.singleton(nil):issubtypeof(identity)) then
-									return path .. ".universe.universeId is required without a root identity"
-								end
 							end
 						end
 					end
