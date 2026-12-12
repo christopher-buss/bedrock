@@ -318,8 +318,17 @@ describe("UniverseEntry / ResolvedUniverseEntry split", () => {
 		expectTypeOf<UniverseEntry["universeId"]>().toEqualTypeOf<string | undefined>();
 	});
 
-	it("should require universeId on the post-merge ResolvedUniverseEntry as the resolution-boundary invariant", () => {
-		expectTypeOf<ResolvedUniverseEntry["universeId"]>().toEqualTypeOf<string>();
+	it("should leave universeId optional on the post-merge ResolvedUniverseEntry, since a provisioned universe names none", () => {
+		expectTypeOf<ResolvedUniverseEntry["universeId"]>().toEqualTypeOf<string | undefined>();
+	});
+
+	it("should accept startPlace as an optional place Key on UniverseEntry", () => {
+		expectTypeOf<UniverseEntry["startPlace"]>().toEqualTypeOf<string | undefined>();
+
+		// @ts-expect-error startPlace names a place entry by its Key.
+		const invalid: UniverseEntry = { startPlace: 7 };
+
+		expectTypeOf(invalid).toExtend<UniverseEntry>();
 	});
 
 	it("should keep ResolvedUniverseEntry and UniverseEntry apart, since a resolved field may carry undefined", () => {

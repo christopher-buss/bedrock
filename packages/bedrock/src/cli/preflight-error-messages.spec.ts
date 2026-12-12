@@ -60,6 +60,27 @@ describe(preflightErrorMessage, () => {
 		);
 	});
 
+	it.for([
+		[
+			new PermissionError("HTTP 403", {
+				operationKey: "universes.create",
+				requiredScopes: ["universe:write"],
+				statusCode: 403,
+			}),
+			"HTTP 403 on universes.create: missing required scope 'universe:write'. Grant it on the API key at https://create.roblox.com/credentials",
+		],
+		[new OpenCloudError("create refused"), "create refused"],
+	] as const)(
+		"should say the universe create failed before any operation: %s",
+		([cause, detail], { expect }) => {
+			expect.assertions(1);
+
+			expect(preflightErrorMessage({ cause, kind: "universeProvisionFailed" })).toBe(
+				`universe create failed; refusing before any operation: ${detail}`,
+			);
+		},
+	);
+
 	it("should keep the cause message of a live read that failed for another reason", ({
 		expect,
 	}) => {
@@ -85,6 +106,16 @@ describe(isPreflightFailure, () => {
 
 		expect(
 			isPreflightFailure({ cause, kind: "createKeyRejected", resourceKind: "place" }),
+		).toBeTrue();
+	});
+
+	it("should classify a failed universe create as a failure before any operation", ({
+		expect,
+	}) => {
+		expect.assertions(1);
+
+		expect(
+			isPreflightFailure({ cause: new OpenCloudError("x"), kind: "universeProvisionFailed" }),
 		).toBeTrue();
 	});
 

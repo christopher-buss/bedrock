@@ -31,7 +31,7 @@ interface UniverseIdSource<T extends string> {
 /** Saved universe whose Outputs may record the universe ID Roblox assigned. */
 interface UniverseIdOutputs {
 	/** Outputs of the saved universe. */
-	readonly outputs: UniverseOutputs & { readonly universeId?: RobloxAssetId };
+	readonly outputs: UniverseOutputs;
 }
 
 /**
@@ -107,4 +107,41 @@ export function savedPlaceId(place: ResourceCurrentState<"place">): RobloxAssetI
 	}
 
 	return placeId;
+}
+
+/**
+ * Roblox ID of the universe State tracks: the ID the config names for an
+ * adopted universe, else the Output recorded for a provisioned one.
+ *
+ * @param universe - Current state of the universe, from State or an apply.
+ * @returns The adopted ID, else the provisioned one.
+ * @throws {Error} When State records no ID, which only a damaged State file
+ *   can cause.
+ */
+export function savedUniverseId(universe: ResourceCurrentState<"universe">): RobloxAssetId {
+	const universeId = resolveUniverseId(universe, universe);
+	if (universeId === undefined) {
+		throw new Error("State records no Roblox ID for the universe");
+	}
+
+	return universeId;
+}
+
+/**
+ * Universe ID a resolved config entry or Desired state names. Deploy writes
+ * the ID of a provisioned universe into the resolved config before any
+ * stage that reads it runs, so every universe it deploys names one.
+ *
+ * @template T - ID type the entry carries.
+ * @param entry - The resolved universe entry or its Desired state.
+ * @returns The ID the entry names.
+ * @throws {Error} When the entry names no ID, which means a stage ran before
+ *   the universe was provisioned.
+ */
+export function requireUniverseId<T extends string>({ universeId }: UniverseIdSource<T>): T {
+	if (universeId === undefined) {
+		throw new Error("The universe names no universeId; it must be provisioned first");
+	}
+
+	return universeId;
 }

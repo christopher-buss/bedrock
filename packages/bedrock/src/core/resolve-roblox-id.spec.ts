@@ -1,8 +1,14 @@
 import { describe, it } from "vitest";
 
-import { placeCurrent } from "#tests/helpers/resources";
+import { placeCurrent, universeCurrent } from "#tests/helpers/resources";
 import { asResourceKey, asRobloxAssetId } from "../types/ids.ts";
-import { resolvePlaceId, resolveUniverseId, savedPlaceId } from "./resolve-roblox-id.ts";
+import {
+	requireUniverseId,
+	resolvePlaceId,
+	resolveUniverseId,
+	savedPlaceId,
+	savedUniverseId,
+} from "./resolve-roblox-id.ts";
 
 const rootPlaceId = asRobloxAssetId("100");
 
@@ -110,5 +116,42 @@ describe(savedPlaceId, () => {
 		const { placeId: _placeId, ...place } = placeCurrent({ key: asResourceKey("lobby") });
 
 		expect(() => savedPlaceId(place)).toThrow("State records no Roblox ID for place 'lobby'");
+	});
+});
+
+describe(savedUniverseId, () => {
+	it.for([
+		["an adopted universe", { universeId: asRobloxAssetId("1") }, { rootPlaceId }],
+		["a provisioned universe", {}, { rootPlaceId, universeId: asRobloxAssetId("1") }],
+	] as const)("should return the ID State records for %s", ([, fields, outputs], { expect }) => {
+		expect.assertions(1);
+
+		const { universeId: _universeId, ...universe } = universeCurrent();
+
+		expect(savedUniverseId({ ...universe, ...fields, outputs })).toBe("1");
+	});
+
+	it("should throw when State records no universe ID", ({ expect }) => {
+		expect.assertions(1);
+
+		const { universeId: _universeId, ...universe } = universeCurrent();
+
+		expect(() => savedUniverseId(universe)).toThrow(
+			"State records no Roblox ID for the universe",
+		);
+	});
+});
+
+describe(requireUniverseId, () => {
+	it("should return the universe ID the entry names", ({ expect }) => {
+		expect.assertions(1);
+
+		expect(requireUniverseId({ universeId: "1" })).toBe("1");
+	});
+
+	it("should throw when the entry names no universe ID", ({ expect }) => {
+		expect.assertions(1);
+
+		expect(() => requireUniverseId({})).toThrow("it must be provisioned first");
 	});
 });

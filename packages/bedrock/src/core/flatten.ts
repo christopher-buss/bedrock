@@ -228,8 +228,11 @@ export interface UniverseDesiredInput {
 	 * `UniverseDesiredState`.
 	 */
 	readonly twitterSocialLink?: SocialLink | undefined;
-	/** Existing Roblox universe ID, validated and branded at flatten time. */
-	readonly universeId: RobloxAssetId;
+	/**
+	 * Roblox universe ID the config names, validated and branded at flatten
+	 * time. Absent when bedrock provisions the universe.
+	 */
+	readonly universeId?: RobloxAssetId;
 	/** Public/private classification; absent when unmanaged. */
 	readonly visibility?: "private" | "public";
 	/**
