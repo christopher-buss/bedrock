@@ -17,6 +17,7 @@ export type PreflightFailure =
 			DeployError,
 			{
 				kind:
+					| "createKeyRejected"
 					| "liveCheckFailed"
 					| "outOfBandEdits"
 					| "unconfirmedPaidCreates"
@@ -32,6 +33,7 @@ export type PreflightFailure =
 export function isPreflightFailure(err: DeployError): err is PreflightFailure {
 	return (
 		isConfigFailure(err) ||
+		err.kind === "createKeyRejected" ||
 		err.kind === "liveCheckFailed" ||
 		err.kind === "outOfBandEdits" ||
 		err.kind === "unconfirmedPaidCreates" ||
@@ -45,6 +47,10 @@ export function isPreflightFailure(err: DeployError): err is PreflightFailure {
  * @returns A diagnostic line.
  */
 export function preflightErrorMessage(err: PreflightFailure): string {
+	if (err.kind === "createKeyRejected") {
+		return `the API key cannot create places; refusing before any operation: ${permissionDetail(err.cause)}`;
+	}
+
 	if (err.kind === "liveCheckFailed") {
 		const { cause } = err;
 		const detail = cause instanceof PermissionError ? permissionDetail(cause) : cause.message;

@@ -190,6 +190,16 @@ export interface ResourceDriver<K extends ResourceKind> {
 	 */
 	list?(): Promise<Result<ReadonlyMap<RobloxAssetId, ResourceLiveState<K>>, OpenCloudError>>;
 	/**
+	 * Send a create that Roblox must reject as invalid, so the reply tells
+	 * whether the API key may create this Kind without creating anything. A
+	 * Deploy sends it once, before its first create. Return the reply as it
+	 * came: Roblox's rejection is the `Err`. A Driver without it skips the
+	 * check.
+	 *
+	 * @since unreleased
+	 */
+	probeCreate?(): Promise<Result<unknown, OpenCloudError>>;
+	/**
 	 * Read one resource by Roblox ID. `undefined` means it no longer exists.
 	 * An absent method means this Driver cannot read individual resources.
 	 * As with {@link ResourceLiveState}, omit unreadable fields and return a

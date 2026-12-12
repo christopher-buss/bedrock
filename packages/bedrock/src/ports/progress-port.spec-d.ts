@@ -35,6 +35,7 @@ describe("ProgressEvent", () => {
 			| "applySummary"
 			| "badgeCreatesDeferred"
 			| "codegenFailed"
+			| "createKeyCheckInconclusive"
 			| "createRecovered"
 			| "createRecoveryUnavailable"
 			| "declarationReport"

@@ -503,6 +503,24 @@ export interface IconPendingModerationEvent {
 }
 
 /**
+ * Per-environment event emitted before any Operation when the check a
+ * Deploy sends before its first create gets a reply that neither proves nor
+ * disproves that the API key may create this Kind. The Deploy goes on.
+ *
+ * @since unreleased
+ */
+export interface CreateKeyCheckInconclusiveEvent {
+	/** The reply's failure; absent when Roblox accepted the check. */
+	readonly cause?: OpenCloudError;
+	/** Environment the Deploy runs against. */
+	readonly environment: string;
+	/** Discriminator tag. */
+	readonly kind: "createKeyCheckInconclusive";
+	/** The Kind the check is for. */
+	readonly resourceKind: "place";
+}
+
+/**
  * Discriminated union of progress events the CLI emits while a deploy
  * runs. The variant set is additive: future per-stage and per-resource
  * events land as new `kind` values without breaking existing adapters.
@@ -513,6 +531,7 @@ export type ProgressEvent =
 	| ApplySummaryEvent
 	| BadgeCreatesDeferredEvent
 	| CodegenFailedEvent
+	| CreateKeyCheckInconclusiveEvent
 	| CreateRecoveredEvent
 	| CreateRecoveryUnavailableEvent
 	| DeclarationReportEvent

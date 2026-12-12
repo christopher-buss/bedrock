@@ -112,6 +112,8 @@ interface PublishInputs {
  * `read` (since unreleased) returns display name, description and server size.
  * `list` (since unreleased) pages through the universe's places, then reads
  * each one, because the list carries no server size.
+ * `probeCreate` (since unreleased) sends a create with no template, which
+ * Roblox rejects without creating a place.
  * File paths, hashes and published versions are unreadable and stay absent.
  * A missing place returns `Ok(undefined)`; other read failures are retained.
  *
@@ -205,6 +207,7 @@ export function createPlaceDriver(deps: PlaceDriverDeps): ResourceDriver<"place"
 			return listPlacesAsync(liveReadDeps(deps));
 		},
 		...liveIconReader<"place">(deps.icon?.assets),
+		probeCreate: async () => deps.client.create({ universeId: deps.universeId }),
 		async read(placeId) {
 			return readPlaceAsync(liveReadDeps(deps), placeId);
 		},

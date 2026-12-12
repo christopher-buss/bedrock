@@ -78,6 +78,7 @@ import {
 	type UnsupportedBackendError,
 } from "./build-state-port.ts";
 import { type CapacityPlan, checkCapacityAsync, type SpendPlan } from "./check-capacity.ts";
+import { checkPlaceKeyAsync, type CreateKeyRejectedError } from "./check-create-key.ts";
 import {
 	checkUniverseOwnerAsync,
 	type UniverseOwnerMismatchError,
@@ -247,6 +248,7 @@ export interface DeployedState extends BedrockState {
  */
 export type DeployError = (
 	| BadgeQuotaExceededError
+	| CreateKeyRejectedError
 	| IncompleteBadgeEntryError
 	| IncompletePassEntryError
 	// eslint-disable-next-line ts/no-deprecated -- kept in the public union until a breaking release removes it.
@@ -1399,6 +1401,50 @@ async function loadReconcileInputsAsync({
 }
 
 /**
+ * Check the API key before the first place create, so a key that may not
+ * create places fails the run before any Operation. A config whose places
+ * all name a `placeId` creates none, so it skips the Diff. The Diff covers
+ * every stage, since a place may be created in any of them. A Diff that
+ * cannot be planned sends no check: the stage reports that failure.
+ *
+ * @param environment - The Environment being deployed.
+ * @param deps - The resolved dependencies, including the place Driver.
+ * @returns Success, or the refusal.
+ */
+async function checkDeployPlaceKeyAsync(
+	environment: string,
+	deps: ResolvedDependencies,
+): Promise<Result<undefined, DeployError>> {
+	const provisioned = flattenConfig(deps.config).some((input) => {
+		return input.kind === "place" && !("retired" in input) && input.placeId === undefined;
+	});
+	if (!provisioned) {
+		return { data: undefined, success: true };
+	}
+
+	// Whether a place is created depends on State, not on file contents, and
+	// a place file may not be built yet: hash empty bytes instead of reading.
+	const loaded = await loadReconcileInputsAsync({
+		dependencies: {
+			...deps,
+			// eslint-disable-next-line ts/require-await -- the reader contract is async; this one returns no bytes without I/O.
+			readFile: async () => new Uint8Array(),
+		},
+		environment,
+	});
+	if (!loaded.success) {
+		return { data: undefined, success: true };
+	}
+
+	return checkPlaceKeyAsync({
+		environment,
+		ops: loaded.data.ops,
+		place: deps.registry.place,
+		progress: deps.progress,
+	});
+}
+
+/**
  * Run the **Capacity check** before any stage writes, so a refusal leaves
  * every Kind, Open Cloud, and State untouched. A config without badges
  * creates none, so it skips the Diff the check needs.
@@ -1920,6 +1966,11 @@ async function runCheckedAsync({
 	readonly environment: string;
 	readonly runner: ReconcileRunner;
 }): Promise<Result<DeployedState, DeployError>> {
+	const keyChecked = await checkDeployPlaceKeyAsync(environment, deps);
+	if (!keyChecked.success) {
+		return keyChecked;
+	}
+
 	if (visibilityStage(runner) === "publish") {
 		const { result } = await runVisibleReconcileAsync({
 			deps,
