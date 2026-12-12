@@ -15,7 +15,13 @@ export type PreflightFailure =
 	| ConfigFailure
 	| Extract<
 			DeployError,
-			{ kind: "liveCheckFailed" | "outOfBandEdits" | "unconfirmedPaidCreates" }
+			{
+				kind:
+					| "liveCheckFailed"
+					| "outOfBandEdits"
+					| "unconfirmedPaidCreates"
+					| "universeOwnerMismatch";
+			}
 	  >;
 
 /**
@@ -28,7 +34,8 @@ export function isPreflightFailure(err: DeployError): err is PreflightFailure {
 		isConfigFailure(err) ||
 		err.kind === "liveCheckFailed" ||
 		err.kind === "outOfBandEdits" ||
-		err.kind === "unconfirmedPaidCreates"
+		err.kind === "unconfirmedPaidCreates" ||
+		err.kind === "universeOwnerMismatch"
 	);
 }
 
@@ -58,6 +65,11 @@ export function preflightErrorMessage(err: PreflightFailure): string {
 
 	if (err.kind === "unconfirmedPaidCreates") {
 		return `deploy refused: ${unconfirmedCreatesDetail(err.creates)}`;
+	}
+
+	if (err.kind === "universeOwnerMismatch") {
+		const { declaredGroupId, liveOwner, universeId } = err;
+		return `universe ${universeId} is owned by ${liveOwner.kind} ${liveOwner.id}, but config declares groupId ${declaredGroupId}; refusing before any operation`;
 	}
 
 	return configErrorMessage(err);

@@ -233,6 +233,7 @@ type ExpectedDeployErrorKind =
 	| "stateReadFailed"
 	| "stateWriteFailed"
 	| "unconfirmedPaidCreates"
+	| "universeOwnerMismatch"
 	| "unknownEnvironment"
 	| "unsupportedBackend";
 
