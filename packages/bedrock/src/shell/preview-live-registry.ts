@@ -3,6 +3,8 @@ import type { Credential, Result } from "@bedrock-rbx/ocale";
 import process from "node:process";
 
 import { collectImports } from "../core/import-current.ts";
+import { savedUniverseId } from "../core/resolve-roblox-id.ts";
+import type { ResourceCurrentState } from "../core/resources.ts";
 import type { ResolvedConfig } from "../core/schema.ts";
 import { unboundStartPlaceKey } from "../core/start-place-binding.ts";
 import { contestedStartPlaceFields } from "../core/start-place-yield.ts";
@@ -32,6 +34,11 @@ export interface PreviewLiveRegistryInputs {
 
 /** The saved State a preview compares, paired with its live readers. */
 export interface PreviewBaseline {
+	/**
+	 * The config the preview diffs, with the ID of a universe bedrock
+	 * provisioned filled in from State.
+	 */
+	readonly config: ResolvedConfig;
 	/** Live readers, absent when the preview reads nothing live. */
 	readonly registry: Partial<DriverRegistry> | undefined;
 	/** Saved State of the Environment, absent before its first Deploy. */
@@ -60,16 +67,17 @@ export async function readPreviewLiveRegistryAsync(
 		return { err: { cause: prior.err, kind: "stateReadFailed" }, success: false };
 	}
 
+	const config = withSavedUniverseId(inputs.config, prior.data.state);
 	const registry = previewLiveRegistry(
-		inputs,
+		{ ...inputs, config },
 		(prior.data.state?.resources.length ?? 0) > 0 ||
-			collectImports(inputs.config, environment).length > 0,
+			collectImports(config, environment).length > 0,
 	);
 	if (!registry.success) {
 		return registry;
 	}
 
-	return { data: { registry: registry.data, state: prior.data.state }, success: true };
+	return { data: { config, registry: registry.data, state: prior.data.state }, success: true };
 }
 
 /**
@@ -85,6 +93,27 @@ export function getEnvironmentOf(options: {
 	return options.getEnv ?? readProcessEnvironment;
 }
 
+/**
+ * Fill in the ID of a universe bedrock provisioned, which only State
+ * records, as the Deploy does before it builds its Drivers.
+ *
+ * @param config - The resolved config of the Environment.
+ * @param state - The saved State of the Environment.
+ * @returns The config with the saved universe ID, or the config as it was.
+ */
+function withSavedUniverseId(
+	config: ResolvedConfig,
+	state: BedrockState | undefined,
+): ResolvedConfig {
+	const tracked = state?.resources.find(
+		(resource): resource is ResourceCurrentState<"universe"> => resource.kind === "universe",
+	);
+	const { universe } = config;
+	return tracked === undefined || universe === undefined || universe.universeId !== undefined
+		? config
+		: { ...config, universe: { ...universe, universeId: savedUniverseId(tracked) } };
+}
+
 function apiKeyCredential(
 	getEnvironment: (name: string) => string | undefined,
 ): Credential | undefined {
@@ -94,16 +123,17 @@ function apiKeyCredential(
 
 function needsUniverseRead(config: ResolvedConfig): boolean {
 	return (
-		contestedStartPlaceFields(config).length > 0 ||
-		(config.universe?.universeId !== undefined && unboundStartPlaceKey(config) !== undefined)
+		config.universe?.universeId !== undefined &&
+		(contestedStartPlaceFields(config).length > 0 || unboundStartPlaceKey(config) !== undefined)
 	);
 }
 
 /**
  * Resolve live readers, skipping when no Open Cloud credential is available.
  * With nothing tracked, only a universe reader is built, and only when the
- * universe and a place both declare a start place field, or the start place
- * entry names no `placeId` and so takes the universe's root place.
+ * universe names its ID and either a place declares a start place field the
+ * universe declares too, or the start place entry names no `placeId` and so
+ * takes the universe's root place.
  * @param inputs - Driver overrides, credentials, config, and file reader.
  * @param hasTrackedResources - Whether saved State or an import needs a live read.
  * @returns Authenticated readers, an explicit skip, or a missing config failure.

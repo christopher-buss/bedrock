@@ -413,27 +413,44 @@ async function finishPreviewAsync({
 	};
 }
 
-async function runPreviewAsync(
+/**
+ * Read the saved State and its live readers, with the start place bound to
+ * the universe's root place as the Deploy binds it before its Diff.
+ *
+ * @param environment - The Environment the preview compares.
+ * @param dependencies - The resolved preview dependencies.
+ * @returns The baseline the preview diffs, or why it could not be read.
+ */
+async function readBoundBaselineAsync(
 	environment: string,
 	dependencies: ResolvedDependencies,
-): Promise<Result<DiffPreview, PreviewDiffError>> {
+): Promise<Result<PreviewBaseline, PreviewDiffError>> {
 	const prior = await readPreviewLiveRegistryAsync(environment, dependencies.liveRegistry);
 	if (!prior.success) {
 		return prior;
 	}
 
 	const bound = await bindStateStartPlaceAsync({
-		config: dependencies.config,
+		config: prior.data.config,
 		environment,
 		state: prior.data.state,
 		universe: () => ({ data: prior.data.registry?.universe, success: true }),
 	});
-	if (!bound.success) {
-		return bound;
+	return bound.success ? { data: { ...prior.data, state: bound.data }, success: true } : bound;
+}
+
+async function runPreviewAsync(
+	environment: string,
+	dependencies: ResolvedDependencies,
+): Promise<Result<DiffPreview, PreviewDiffError>> {
+	const prior = await readBoundBaselineAsync(environment, dependencies);
+	if (!prior.success) {
+		return prior;
 	}
 
 	const desired = await buildPreviewDesiredAsync({
 		...dependencies,
+		config: prior.data.config,
 		environment,
 		universe: prior.data.registry?.universe,
 	});
@@ -445,6 +462,6 @@ async function runPreviewAsync(
 		dependencies,
 		desired: desired.data,
 		environment,
-		prior: { ...prior.data, state: bound.data },
+		prior: prior.data,
 	});
 }

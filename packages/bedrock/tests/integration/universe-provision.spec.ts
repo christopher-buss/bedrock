@@ -98,12 +98,30 @@ function universeBody(): unknown {
 	});
 }
 
+const DISPLAY_NAMES: Config = {
+	environments: { production: {} },
+	places: { start: { displayName: "Start" } },
+	universe: { displayName: "Game", startPlace: "start" },
+};
+
+const EMPTY_LISTS = new Map<string, unknown>([
+	["/developer-products/", { developerProducts: [] }],
+	["/game-passes/", { gamePasses: [] }],
+	["/places/", validPlaceBody()],
+	["badges.roblox.com", { data: [] }],
+]);
+
+function openCloudBody(url: string): unknown {
+	const list = [...EMPTY_LISTS].find(([part]) => url.includes(part));
+	return list === undefined ? universeBody() : list[1];
+}
+
 function stubOpenCloud(onTestFinished: (callback: () => void) => void): Array<string> {
 	const urls: Array<string> = [];
 	vi.stubGlobal("fetch", async (input: Request | string) => {
 		const url = typeof input === "string" ? input : input.url;
 		urls.push(url);
-		return Response.json(url.includes("/places/") ? validPlaceBody() : universeBody());
+		return Response.json(openCloudBody(url));
 	});
 	onTestFinished(() => {
 		vi.unstubAllGlobals();
@@ -523,5 +541,68 @@ describe("binding the start place to the universe's root place", () => {
 
 		expect(urls).toBeEmpty();
 		expect(result.data.liveCheck!.checkedKinds).toBeEmpty();
+	});
+});
+
+describe("previewing a universe bedrock provisioned", () => {
+	it("should read the universe State tracks with BEDROCK_API_KEY after the first Deploy", async ({
+		expect,
+		onTestFinished,
+	}) => {
+		expect.assertions(2);
+
+		const store = fakeStateStore();
+		const universes = createFakeHttpClient()
+			.mockResponse(created())
+			.mockResponse({ body: universeBody(), status: 200 });
+		const places = createFakeHttpClient().mockResponse({ body: validPlaceBody(), status: 200 });
+		const first = await deploy(deployOptions(provisionConfig(), { places, store, universes }));
+		assert(first.success, JSON.stringify(first));
+
+		const urls = stubOpenCloud(onTestFinished);
+		const result = await previewDiffAsync({
+			config: provisionConfig(),
+			environment: "production",
+			getEnv: environmentFrom({ BEDROCK_API_KEY: "rbx-test" }),
+			statePort: store.port,
+		});
+		assert(result.success, JSON.stringify(result));
+
+		expect(urls).toContain(`https://apis.roblox.com/cloud/v2/universes/${NEW_UNIVERSE_ID}`);
+		expect(result.data.liveCheck!.checkedKinds).toContain("universe");
+	});
+
+	it("should preview the first Deploy with supplied readers when the universe and start place share a field", async ({
+		expect,
+	}) => {
+		expect.assertions(1);
+
+		const result = await previewDiffAsync({
+			...deployOptions(DISPLAY_NAMES, {
+				places: createFakeHttpClient(),
+				universes: createFakeHttpClient(),
+			}),
+			live: true,
+		});
+
+		expect(result.success).toBeTrue();
+	});
+
+	it("should read nothing before the first preview with BEDROCK_API_KEY when the universe and start place share a field", async ({
+		expect,
+		onTestFinished,
+	}) => {
+		expect.assertions(2);
+
+		const urls = stubOpenCloud(onTestFinished);
+		const result = await previewDiffAsync({
+			config: DISPLAY_NAMES,
+			environment: "production",
+			getEnv: environmentFrom({ BEDROCK_API_KEY: "rbx-test" }),
+			statePort: fakeStateStore().port,
+		});
+
+		expect(result.success).toBeTrue();
+		expect(urls).toBeEmpty();
 	});
 });
