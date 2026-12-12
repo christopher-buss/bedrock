@@ -250,7 +250,7 @@ describe("provisioning a universe", () => {
 	}) => {
 		expect.assertions(2);
 
-		const universes = createFakeHttpClient()
+		const universes = checkedUniverses()
 			.mockResponse(created())
 			.mockResponse({ body: universeBody(), status: 200 });
 		const places = createFakeHttpClient().mockResponse({ body: validPlaceBody(), status: 200 });

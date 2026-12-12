@@ -194,6 +194,7 @@ describe("retiring a provisioned universe", () => {
 
 		const clients = fakeClients();
 		clients.universes
+			.mockApiError({ statusCode: 400 })
 			.mockResponse({
 				body: { rootPlaceId: Number(ROOT_PLACE_ID), universeId: Number(UNIVERSE_ID) },
 				status: 200,
@@ -230,7 +231,7 @@ describe("retiring a provisioned universe", () => {
 		const retired = await deploy({ ...options, config: CONFIG });
 		assert(retired.success, JSON.stringify(retired));
 
-		expect(requestLines(clients.universes).slice(2)).toStrictEqual([
+		expect(requestLines(clients.universes).slice(3)).toStrictEqual([
 			`POST /legacy-develop/v1/universes/${UNIVERSE_ID}/deactivate`,
 		]);
 		expect(store.states.get("production")!.resources).toStrictEqual([]);
