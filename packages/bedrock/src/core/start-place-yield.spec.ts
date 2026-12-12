@@ -60,4 +60,25 @@ describe(yieldStartPlaceFields, () => {
 
 		expect(yielded.skipped).toBeEmpty();
 	});
+
+	it("should skip the field on the startPlace entry that names no placeId, and only there", ({
+		expect,
+	}) => {
+		expect.assertions(2);
+
+		const yielded = yieldStartPlaceFields(
+			{
+				environments: ENVIRONMENTS,
+				places: { lobby: { displayName: "Lobby" }, start: { displayName: "Start" } },
+				universe: { displayName: "My Experience", startPlace: "start", universeId: "1" },
+			},
+			"2",
+		);
+
+		expect(yielded.skipped).toStrictEqual([{ key: "start", field: "displayName" }]);
+		expect(yielded.config.places).toStrictEqual({
+			lobby: { displayName: "Lobby" },
+			start: {},
+		});
+	});
 });

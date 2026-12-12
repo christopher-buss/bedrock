@@ -21,6 +21,7 @@ import { UniversesClient } from "@bedrock-rbx/ocale/universes";
 import { assert, describe, it, vi } from "vitest";
 
 import type { Config } from "#src/core/schema";
+import type { ProgressEvent } from "#src/ports/progress-port";
 import { previewDiffAsync } from "#src/shell/preview-diff";
 import { requestLines } from "#tests/helpers/asset-icon";
 import { environmentFrom } from "#tests/helpers/environment";
@@ -604,5 +605,46 @@ describe("previewing a universe bedrock provisioned", () => {
 
 		expect(result.success).toBeTrue();
 		expect(urls).toBeEmpty();
+	});
+});
+
+describe("the universe winning on a provisioned start place", () => {
+	it("should write the universe display name once and skip the start place's own", async ({
+		expect,
+	}) => {
+		expect.assertions(2);
+
+		const universes = createFakeHttpClient()
+			.mockResponse(created())
+			.mockResponse({ body: universeBody(), status: 200 })
+			.mockResponse({ body: universeBody(), status: 200 });
+		const places = createFakeHttpClient()
+			.mockResponse({ body: validPlaceBody(), status: 200 })
+			.mockResponse({ body: validPlaceBody(), status: 200 });
+		const events: Array<ProgressEvent> = [];
+
+		const result = await deploy({
+			...deployOptions(DISPLAY_NAMES, { places, universes }),
+			progress: {
+				emit(event) {
+					events.push(event);
+				},
+			},
+		});
+		assert(result.success, JSON.stringify(result));
+
+		expect(
+			places.requests
+				.filter(({ request }) => request.method === "PATCH")
+				.map(({ request }) => request.body),
+		).toStrictEqual([{ displayName: "Game" }]);
+		expect(events.filter(({ kind }) => kind === "startPlaceFieldSkipped")).toStrictEqual([
+			{
+				key: "start",
+				environment: "production",
+				field: "displayName",
+				kind: "startPlaceFieldSkipped",
+			},
+		]);
 	});
 });
