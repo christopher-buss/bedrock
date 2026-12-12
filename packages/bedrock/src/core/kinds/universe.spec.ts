@@ -120,6 +120,30 @@ describe("universeKind", () => {
 				voiceChatEnabled: true,
 			});
 		});
+
+		it("should surface a fileReadFailed error when the icon file cannot be read", async ({
+			expect,
+		}) => {
+			expect.assertions(1);
+
+			const result = await universeKind.normalize(
+				universeDesired({ icon: { "en-us": "assets/universe.png" } }),
+				{
+					readFile: async () => {
+						throw new Error("ENOENT");
+					},
+				},
+			);
+
+			assert(!result.success);
+
+			expect(result.err).toStrictEqual({
+				key: UNIVERSE_SINGLETON_KEY,
+				filePath: "assets/universe.png",
+				kind: "fileReadFailed",
+				reason: "ENOENT",
+			});
+		});
 	});
 
 	describe("fieldsEqual", () => {
