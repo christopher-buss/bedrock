@@ -187,6 +187,55 @@ describe("retiring a provisioned universe", () => {
 		]);
 	});
 
+	it("should retire a universe a Deploy provisioned once config removes it", async ({
+		expect,
+	}) => {
+		expect.hasAssertions();
+
+		const clients = fakeClients();
+		clients.universes
+			.mockResponse({
+				body: { rootPlaceId: Number(ROOT_PLACE_ID), universeId: Number(UNIVERSE_ID) },
+				status: 200,
+			})
+			.mockResponse({
+				body: validUniverseBody({
+					path: `universes/${UNIVERSE_ID}`,
+					rootPlace: `universes/${UNIVERSE_ID}/places/${ROOT_PLACE_ID}`,
+				}),
+				status: 200,
+			});
+		clients.places.mockResponse({ body: validPlaceBody(), status: 200 });
+		const store = fakeStateStore();
+		const options = {
+			environment: "production",
+			getEnv: environmentFrom({}),
+			live: false,
+			readFile: noFilesAsync,
+			registry: registryFor(clients),
+			statePort: store.port,
+		};
+
+		const provisioned = await deploy({
+			...options,
+			config: {
+				...CONFIG,
+				places: { start: { displayName: "Start" } },
+				universe: { startPlace: "start", voiceChatEnabled: true },
+			},
+		});
+		assert(provisioned.success, JSON.stringify(provisioned));
+
+		mockRetireSteps(clients);
+		const retired = await deploy({ ...options, config: CONFIG });
+		assert(retired.success, JSON.stringify(retired));
+
+		expect(requestLines(clients.universes).slice(2)).toStrictEqual([
+			`POST /legacy-develop/v1/universes/${UNIVERSE_ID}/deactivate`,
+		]);
+		expect(store.states.get("production")!.resources).toStrictEqual([]);
+	});
+
 	it("should report that the retired universe stays live on Roblox", async ({ expect }) => {
 		expect.hasAssertions();
 
