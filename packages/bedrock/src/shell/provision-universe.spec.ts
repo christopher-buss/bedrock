@@ -155,11 +155,11 @@ describe(provisionUniverseAsync, () => {
 	it("should take the universe ID State records without creating a universe", async ({
 		expect,
 	}) => {
-		expect.assertions(1);
+		expect.assertions(2);
 
 		const { universeId: _universeId, ...tracked } = universeCurrent({ outputs: CREATED });
 		const store = fakeStateStore({
-			initial: { [ENVIRONMENT]: stateWith(gamePassCurrent(), tracked) },
+			initial: { [ENVIRONMENT]: stateWith(gamePassCurrent(), startPlaceStub(), tracked) },
 		});
 
 		const result = await provisionUniverseAsync({
@@ -172,6 +172,122 @@ describe(provisionUniverseAsync, () => {
 		assert(result.success);
 
 		expect(result.data.universe).toStrictEqual({ startPlace: "start", universeId: "900" });
+		expect(store.writes).toBeEmpty();
+	});
+
+	it("should move the ID of an adopted universe into Outputs in State once the config names none", async ({
+		expect,
+	}) => {
+		expect.assertions(3);
+
+		const adopted = universeCurrent({
+			outputs: { rootPlaceId: CREATED.rootPlaceId },
+			universeId: CREATED.universeId,
+		});
+		const { universeId: _universeId, ...moved } = adopted;
+		const pass = gamePassCurrent();
+		const store = fakeStateStore({
+			initial: { [ENVIRONMENT]: stateWith(pass, startPlaceStub(), adopted) },
+		});
+
+		const result = await provisionUniverseAsync({
+			config: provisionConfig(),
+			driver: neverDriver,
+			environment: ENVIRONMENT,
+			progress: SILENT,
+			statePort: store.port,
+		});
+		assert(result.success);
+
+		expect(result.data.universe).toStrictEqual({ startPlace: "start", universeId: "900" });
+		expect(store.states.get(ENVIRONMENT)).toStrictEqual(
+			stateWith(pass, startPlaceStub(), { ...moved, outputs: CREATED }),
+		);
+		expect(store.writes[0]!.expected).toStrictEqual(
+			expect.objectContaining({ kind: "present" }),
+		);
+	});
+
+	it("should move the adopted universe ID and bind the start place in one State write", async ({
+		expect,
+	}) => {
+		expect.assertions(2);
+
+		const adopted = universeCurrent({
+			outputs: { rootPlaceId: CREATED.rootPlaceId },
+			universeId: CREATED.universeId,
+		});
+		const { universeId: _universeId, ...moved } = adopted;
+		const store = fakeStateStore({ initial: { [ENVIRONMENT]: stateWith(adopted) } });
+
+		await provisionUniverseAsync({
+			config: provisionConfig(),
+			driver: neverDriver,
+			environment: ENVIRONMENT,
+			progress: SILENT,
+			statePort: store.port,
+		});
+
+		expect(store.writes).toHaveLength(1);
+		expect(store.states.get(ENVIRONMENT)).toStrictEqual(
+			stateWith(startPlaceStub(), { ...moved, outputs: CREATED }),
+		);
+	});
+
+	it("should write no State for a provisioned universe whose current state repeats its ID", async ({
+		expect,
+	}) => {
+		expect.assertions(2);
+
+		const deployed = universeCurrent({ outputs: CREATED, universeId: CREATED.universeId });
+		const store = fakeStateStore({
+			initial: { [ENVIRONMENT]: stateWith(startPlaceStub(), deployed) },
+		});
+
+		const result = await provisionUniverseAsync({
+			config: provisionConfig(),
+			driver: neverDriver,
+			environment: ENVIRONMENT,
+			progress: SILENT,
+			statePort: store.port,
+		});
+		assert(result.success);
+
+		expect(result.data.universe).toStrictEqual({ startPlace: "start", universeId: "900" });
+		expect(store.writes).toBeEmpty();
+	});
+
+	it("should name the unsaved move when State cannot record it", async ({ expect }) => {
+		expect.assertions(1);
+
+		const adopted = universeCurrent({
+			outputs: { rootPlaceId: CREATED.rootPlaceId },
+			universeId: CREATED.universeId,
+		});
+		const { universeId: _universeId, ...moved } = adopted;
+		const refusal = { file: "f", kind: "stateConflict", reason: "moved" } as const;
+		const store = fakeStateStore({
+			initial: { [ENVIRONMENT]: stateWith(startPlaceStub(), adopted) },
+			refuseWrite: { [ENVIRONMENT]: refusal },
+		});
+
+		const result = await provisionUniverseAsync({
+			config: provisionConfig(),
+			driver: neverDriver,
+			environment: ENVIRONMENT,
+			progress: SILENT,
+			statePort: store.port,
+		});
+
+		expect(result).toStrictEqual({
+			err: {
+				cause: refusal,
+				kind: "stateWriteFailed",
+				unrecorded: [],
+				unsavedState: stateWith(startPlaceStub(), { ...moved, outputs: CREATED }),
+			},
+			success: false,
+		});
 	});
 
 	it("should stop when State cannot be read", async ({ expect }) => {

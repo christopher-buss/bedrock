@@ -183,4 +183,94 @@ describe("never creating a second universe", () => {
 		expect(requestLines(universes).slice(2)).not.toContain(CREATE_URL);
 		expect(store.states.get("production")!.unconfirmedPaidCreates).toBeUndefined();
 	});
+
+	it("should keep the same universe, its ID moved into Outputs, when universeId is removed from a deployed entry", async ({
+		expect,
+	}) => {
+		expect.assertions(3);
+
+		const universes = createFakeHttpClient()
+			.mockResponse({ body: universeBody(), status: 200 })
+			.mockResponse({ body: universeBody(), status: 200 });
+		const places = createFakeHttpClient()
+			.mockResponse({ body: validPlaceBody(), status: 200 })
+			.mockResponse({ body: validPlaceBody(), status: 200 });
+		const store = fakeStateStore();
+		const adopted: Config = {
+			environments: { production: { places: { start: { placeId: ROOT_PLACE_ID } } } },
+			places: { start: { displayName: "Start" } },
+			universe: { universeId: NEW_UNIVERSE_ID, voiceChatEnabled: true },
+		};
+		const first = await deployWith(adopted, { places, store, universes });
+		assert(first.success, JSON.stringify(first));
+
+		const second = await deployWith(
+			{ ...adopted, universe: { startPlace: "start", voiceChatEnabled: false } },
+			{ places, store, universes },
+		);
+		assert(second.success, JSON.stringify(second));
+
+		expect(requestLines(universes)).not.toContain(CREATE_URL);
+		expect(requestLines(universes).at(-1)).toBe(
+			`PATCH /cloud/v2/universes/${NEW_UNIVERSE_ID}?updateMask=voiceChatEnabled`,
+		);
+		expect(store.states.get("production")!.resources[0]!.outputs).toStrictEqual({
+			rootPlaceId: ROOT_PLACE_ID,
+			universeId: NEW_UNIVERSE_ID,
+		});
+	});
+
+	it("should refuse a different universeId on a provisioned entry, naming Import", async ({
+		expect,
+	}) => {
+		expect.assertions(2);
+
+		const universes = createFakeHttpClient()
+			.mockApiError({ statusCode: 400 })
+			.mockResponse(created());
+		const places = createFakeHttpClient().mockResponse({ body: validPlaceBody(), status: 200 });
+		const store = fakeStateStore();
+		const first = await deployWith(provisionConfig(), { places, store, universes });
+		assert(first.success, JSON.stringify(first));
+
+		const second = await deployWith(provisionConfig({ universeId: "555" }), {
+			places,
+			store,
+			universes,
+		});
+		assert(!second.success);
+
+		assert(second.err.kind === "buildDesiredFailed");
+		assert(second.err.cause.kind === "renameRejected");
+
+		expect(second.err.cause.message).toContain("import universe 555");
+		expect(requestLines(universes)).toStrictEqual([CREATE_URL, CREATE_URL]);
+	});
+
+	it("should deploy as before when a provisioned entry names its own universe's ID", async ({
+		expect,
+	}) => {
+		expect.assertions(1);
+
+		const universes = createFakeHttpClient()
+			.mockApiError({ statusCode: 400 })
+			.mockResponse(created())
+			.mockResponse({ body: universeBody(), status: 200 });
+		const places = createFakeHttpClient()
+			.mockResponse({ body: validPlaceBody(), status: 200 })
+			.mockResponse({ body: validPlaceBody(), status: 200 });
+		const store = fakeStateStore();
+		const first = await deployWith(provisionConfig(), { places, store, universes });
+		assert(first.success, JSON.stringify(first));
+
+		const second = await deployWith(
+			provisionConfig({ universeId: NEW_UNIVERSE_ID, voiceChatEnabled: true }),
+			{ places, store, universes },
+		);
+		assert(second.success, JSON.stringify(second));
+
+		expect(requestLines(universes).slice(2)).toStrictEqual([
+			`PATCH /cloud/v2/universes/${NEW_UNIVERSE_ID}?updateMask=voiceChatEnabled`,
+		]);
+	});
 });

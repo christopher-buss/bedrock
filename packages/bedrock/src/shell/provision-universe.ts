@@ -131,8 +131,7 @@ export async function provisionUniverseAsync(
 		return { err: { cause: prior.err, kind: "stateReadFailed" }, success: false };
 	}
 
-	const resources = prior.data.state?.resources ?? [];
-	const tracked = resources.find(
+	const tracked = prior.data.state?.resources.find(
 		(resource): resource is ResourceCurrentState<"universe"> => resource.kind === "universe",
 	);
 	if (tracked === undefined) {
@@ -141,11 +140,52 @@ export async function provisionUniverseAsync(
 			: bindAndRecordAsync(inputs, prior.data);
 	}
 
-	const named =
-		universe.universeId === undefined
-			? withUniverseId(config, savedUniverseId(tracked))
-			: config;
-	return bindAndRecordAsync({ ...inputs, config: named }, prior.data);
+	if (universe.universeId !== undefined) {
+		return bindAndRecordAsync(inputs, prior.data);
+	}
+
+	const moved = movedAdoptedId(prior.data, tracked);
+	return bindAndRecordAsync(
+		{ ...inputs, config: withUniverseId(config, savedUniverseId(tracked)) },
+		{ isChanged: moved !== prior.data, prior: moved },
+	);
+}
+
+/**
+ * Move the `universeId` of an adopted universe into its Outputs once the
+ * config names none, so the universe stays managed as if a deploy had
+ * created it. A universe whose Outputs hold the ID is left as it is.
+ *
+ * @param prior - The State read.
+ * @param tracked - The universe State tracks.
+ * @returns The State with the ID moved, or the State read when nothing moves.
+ */
+function movedAdoptedId(
+	prior: StateRecord,
+	tracked: ResourceCurrentState<"universe">,
+): StateRecord {
+	const { universeId, ...rest } = tracked;
+	if (
+		universeId === undefined ||
+		prior.state === undefined ||
+		tracked.outputs.universeId !== undefined
+	) {
+		return prior;
+	}
+
+	const moved: ResourceCurrentState<"universe"> = {
+		...rest,
+		outputs: { ...tracked.outputs, universeId },
+	};
+	return {
+		...prior,
+		state: {
+			...prior.state,
+			resources: prior.state.resources.map((resource) => {
+				return resource === tracked ? moved : resource;
+			}),
+		},
+	};
 }
 
 async function recordAsync(
@@ -173,21 +213,36 @@ async function recordAsync(
 			};
 }
 
+/**
+ * Bind the start place to the universe's root place, and write State when
+ * the bind or an earlier change to the State read needs it.
+ *
+ * @param inputs - The stage inputs, with the universe ID filled in.
+ * @param read - The State to write from, and whether it already differs
+ *   from the State read.
+ * @returns The config, or why the stage stopped.
+ */
 async function bindAndRecordAsync(
 	inputs: ProvisionUniverseInputs,
-	prior: StateRecord,
+	read: StateRecord | { readonly isChanged: boolean; readonly prior: StateRecord },
 ): Promise<Result<ResolvedConfig, ProvisionUniverseError>> {
+	const { isChanged, prior } = "prior" in read ? read : { isChanged: false, prior: read };
 	const { config } = inputs;
 	const bound = await bindStartPlaceAsync({
 		config,
 		resources: prior.state?.resources ?? [],
 		universe: inputs.driver,
 	});
-	if (!bound.success || bound.data === undefined) {
-		return bound.success ? { data: config, success: true } : bound;
+	if (!bound.success) {
+		return bound;
 	}
 
-	const written = await recordAsync(inputs, { prior, recorded: [bound.data] });
+	if (!isChanged && bound.data === undefined) {
+		return { data: config, success: true };
+	}
+
+	const recorded = bound.data === undefined ? [] : [bound.data];
+	const written = await recordAsync(inputs, { prior, recorded });
 	return written.success ? { data: config, success: true } : written;
 }
 
@@ -326,6 +381,14 @@ function universeStub(created: ProvisionedUniverse): ResourceCurrentState<"unive
 	};
 }
 
+/**
+ * Create the universe State does not track, unless State holds it or
+ * tracks places with no universe, and record it at once.
+ *
+ * @param inputs - The stage inputs.
+ * @param prior - The State read.
+ * @returns The config with the new universe's ID, or why the stage stopped.
+ */
 async function createAndRecordAsync(
 	inputs: ProvisionUniverseInputs,
 	prior: StateRecord,
