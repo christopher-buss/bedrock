@@ -1436,7 +1436,12 @@ async function checkDeployPlaceKeyAsync(
 		return { data: undefined, success: true };
 	}
 
-	return checkPlaceKeyAsync({ ops: loaded.data.ops, place: deps.registry.place });
+	return checkPlaceKeyAsync({
+		environment,
+		ops: loaded.data.ops,
+		place: deps.registry.place,
+		progress: deps.progress,
+	});
 }
 
 /**

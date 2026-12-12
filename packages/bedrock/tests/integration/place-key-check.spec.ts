@@ -1,9 +1,12 @@
 import {
 	asResourceKey,
 	asRobloxAssetId,
+	type CreateKeyCheckInconclusiveEvent,
 	createPlaceDriver,
 	deploy,
 	type DriverRegistry,
+	type ProgressEvent,
+	type ProgressPort,
 	provision,
 } from "@bedrock-rbx/core";
 import { PlacesClient } from "@bedrock-rbx/ocale/places";
@@ -56,6 +59,29 @@ const LOBBY: Config = {
 	places: { lobby: { displayName: "Lobby" } },
 };
 
+function recordingProgress(): {
+	readonly events: ReadonlyArray<ProgressEvent>;
+	readonly progress: ProgressPort;
+} {
+	const events: Array<ProgressEvent> = [];
+	return {
+		events,
+		progress: {
+			emit(event) {
+				events.push(event);
+			},
+		},
+	};
+}
+
+function inconclusiveChecks(
+	events: ReadonlyArray<ProgressEvent>,
+): ReadonlyArray<CreateKeyCheckInconclusiveEvent> {
+	return events.filter((event): event is CreateKeyCheckInconclusiveEvent => {
+		return event.kind === "createKeyCheckInconclusive";
+	});
+}
+
 function mockCreate(http: FakeHttpClient): FakeHttpClient {
 	return http
 		.mockResponse({ body: { placeId: Number(NEW_PLACE_ID) }, status: 200 })
@@ -66,7 +92,7 @@ describe("checking the API key before the first place create", () => {
 	it("should send one create with an invalid template before the creates, and go on when Roblox rejects it as invalid", async ({
 		expect,
 	}) => {
-		expect.assertions(2);
+		expect.assertions(3);
 
 		const http = mockCreate(
 			createFakeHttpClient().mockApiError({
@@ -74,10 +100,12 @@ describe("checking the API key before the first place create", () => {
 				statusCode: 400,
 			}),
 		);
+		const { events, progress } = recordingProgress();
 
 		const result = await deploy({
 			config: LOBBY,
 			environment: "production",
+			progress,
 			readFile: async () => new Uint8Array(),
 			registry: registryFor(http),
 			statePort: fakeStateStore().port,
@@ -86,6 +114,7 @@ describe("checking the API key before the first place create", () => {
 
 		expect(requestLines(http)).toStrictEqual([CREATE_URL, CREATE_URL, PATCH_URL]);
 		expect(http.requests[0]!.request.body).toStrictEqual({});
+		expect(events.map(({ kind }) => kind)).not.toContain("createKeyCheckInconclusive");
 	});
 
 	it("should send no check when every place names a placeId", async ({ expect }) => {
@@ -295,22 +324,63 @@ describe("checking the API key before the first place create", () => {
 		expect(store.writes).toStrictEqual([]);
 	});
 
-	it("should go on with the creates when the check gets a reply other than 400 or 403", async ({
-		expect,
-	}) => {
+	it.for([
+		["a 401", (http: FakeHttpClient) => http.mockApiError({ statusCode: 401 }), 401],
+		["a bare 500", (http: FakeHttpClient) => http.mockApiError({ statusCode: 500 }), 500],
+	] as const)(
+		"should warn and go on with the creates when the check gets %s",
+		async ([, reply, statusCode], { expect }) => {
+			expect.assertions(2);
+
+			const http = mockCreate(reply(createFakeHttpClient()));
+			const { events, progress } = recordingProgress();
+
+			const result = await deploy({
+				config: LOBBY,
+				environment: "production",
+				progress,
+				readFile: async () => new Uint8Array(),
+				registry: registryFor(http),
+				statePort: fakeStateStore().port,
+			});
+			assert(result.success, JSON.stringify(result));
+
+			expect(requestLines(http)).toStrictEqual([CREATE_URL, CREATE_URL, PATCH_URL]);
+			expect(inconclusiveChecks(events)).toMatchObject([
+				{
+					cause: { statusCode },
+					environment: "production",
+					kind: "createKeyCheckInconclusive",
+					resourceKind: "place",
+				},
+			]);
+		},
+	);
+
+	it("should warn without a cause when Roblox accepts the check", async ({ expect }) => {
 		expect.assertions(1);
 
-		const http = mockCreate(createFakeHttpClient().mockApiError({ statusCode: 401 }));
+		const http = mockCreate(
+			createFakeHttpClient().mockResponse({ body: { placeId: 1 }, status: 200 }),
+		);
+		const { events, progress } = recordingProgress();
 
 		const result = await deploy({
 			config: LOBBY,
 			environment: "production",
+			progress,
 			readFile: async () => new Uint8Array(),
 			registry: registryFor(http),
 			statePort: fakeStateStore().port,
 		});
 		assert(result.success, JSON.stringify(result));
 
-		expect(requestLines(http)).toStrictEqual([CREATE_URL, CREATE_URL, PATCH_URL]);
+		expect(inconclusiveChecks(events)).toStrictEqual([
+			{
+				environment: "production",
+				kind: "createKeyCheckInconclusive",
+				resourceKind: "place",
+			},
+		]);
 	});
 });
