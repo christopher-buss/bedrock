@@ -110,7 +110,7 @@ const PINS: ReadonlyArray<DeclaredEnumPin> = [
 			assert(task.state === "FAILED");
 			return task.error.code;
 		},
-		schemaName: "LuauExecutionSessionTask_Error",
+		schemaName: "LuauExecutionSessionTaskError",
 	}),
 	definePin({
 		name: "LogMessage.messageType",
@@ -128,7 +128,7 @@ const PINS: ReadonlyArray<DeclaredEnumPin> = [
 		parse: (body) => parseListLogsResponse({ body, headers: {}, status: 200 }),
 		property: "messageType",
 		read: (page) => page.messages[0]!.messageType,
-		schemaName: "LuauExecutionSessionTaskLog_LogMessage",
+		schemaName: "LogMessage",
 	}),
 	definePin({
 		name: "Universe.visibility",

@@ -160,7 +160,7 @@ const PATCHES: ReadonlyArray<Patch> = [
 		// schema.
 		appliedMarker: `specified duration.\\n\\nDefaults to 5 minutes.",\n            ${LUAU_TIMEOUT_PATTERN}`,
 		description: "LuauExecutionSessionTask.timeout takes the protobuf duration pattern",
-		find: /("LuauExecutionSessionTask": \{(?:(?!\n {6}")[\s\S])*?\n {10}"timeout": \{\n {12}"example": "3s",\n {12}"type": "string",\n {12}"description": "[^"]*",\n {12})"format": "duration",/,
+		find: /("LuauExecutionSessionTask": \{(?:(?!\n {6}")[\s\S])*?\n {10}"timeout": \{\n {12}"type": "string",\n {12}"description": "[^"]*",\n {12})"format": "duration",/,
 		isDriftPresent: (schema) => at(schema, "properties", "timeout", "format") === "duration",
 		replace: `$1${LUAU_TIMEOUT_PATTERN}`,
 		schema: "LuauExecutionSessionTask",
