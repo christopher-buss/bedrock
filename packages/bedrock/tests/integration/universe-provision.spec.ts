@@ -235,6 +235,28 @@ describe("provisioning a universe", () => {
 		);
 	});
 
+	it("should keep the universe provisioned in State after its first Deploy", async ({
+		expect,
+	}) => {
+		expect.assertions(2);
+
+		const universes = createFakeHttpClient()
+			.mockResponse(created())
+			.mockResponse({ body: universeBody(), status: 200 });
+		const places = createFakeHttpClient().mockResponse({ body: validPlaceBody(), status: 200 });
+		const store = fakeStateStore();
+
+		const result = await deploy(deployOptions(provisionConfig(), { places, store, universes }));
+		assert(result.success, JSON.stringify(result));
+
+		const universe = store.states.get("production")!.resources[0]!;
+
+		expect(universe).not.toHaveProperty("universeId");
+		expect(universe.outputs).toStrictEqual(
+			expect.objectContaining({ universeId: NEW_UNIVERSE_ID }),
+		);
+	});
+
 	it("should stop before any Operation when Roblox refuses the create", async ({ expect }) => {
 		expect.assertions(3);
 

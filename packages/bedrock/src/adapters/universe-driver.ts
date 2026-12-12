@@ -224,11 +224,12 @@ function toCurrentState(
 	{ current, desired }: Pick<ReconcileInputs, "current" | "desired">,
 	{ icon, rootPlaceId }: { icon: ExperienceIconOutputs; rootPlaceId: string },
 ): ResourceCurrentState<"universe"> {
-	// A provisioned universe keeps its ID in Outputs, including after the
-	// config has named it.
+	// A provisioned universe keeps its ID in Outputs only, including after
+	// the config has named it, so State still shows it as provisioned.
 	const provisionedId = current?.outputs.universeId;
+	const { universeId, ...fields } = desired;
 	return {
-		...desired,
+		...(provisionedId === undefined ? desired : fields),
 		outputs: {
 			...icon,
 			rootPlaceId: asRobloxAssetId(rootPlaceId),
