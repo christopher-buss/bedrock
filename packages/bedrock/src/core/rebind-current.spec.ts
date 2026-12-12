@@ -177,3 +177,33 @@ describe(rebindCurrent, () => {
 		},
 	);
 });
+
+describe("orphan refusal message", () => {
+	it("should tell the user to set orphans to retire for an orphaned universe", ({ expect }) => {
+		expect.assertions(1);
+
+		const result = rebindCurrent([], { resources: [provisionedUniverse()] });
+
+		expect(result).toStrictEqual({
+			err: {
+				kind: "orphanRejected",
+				message:
+					'Unresolved orphans: universe:main. A universe entry takes no retired field: set orphans: "retire" to retire it.',
+				orphans: [{ key: UNIVERSE_KEY, kind: "universe" }],
+			},
+			success: false,
+		});
+	});
+
+	it("should name both remedies when a universe and another entry are orphaned", ({ expect }) => {
+		expect.assertions(1);
+
+		const result = rebindCurrent([], { resources: [provisionedUniverse(), gamePassCurrent()] });
+
+		assert(!result.success);
+
+		expect(result.err.message).toBe(
+			`Unresolved orphans: universe:main, gamePass:${PASS_KEY}. Restore each other entry with retired: true to retire it, retired: "untrack" to stop managing it without changing Roblox, or movedFrom on its new entry to preserve its Roblox ID. A universe entry takes no retired field: set orphans: "retire" to retire it.`,
+		);
+	});
+});
