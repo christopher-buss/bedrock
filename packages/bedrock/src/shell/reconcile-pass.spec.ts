@@ -3,6 +3,7 @@ import type { Result } from "@bedrock-rbx/ocale";
 
 import { describe, it } from "vitest";
 
+import { mutableFencedStateStore } from "#tests/helpers/concurrent-state-store";
 import { BADGE_TRAP, outcomeByKey } from "#tests/helpers/drivers";
 import {
 	badgeDesired,
@@ -578,6 +579,33 @@ describe(applyAndPersistAsync, () => {
 	});
 });
 
+/**
+ * A State port where another writer adds a resource right after the first
+ * successful write.
+ *
+ * @param store - The fenced store both writers share.
+ * @param other - The resource the other writer adds.
+ * @returns The port the pass writes through.
+ */
+function intrudedAfterFirstWrite(
+	store: ReturnType<typeof mutableFencedStateStore>,
+	other: ResourceCurrentState,
+): StatePort {
+	let isIntruded = false;
+	return {
+		read: store.port.read,
+		async write(state, expected) {
+			const written = await store.port.write(state, expected);
+			if (!isIntruded && written.success) {
+				isIntruded = true;
+				store.replace({ ...store.state, resources: [...store.state.resources, other] });
+			}
+
+			return written;
+		},
+	};
+}
+
 const STATE_ERROR = { file: "state.json", kind: "stateError" as const, reason: "EACCES" };
 const READ_VERSION: StateVersion = { kind: "present", token: "read" };
 
@@ -694,6 +722,26 @@ describe("applyAndPersistAsync recording creates", () => {
 		await passAsync(port);
 
 		expect(fenced).toStrictEqual([READ_VERSION, { kind: "present", token: "after-1" }]);
+	});
+
+	it("should keep the version the pass read when another writer changed State after the create's write", async ({
+		expect,
+	}) => {
+		expect.assertions(3);
+
+		const other = gamePassCurrent({ key: asResourceKey("other-writer") });
+		const store = mutableFencedStateStore({
+			environment: "production",
+			resources: [vip],
+			version: 1,
+		});
+		const port = intrudedAfterFirstWrite(store, other);
+
+		const pass = await passAsync(port, { expectedVersion: { kind: "present", token: "1" } });
+
+		expect(pass.written).toMatchObject({ err: { kind: "stateConflict" }, success: false });
+		expect(store.state.resources).toContain(other);
+		expect(store.state.resources).toContainEqual(created);
 	});
 
 	it.for([
