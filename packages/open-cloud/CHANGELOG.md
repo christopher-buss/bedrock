@@ -1,5 +1,11 @@
 # @bedrock-rbx/ocale
 
+## 0.5.4
+
+### Patch Changes
+
+- Fix `AssetsClient.updateIcon` failing with HTTP 400 under Node by sending the `request` part as a form field.
+
 ## 0.5.3
 
 ## 0.5.2

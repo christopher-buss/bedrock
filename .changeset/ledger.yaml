@@ -11,6 +11,10 @@
     - olive-chairs-compare
     - renovate-pr-972
     - sixty-pianos-scream
+"@bedrock-rbx/actions@0.1.4":
+  dir: packages/actions
+  intents:
+    - orange-geckos-search
 "@bedrock-rbx/core@0.2.0":
   dir: packages/bedrock
   intents:
@@ -244,6 +248,10 @@
     - calm-cobras-judge
     - lucky-turtles-tickle
     - quick-retry-guided
+"@bedrock-rbx/ocale@0.5.4":
+  dir: packages/open-cloud
+  intents:
+    - smooth-foxes-press
 "@bedrock-rbx/state-s3@0.2.0":
   dir: packages/state-s3
   intents:

@@ -1,5 +1,11 @@
 # @bedrock-rbx/actions
 
+## 0.1.4
+
+### Patch Changes
+
+- The deploy action's `gist-token` input is now optional. Only gist-backed state reads it, so omit it when you use another state backend, such as `@bedrock-rbx/state-s3`.
+
 ## 0.1.3
 
 ### Patch Changes
