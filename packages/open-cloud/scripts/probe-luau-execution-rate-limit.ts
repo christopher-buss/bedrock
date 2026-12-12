@@ -31,9 +31,10 @@
 // headers directly (never the misleading `retry-after`).
 //
 // Run with:
-// BEDROCK_API_KEY=<key with universe.place.luau-execution-session:write,read>
-// \ ROBLOX_TEST_UNIVERSE_ID=<universe id> \ ROBLOX_TEST_PLACE_ID=<place
-// id> \ node --env-file-if-exists=.env
+// BEDROCK_API_KEY=<key with universe.place.luau-execution-session:write,read> \
+// ROBLOX_TEST_UNIVERSE_ID=<universe id> \
+// ROBLOX_TEST_PLACE_ID=<place id> \
+// node --env-file-if-exists=.env \
 // packages/open-cloud/scripts/probe-luau-execution-rate-limit.ts
 //
 // The script never writes to the repo. Pipe stdout to a file if you want

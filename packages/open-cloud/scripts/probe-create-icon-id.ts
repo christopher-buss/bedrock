@@ -23,7 +23,7 @@
 // Run with:
 // ROBLOX_API_KEY=<key with legacy-universe.badge:write, game-pass:read+write> \
 // ROBLOX_TEST_UNIVERSE_ID=<universe id> \
-// node --env-file-if-exists=.env
+// node --env-file-if-exists=.env \
 // packages/open-cloud/scripts/probe-create-icon-id.ts
 //
 // This probe sends a multipart or binary body, and Node and Bun encode

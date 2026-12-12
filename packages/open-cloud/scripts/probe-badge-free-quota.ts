@@ -21,7 +21,7 @@
 // Run with:
 // ROBLOX_API_KEY=<key with legacy-universe.badge:write> \
 // ROBLOX_TEST_UNIVERSE_ID=<universe id> \
-// node --env-file-if-exists=.env
+// node --env-file-if-exists=.env \
 // packages/open-cloud/scripts/probe-badge-free-quota.ts
 //
 // This probe sends a multipart or binary body, and Node and Bun encode

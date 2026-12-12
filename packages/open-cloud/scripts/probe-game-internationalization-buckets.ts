@@ -5,7 +5,7 @@
  * isolated credential, with no concurrent traffic. Run:
  *
  *   ROBLOX_API_KEY=<key> PROBE_REQUESTS_FILE=<capture-or-request-array.json> \
- *     node --env-file-if-exists=.env
+ *     node --env-file-if-exists=.env \
  *     packages/open-cloud/scripts/probe-game-internationalization-buckets.ts.
  */
 

@@ -12,8 +12,9 @@
 //     `vendor/README.md` -> "Local drift patches")
 //
 // Run with:
-// BEDROCK_API_KEY=<key with universe.memory-store-sorted-map-item:write,delete>
-// \ ROBLOX_TEST_UNIVERSE_ID=<universe id> \ node --env-file-if-exists=.env
+// BEDROCK_API_KEY=<key with universe.memory-store-sorted-map-item:write,delete> \
+// ROBLOX_TEST_UNIVERSE_ID=<universe id> \
+// node --env-file-if-exists=.env \
 // packages/open-cloud/scripts/probe-memory-store-sorted-maps.ts
 //
 // The script never writes to the repo. Pipe stdout to a file if you
