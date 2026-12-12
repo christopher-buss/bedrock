@@ -11,6 +11,30 @@ import type {
 import type { RobloxAssetId } from "../types/ids.ts";
 
 /**
+ * What a universe Driver needs to create a universe.
+ *
+ * @since unreleased
+ */
+export interface UniverseCreateInput {
+	/** Group that owns the new universe. Absent: the API key owner owns it. */
+	readonly groupId?: string;
+	/** Place Roblox copies into the new universe's root place. */
+	readonly templatePlaceId: RobloxAssetId;
+}
+
+/**
+ * The IDs Roblox gave a universe a universe Driver created.
+ *
+ * @since unreleased
+ */
+export interface ProvisionedUniverse {
+	/** ID of the root place Roblox created with the universe. */
+	readonly rootPlaceId: RobloxAssetId;
+	/** ID of the new universe. */
+	readonly universeId: RobloxAssetId;
+}
+
+/**
  * Per-operation context threaded to a driver alongside the desired state.
  * Carries in-memory place artifact bytes and explicit icon restoration
  * instructions through `applyOps`. Artifact bytes override the place file
@@ -158,6 +182,16 @@ export interface ResourceDriver<K extends ResourceKind> {
 		desired: Extract<ResourceDesiredState, { kind: K }>,
 		context?: ResourceApplyContext,
 	): Promise<Result<ResourceCurrentState<K>, OpenCloudError>>;
+	/**
+	 * Create a universe for a universe entry that names no `universeId`. A
+	 * Deploy calls it before any Operation. Other resource kinds leave this
+	 * method absent; a universe Driver without it cannot provision a universe.
+	 * @since unreleased
+	 */
+	createUniverse?(
+		input: UniverseCreateInput,
+		context?: ResourceApplyContext,
+	): Promise<Result<ProvisionedUniverse, OpenCloudError>>;
 	/**
 	 * List the universe's Live state, indexed by Roblox ID, without writing.
 	 * Unreadable fields (local paths and file hashes) must be absent. Resolve

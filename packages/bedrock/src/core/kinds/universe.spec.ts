@@ -60,6 +60,18 @@ describe("universeKind", () => {
 			]);
 		});
 
+		it("should emit no universeId for a universe bedrock provisions", ({ expect }) => {
+			expect.assertions(1);
+
+			const [input] = universeKind.flatten({
+				environments: { production: {} },
+				places: { start: {} },
+				universe: { startPlace: "start" },
+			});
+
+			expect(input).not.toHaveProperty("universeId");
+		});
+
 		it("should emit an empty list when the config has no universe block", ({ expect }) => {
 			expect.assertions(1);
 

@@ -45,6 +45,52 @@ function makeDriver(options: MakeDriverOptions = {}) {
 }
 
 describe(createUniverseDriver, () => {
+	describe("createUniverse", () => {
+		it("should create the universe for the group with a create time limit and return both IDs", async ({
+			expect,
+		}) => {
+			expect.assertions(3);
+
+			const { driver, http } = makeDriver();
+			http.mockResponse({ body: { rootPlaceId: 901, universeId: 900 }, status: 200 });
+			const controller = new AbortController();
+			assert(driver.createUniverse !== undefined);
+
+			const result = await driver.createUniverse(
+				{ groupId: "55", templatePlaceId: asRobloxAssetId("4711") },
+				{ signal: controller.signal },
+			);
+
+			expect(result).toStrictEqual({
+				data: { rootPlaceId: "901", universeId: "900" },
+				success: true,
+			});
+			expect(http.requests[0]!.request).toMatchObject({
+				body: { templatePlaceId: 4711 },
+				url: "/universes/v1/universes/create?groupId=55",
+			});
+			expect(http.requests[0]!.config).toMatchObject({
+				signal: controller.signal,
+				timeout: 120_000,
+			});
+		});
+
+		it("should return the create failure", async ({ expect }) => {
+			expect.assertions(1);
+
+			const { driver, http } = makeDriver();
+			http.mockApiError({ statusCode: 400 });
+			assert(driver.createUniverse !== undefined);
+
+			const result = await driver.createUniverse({
+				templatePlaceId: asRobloxAssetId("4711"),
+			});
+			assert(!result.success);
+
+			expect(result.err).toBeInstanceOf(ApiError);
+		});
+	});
+
 	describe("a provisioned universe, whose config names no universeId", () => {
 		function provisionedDesired() {
 			const { universeId: _universeId, ...desired } = universeDesired({
