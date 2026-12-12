@@ -1,5 +1,6 @@
 import { describe, it } from "vitest";
 
+import { ignoreEntryPoint } from "./ignore-entry-point.ts";
 import { sharedConfig, sortExports } from "./index.ts";
 
 describe(sortExports, () => {
@@ -108,5 +109,11 @@ describe("sharedConfig", () => {
 		expect.assertions(1);
 
 		expect(sharedConfig.test.exclude).toContain("**/.stryker-tmp/**");
+	});
+
+	it("should drop entry-point guards from coverage", ({ expect }) => {
+		expect.assertions(1);
+
+		expect(sharedConfig.test.coverage.ignoreNode).toBe(ignoreEntryPoint);
 	});
 });

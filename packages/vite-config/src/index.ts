@@ -2,6 +2,8 @@ import process from "node:process";
 import { configDefaults, type UserConfig } from "vite-plus";
 import type { ExportsOptions } from "vite-plus/pack";
 
+import { ignoreEntryPoint } from "./ignore-entry-point.ts";
+
 type ExportsMap = Parameters<
 	Extract<NonNullable<ExportsOptions["customExports"]>, (...args: never) => unknown>
 >[0];
@@ -60,6 +62,8 @@ export const sharedConfig = {
 				"src/**/__tests__/**",
 				"src/**/__fixtures__/**",
 			],
+			// Entry files keep process wiring in `if (import.meta.main)`.
+			ignoreNode: ignoreEntryPoint,
 			include: ["src/**/*.{ts,tsx}"],
 			provider: "v8",
 			reporter: ["text", "json", "html"],
@@ -86,4 +90,6 @@ export const sharedConfig = {
 	},
 } satisfies UserConfig;
 
+// Re-exported so consumer configs can name the inferred coverage type.
+export { ignoreEntryPoint } from "./ignore-entry-point.ts";
 export { rawText } from "./raw-text.ts";
