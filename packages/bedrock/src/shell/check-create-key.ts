@@ -5,9 +5,10 @@ import type { ProgressPort } from "../ports/progress-port.ts";
 import type { ResourceDriver } from "../ports/resource-driver.ts";
 
 /**
- * The API key may not create places: Roblox refused the check a Deploy
- * sends before its first place create. The `cause` names the missing
- * `universe.place:write` scope. The Deploy ran no Operation.
+ * The API key may not create places or universes: Roblox refused the check
+ * a Deploy sends before its first create of that Kind. The `cause` names the
+ * missing scope: `universe.place:write` for a place, `universe:write` for a
+ * universe, which must cover all experiences. The Deploy ran no Operation.
  *
  * @since unreleased
  *
@@ -34,7 +35,51 @@ export interface CreateKeyRejectedError {
 	/** Stage discriminator. */
 	readonly kind: "createKeyRejected";
 	/** The Kind the API key may not create. */
-	readonly resourceKind: "place";
+	readonly resourceKind: CreateKeyKind;
+}
+
+/** A Kind whose create a Deploy checks the API key for. */
+type CreateKeyKind = "place" | "universe";
+
+/**
+ * Check that the API key may create a Kind: send the Driver's create that
+ * Roblox must reject as invalid. A 400 passes; a 403 refuses; any other
+ * reply warns and the run goes on. A Driver with no such create passes.
+ *
+ * @param inputs - The Driver, the Environment, the Progress port that
+ *   reports a warning, and the Kind the check is for.
+ * @returns Success when the run may go on, or the refusal.
+ */
+export async function checkCreateKeyAsync({
+	driver,
+	environment,
+	progress,
+	resourceKind,
+}: {
+	readonly driver: Pick<ResourceDriver<CreateKeyKind>, "probeCreate">;
+	readonly environment: string;
+	readonly progress: ProgressPort;
+	readonly resourceKind: CreateKeyKind;
+}): Promise<Result<undefined, CreateKeyRejectedError>> {
+	const reply = await driver.probeCreate?.();
+	if (reply === undefined || isInvalidRequest(reply)) {
+		return { data: undefined, success: true };
+	}
+
+	if (!reply.success && isScopeRefusal(reply.err)) {
+		return {
+			err: { cause: reply.err, kind: "createKeyRejected", resourceKind },
+			success: false,
+		};
+	}
+
+	progress.emit({
+		...(reply.success ? {} : { cause: reply.err }),
+		environment,
+		kind: "createKeyCheckInconclusive",
+		resourceKind,
+	});
+	return { data: undefined, success: true };
 }
 
 /**
@@ -61,25 +106,7 @@ export async function checkPlaceKeyAsync({
 		return { data: undefined, success: true };
 	}
 
-	const reply = await place.probeCreate?.();
-	if (reply === undefined || isInvalidRequest(reply)) {
-		return { data: undefined, success: true };
-	}
-
-	if (!reply.success && isScopeRefusal(reply.err)) {
-		return {
-			err: { cause: reply.err, kind: "createKeyRejected", resourceKind: "place" },
-			success: false,
-		};
-	}
-
-	progress.emit({
-		...(reply.success ? {} : { cause: reply.err }),
-		environment,
-		kind: "createKeyCheckInconclusive",
-		resourceKind: "place",
-	});
-	return { data: undefined, success: true };
+	return checkCreateKeyAsync({ driver: place, environment, progress, resourceKind: "place" });
 }
 
 function isInvalidRequest(reply: Result<unknown, OpenCloudError>): boolean {

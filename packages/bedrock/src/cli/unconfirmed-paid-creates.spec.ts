@@ -32,4 +32,21 @@ describe(unconfirmedCreatesDetail, () => {
 				`a create sent for place.lobby at ${SENT_AT} ended without a known result, so Roblox may have made the place. If it exists, import it; if it does not, remove place.lobby from config or give it a new Key`,
 		);
 	});
+
+	it("should tell the user to import a universe a create may have made by naming its universeId", ({
+		expect,
+	}) => {
+		expect.assertions(1);
+
+		const universe: UnconfirmedPaidCreate = {
+			key: asResourceKey("main"),
+			name: "main",
+			kind: "universe",
+			sentAt: SENT_AT,
+		};
+
+		expect(unconfirmedCreatesDetail([universe])).toBe(
+			`a universe create sent at ${SENT_AT} ended without a known result, so Roblox may have made the universe. If it exists, import it: set universeId to its ID in config; if it does not, remove the universe marker from unconfirmedPaidCreates in State`,
+		);
+	});
 });

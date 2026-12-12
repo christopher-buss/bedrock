@@ -11,14 +11,17 @@ import { asRobloxAssetId } from "../types/ids.ts";
 import { createRequestOptions } from "./create-request-options.ts";
 
 /**
- * Build the universe Driver method that creates a universe.
+ * Build the universe Driver methods that create a universe, and that check
+ * the API key may create one: a create with no template, which Roblox
+ * rejects without creating anything.
  *
  * @param universes - The client that sends the create request.
- * @returns The `createUniverse` method of the universe Driver.
+ * @returns The `createUniverse` and `probeCreate` methods of the universe
+ *   Driver.
  */
 export function universeCreator(
 	universes: Pick<UniversesClient, "create">,
-): Pick<ResourceDriver<"universe">, "createUniverse"> {
+): Pick<ResourceDriver<"universe">, "createUniverse" | "probeCreate"> {
 	async function createUniverseAsync(
 		input: UniverseCreateInput,
 		context?: ResourceApplyContext,
@@ -38,5 +41,8 @@ export function universeCreator(
 		};
 	}
 
-	return { createUniverse: createUniverseAsync };
+	return {
+		createUniverse: createUniverseAsync,
+		probeCreate: async () => universes.create({}),
+	};
 }

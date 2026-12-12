@@ -1,14 +1,6 @@
-import {
-	ApiError,
-	NetworkError,
-	OpenCloudError,
-	RequestAbortedError,
-	RequestDeadlineExceededError,
-} from "@bedrock-rbx/ocale";
+import { OpenCloudError } from "@bedrock-rbx/ocale";
 
 import type { ResourceKey } from "../types/ids.ts";
-import type { UnconfirmedPaidCreate } from "./state.ts";
-import { isRequestTimeout } from "./transport-code.ts";
 
 /**
  * A place create that ended without a known result: Roblox may have made the
@@ -39,35 +31,4 @@ export class UnconfirmedPlaceCreateError extends OpenCloudError {
 		this.key = key;
 		this.sentAt = sentAt;
 	}
-}
-
-/**
- * Whether a create failed in a way that leaves its outcome unknown: a server
- * error, a time limit that ran out, or an abort while the request was in
- * flight. Any other failure proves Roblox made nothing.
- *
- * @param err - Why the create failed.
- * @returns `true` when Roblox may have made the item.
- */
-export function isUnknownCreateOutcome(err: OpenCloudError): boolean {
-	if (err instanceof ApiError) {
-		return err.statusCode >= 500;
-	}
-
-	return (
-		err instanceof RequestAbortedError ||
-		err instanceof RequestDeadlineExceededError ||
-		(err instanceof NetworkError && isRequestTimeout(err))
-	);
-}
-
-/**
- * The **Unconfirmed paid create** marker that records a place create whose
- * outcome is unknown, so the next Deploy refuses to create the Key again.
- *
- * @param err - The unconfirmed place create.
- * @returns The marker to write to State.
- */
-export function unconfirmedPlaceMarker(err: UnconfirmedPlaceCreateError): UnconfirmedPaidCreate {
-	return { key: err.key, name: err.key, kind: "place", sentAt: err.sentAt };
 }

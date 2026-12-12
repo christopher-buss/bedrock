@@ -44,10 +44,10 @@ describe("BedrockState", () => {
 		>();
 	});
 
-	it("should type an unconfirmed paid create as its key, optional place kind, sent name, and send time", () => {
+	it("should type an unconfirmed paid create as its key, optional place or universe kind, sent name, and send time", () => {
 		expectTypeOf<UnconfirmedPaidCreate>().toEqualTypeOf<{
 			readonly key: ResourceKey;
-			readonly kind?: "place";
+			readonly kind?: "place" | "universe";
 			readonly name: string;
 			readonly sentAt: string;
 		}>();
