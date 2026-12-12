@@ -7,6 +7,8 @@ import type { EnvironmentFoldResult } from "./fold-environment.ts";
  * environment's overlay instead.
  */
 export interface UniverseDivergence {
+	/** `true` when environments declare different owning groups. */
+	readonly groupId: boolean;
 	/** `true` when environments declare different experience icons. */
 	readonly icon: boolean;
 	/** `true` when environments target different universes. */
@@ -30,15 +32,19 @@ interface UniverseOverlayContext {
 export function detectUniverseDivergence(
 	folds: ReadonlyMap<string, EnvironmentFoldResult>,
 ): UniverseDivergence {
-	return { icon: hasDivergentUniverseIcons(folds), universeId: hasDivergentUniverseIds(folds) };
+	return {
+		groupId: hasDivergentGroupIds(folds),
+		icon: hasDivergentUniverseIcons(folds),
+		universeId: hasDivergentUniverseIds(folds),
+	};
 }
 
 /**
  * Project the chosen primary environment's universe entry onto bedrock's
  * root `universe` block. Strips each divergent field (`universeId`,
- * `icon`) so every environment resolves its own value from its overlay;
- * stripping `universeId` also keeps the schema-level XOR rule satisfied
- * (see {@link buildUniverseOverlay}).
+ * `icon`, `groupId`) so every environment resolves its own value from
+ * its overlay; stripping `universeId` also keeps the schema-level XOR
+ * rule satisfied (see {@link buildUniverseOverlay}).
  *
  * @param primaryFold - The chosen primary environment's fold; supplies
  *   the universe entry whose shared fields land on root.
@@ -56,9 +62,10 @@ export function buildRootUniverse(
 		return undefined;
 	}
 
-	const { icon, universeId, ...sharedFields } = primaryUniverse;
+	const { groupId, icon, universeId, ...sharedFields } = primaryUniverse;
 	const root: UniverseEntry = {
 		...sharedFields,
+		...(groupId === undefined || divergence.groupId ? {} : { groupId }),
 		...(icon === undefined || divergence.icon ? {} : { icon }),
 		...(divergence.universeId ? {} : { universeId }),
 	};
@@ -68,9 +75,10 @@ export function buildRootUniverse(
 /**
  * Build the per-environment overlay for `universe`. Carries the env's
  * `universeId` when universes diverge across environments (schema-level
- * XOR demands one universeId source per env), and the env's `icon` when
- * icons diverge and the env declares one. Returns `undefined` when neither
- * applies so the env inherits the root universe block.
+ * XOR demands one universeId source per env), and the env's `icon` or
+ * `groupId` when that field diverges and the env declares one. Returns
+ * `undefined` when none applies so the env inherits the root universe
+ * block.
  *
  * @param context - The fold to overlay onto and the divergent fields.
  * @returns The overlay, or `undefined` when no per-env overlay is needed.
@@ -81,9 +89,10 @@ export function buildUniverseOverlay(context: UniverseOverlayContext): undefined
 		return undefined;
 	}
 
-	const { icon, universeId } = foldUniverse.entry;
+	const { groupId, icon, universeId } = foldUniverse.entry;
 	const { divergence } = context;
 	const overlay: UniverseOverlay = {
+		...(groupId !== undefined && divergence.groupId ? { groupId } : {}),
 		...(icon !== undefined && divergence.icon ? { icon } : {}),
 		...(divergence.universeId ? { universeId } : {}),
 	};
@@ -130,4 +139,22 @@ function hasDivergentUniverseIcons(folds: ReadonlyMap<string, EnvironmentFoldRes
 		}),
 	);
 	return distinctPaths.size > 1;
+}
+
+/**
+ * Decide whether the environments of a fold map declare different owning
+ * groups. An environment without a `groupId` counts as a distinct value:
+ * hoisting one environment's group to root would fail the ownership check
+ * on every environment whose universe that group does not own.
+ *
+ * @param folds - Per-environment fold results.
+ * @returns `true` when at least two universe folds carry different groups.
+ */
+function hasDivergentGroupIds(folds: ReadonlyMap<string, EnvironmentFoldResult>): boolean {
+	const distinctGroups = new Set(
+		[...folds.values()].flatMap(({ universe }) => {
+			return universe === undefined ? [] : [universe.entry.groupId];
+		}),
+	);
+	return distinctGroups.size > 1;
 }

@@ -880,8 +880,7 @@ describe(migrateMantleState, () => {
 
 		// 11 fields per environment × 2 environments + 1 isFriendsOnly only
 		// in production (development uses the YAML null sentinel).
-		// Excluded: price and customSocialSlotsCount (null sentinel);
-		// experience.groupId (null in both environments).
+		// Excluded: price and customSocialSlotsCount (null sentinel).
 		expect(blocked).toHaveLength(23);
 		expect(result.data.summary.blockedCount).toBe(23);
 
@@ -938,7 +937,7 @@ describe(migrateMantleState, () => {
 		// parseState strips them to undefined before the fold runs.
 		expect(paths.filter((path) => path.endsWith(".customSocialSlotsCount"))).toStrictEqual([]);
 
-		// experience.groupId is also null in both environments.
+		// experience.groupId migrates to universe.groupId, never a blocked path.
 		expect(paths.filter((path) => path.endsWith(".groupId"))).toStrictEqual([]);
 	});
 });
