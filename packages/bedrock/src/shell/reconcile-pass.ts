@@ -4,6 +4,7 @@ import type { Except } from "type-fest";
 
 import type { DeferredCreate } from "../core/capacity-check.ts";
 import type { Operation } from "../core/operations.ts";
+import { resolvePlaceId } from "../core/resolve-roblox-id.ts";
 import type { ResourceCurrentState, ResourceRealDisplay } from "../core/resources.ts";
 import type {
 	BedrockState,
@@ -228,23 +229,54 @@ function settleNoops(
 	);
 }
 
+/**
+ * The State entry of a retired universe's root place, which the universe's
+ * retirement renamed and which leaves State with it.
+ *
+ * @param current - Current state of a resource whose management ended.
+ * @param priorResources - Resources saved before the pass.
+ * @returns The entry key of the root place, when `current` is a universe.
+ */
+function retiredRootPlaceKeys(
+	current: ResourceCurrentState,
+	priorResources: ReadonlyArray<ResourceCurrentState>,
+): ReadonlyArray<string> {
+	return priorResources
+		.filter((resource) => {
+			return (
+				current.kind === "universe" &&
+				resource.kind === "place" &&
+				resolvePlaceId(resource, resource) === current.outputs.rootPlaceId
+			);
+		})
+		.map((resource) => `place:${resource.key}`);
+}
+
 function droppedEntries(
 	ops: ReadonlyArray<Operation>,
-	applied: Result<ReadonlyArray<ResourceCurrentState>, AggregateApplyError>,
+	{
+		applied,
+		priorResources,
+	}: {
+		readonly applied: Result<ReadonlyArray<ResourceCurrentState>, AggregateApplyError>;
+		readonly priorResources: ReadonlyArray<ResourceCurrentState>;
+	},
 ): ReadonlySet<string> {
-	return new Set(
-		ops
-			.filter((op): op is Extract<Operation, { readonly type: "retire" | "untrack" }> => {
-				return (
-					op.type === "untrack" ||
-					(op.type === "retire" &&
-						(applied.success ? applied.data : applied.err.applied).some(
-							(entry) => entry.kind === op.current.kind && entry.key === op.key,
-						))
-				);
-			})
-			.map((op) => `${op.current.kind}:${op.key}`),
+	const ended = ops.filter(
+		(op): op is Extract<Operation, { readonly type: "retire" | "untrack" }> => {
+			return (
+				op.type === "untrack" ||
+				(op.type === "retire" &&
+					(applied.success ? applied.data : applied.err.applied).some(
+						(entry) => entry.kind === op.current.kind && entry.key === op.key,
+					))
+			);
+		},
 	);
+	return new Set([
+		...ended.map((op) => `${op.current.kind}:${op.key}`),
+		...ended.flatMap((op) => retiredRootPlaceKeys(op.current, priorResources)),
+	]);
 }
 
 function resolvePendingRebuild(
@@ -353,7 +385,7 @@ function finishedSnapshot(
 	return buildSnapshot({
 		applied,
 		codegenHash: inputs.codegenHash,
-		dropped: droppedEntries(inputs.ops, applied),
+		dropped: droppedEntries(inputs.ops, { applied, priorResources: inputs.priorResources }),
 		environment: inputs.environment,
 		pendingRebuild: resolvePendingRebuild(inputs.pendingRebuild, applied),
 		priorResources: settleNoops(inputs.ops, {

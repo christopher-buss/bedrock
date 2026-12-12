@@ -3,7 +3,9 @@ import type { RetiredInput } from "./flatten.ts";
 import { changedFieldsBetween } from "./kinds/dispatch.ts";
 import type { Operation } from "./operations.ts";
 import { rebindCurrent } from "./rebind-current.ts";
+import { resolvePlaceId } from "./resolve-roblox-id.ts";
 import type { ResourceCurrentState, ResourceDesiredState, ResourceKind } from "./resources.ts";
+import { isProvisionedUniverse } from "./retired-place.ts";
 import { UNIVERSE_REMOVAL_UNAVAILABLE } from "./retirement-refusals.ts";
 import type { OrphanPolicy } from "./schema.ts";
 
@@ -34,12 +36,12 @@ export function diffRebound(
 		const { movedFrom: _movedFrom, ...live } = entry;
 		return operationFor(live, currentByKey.get(compositeKey(entry)));
 	});
-	return [
+	return withoutRetiredRootPlace([
 		...declared,
 		...orphans.map((entry) => {
 			return operationFor({ key: entry.key, kind: entry.kind, retired: true }, entry);
 		}),
-	];
+	]);
 }
 
 /**
@@ -172,6 +174,32 @@ export function diff(
 	return diffRebound(desired, rebound.data);
 }
 
+/**
+ * Leave the root place of a retiring universe to the universe's retirement,
+ * which renames it; a place retirement would refuse a root place.
+ *
+ * @param ops - Operations of the stage.
+ * @returns The operations without a retirement of the retiring universe's
+ *   root place.
+ */
+function withoutRetiredRootPlace(ops: ReadonlyArray<Operation>): ReadonlyArray<Operation> {
+	const universe = ops
+		.map((op) => (op.type === "retire" ? op.current : undefined))
+		.find((current) => current?.kind === "universe");
+	if (universe?.kind !== "universe") {
+		return ops;
+	}
+
+	const { rootPlaceId } = universe.outputs;
+	return ops.filter((op) => {
+		return (
+			op.type !== "retire" ||
+			op.current.kind !== "place" ||
+			resolvePlaceId(op.current, op.current) !== rootPlaceId
+		);
+	});
+}
+
 function compositeKey(resource: { readonly key: string; readonly kind: ResourceKind }): string {
 	return `${resource.kind}:${resource.key}`;
 }
@@ -191,13 +219,17 @@ function operationFor(
 	current: ResourceCurrentState | undefined,
 ): Operation {
 	if ("retired" in desired) {
-		if (current?.kind === "universe" || isUniverse(desired)) {
+		if (current?.kind === "universe" ? !isProvisionedUniverse(current) : isUniverse(desired)) {
 			throw new Error(UNIVERSE_REMOVAL_UNAVAILABLE);
 		}
 
-		return current === undefined
-			? { key: desired.key, kind: desired.kind, type: "noop" }
-			: { key: desired.key, current, type: desired.retired === true ? "retire" : "untrack" };
+		if (current === undefined) {
+			return { key: desired.key, kind: desired.kind, type: "noop" };
+		}
+
+		return desired.retired === "untrack" && current.kind !== "universe"
+			? { key: desired.key, current, type: "untrack" }
+			: { key: desired.key, current, type: "retire" };
 	}
 
 	if (current === undefined) {

@@ -256,8 +256,11 @@ export interface UntrackOperation extends BaseOperation {
  * ```
  */
 export interface RetireOperation extends BaseOperation {
-	/** Last-known state identifying the live resource to retire. */
-	readonly current: ResourceCurrentState<Exclude<ResourceKind, "universe">>;
+	/**
+	 * Last-known state identifying the live resource to retire. A universe
+	 * appears here only when bedrock provisioned it (since unreleased).
+	 */
+	readonly current: ResourceCurrentState;
 	/** Discriminator tag for the Operation union. */
 	readonly type: "retire";
 }
