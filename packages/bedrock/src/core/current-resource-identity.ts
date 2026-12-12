@@ -1,4 +1,4 @@
-import { resolvePlaceId } from "./resolve-roblox-id.ts";
+import { savedPlaceId } from "./resolve-roblox-id.ts";
 import type { ResourceCurrentState, ResourceKind } from "./resources.ts";
 
 /**
@@ -23,7 +23,7 @@ export function currentResourceIdentity(
 		case "place": {
 			return {
 				name: current.displayName ?? current.key,
-				robloxId: resolvePlaceId(current, current),
+				robloxId: savedPlaceId(current),
 			};
 		}
 	}

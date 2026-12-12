@@ -1,8 +1,9 @@
 import type { HttpRequest } from "../../../client/types.ts";
 import { ValidationError } from "../../../errors/validation.ts";
+import { parsePositiveIntegerIds } from "../../../internal/utils/positive-integer-id.ts";
 import type { Result } from "../../../types.ts";
 import { matchesSignature, RBXL_SIGNATURE, RBXLX_SIGNATURE } from "./signatures.ts";
-import type { PublishParameters } from "./types.ts";
+import type { CreatePlaceParameters, PublishParameters } from "./types.ts";
 
 /**
  * Whether a publish call writes a live (`Published`) or draft (`Saved`)
@@ -45,6 +46,48 @@ export function buildPublishRequest(
 			headers: { "content-type": CONTENT_TYPE_BY_FORMAT[format] },
 			method: "POST",
 			url: `/universes/v1/${universeId}/places/${placeId}/versions?versionType=${versionType}`,
+		},
+		success: true,
+	};
+}
+
+/**
+ * Builds a `POST` request for the Open Cloud "create place" endpoint. The
+ * template place ID travels as a JSON integer, as the route's schema
+ * declares; it is left out of the body when the caller omits it.
+ *
+ * @param parameters - The receiving universe, the template place to copy,
+ *   and whether to copy its latest saved version.
+ * @returns A success result wrapping the request, or a
+ *   {@link ValidationError} when `templatePlaceId` is not a positive
+ *   integer ID.
+ */
+export function buildCreatePlaceRequest({
+	anyLatestVersion,
+	templatePlaceId,
+	universeId,
+}: CreatePlaceParameters): Result<HttpRequest, ValidationError> {
+	const template = parsePositiveIntegerIds(
+		templatePlaceId === undefined ? [] : [templatePlaceId],
+		{
+			code: "invalid_place_id",
+			field: "templatePlaceId",
+		},
+	);
+	if (!template.success) {
+		return template;
+	}
+
+	const [templateId] = template.data;
+	return {
+		data: {
+			body: {
+				...(anyLatestVersion === undefined ? {} : { anyLatestVersion }),
+				...(templateId === undefined ? {} : { templatePlaceId: templateId }),
+			},
+			headers: { "content-type": "application/json" },
+			method: "POST",
+			url: `/universes/v1/user/universes/${universeId}/places`,
 		},
 		success: true,
 	};

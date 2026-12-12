@@ -1,5 +1,5 @@
 import type { RobloxAssetId } from "../types/ids.ts";
-import type { PlaceOutputs, UniverseOutputs } from "./resources.ts";
+import type { PlaceOutputs, ResourceCurrentState, UniverseOutputs } from "./resources.ts";
 
 /**
  * Entry that may name a place ID: Desired state, config, or a saved place.
@@ -14,7 +14,7 @@ interface PlaceIdSource<T extends string> {
 /** Saved place whose Outputs may record the place ID Roblox assigned. */
 interface PlaceIdOutputs {
 	/** Outputs of the saved place. */
-	readonly outputs: PlaceOutputs & { readonly placeId?: RobloxAssetId };
+	readonly outputs: PlaceOutputs;
 }
 
 /**
@@ -89,4 +89,22 @@ export function resolveUniverseId<T extends string>(
 	current?: UniverseIdOutputs,
 ): ResolvedId<T> {
 	return desired?.universeId ?? current?.outputs.universeId;
+}
+
+/**
+ * Roblox ID of a place State tracks. State records one for every place: the
+ * ID the config names for an adopted place, the Output for a provisioned one.
+ *
+ * @param place - Current state of a place, from State or an apply.
+ * @returns The adopted ID, else the provisioned one.
+ * @throws {Error} When State records no ID, which only a damaged State file
+ *   can cause.
+ */
+export function savedPlaceId(place: ResourceCurrentState<"place">): RobloxAssetId {
+	const placeId = resolvePlaceId(place, place);
+	if (placeId === undefined) {
+		throw new Error(`State records no Roblox ID for place '${place.key}'`);
+	}
+
+	return placeId;
 }

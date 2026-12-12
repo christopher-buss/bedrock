@@ -1,5 +1,7 @@
 import type { OpenCloudError, Page, Result } from "@bedrock-rbx/ocale";
 import type {
+	CreatedPlace,
+	CreatePlaceParameters,
 	GetPlaceParameters,
 	ListPlacesParameters,
 	Place,
@@ -26,6 +28,17 @@ describe("place read API", () => {
 		>();
 		expectTypeOf<ReturnType<PlacesClient["list"]>>().toEqualTypeOf<
 			Promise<Result<Page<PlaceSummary>, OpenCloudError>>
+		>();
+	});
+
+	it("should take an optional template and return the new place ID", () => {
+		expectTypeOf<CreatePlaceParameters>().toEqualTypeOf<{
+			readonly anyLatestVersion?: boolean;
+			readonly templatePlaceId?: string;
+			readonly universeId: string;
+		}>();
+		expectTypeOf<ReturnType<PlacesClient["create"]>>().toEqualTypeOf<
+			Promise<Result<CreatedPlace, OpenCloudError>>
 		>();
 	});
 });

@@ -23,7 +23,7 @@ import {
 //  - The icon PATCH operation's `response` is the place without `icon`.
 //
 // `create-image-operation-failed-response.json` is hand-built from the
-// vendored `AssetsUploadApi.Operation` schema; no failure was captured.
+// vendored `Operation` schema; no failure was captured.
 
 describe(parseAssetResponse, () => {
 	it("should parse a captured plain GET of a place", ({ expect }) => {

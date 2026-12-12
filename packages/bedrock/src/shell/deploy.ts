@@ -248,6 +248,7 @@ export type DeployError = (
 	| BadgeQuotaExceededError
 	| IncompleteBadgeEntryError
 	| IncompletePassEntryError
+	// eslint-disable-next-line ts/no-deprecated -- kept in the public union until a breaking release removes it.
 	| IncompletePlaceEntryError
 	| IncompleteProductEntryError
 	| IncompleteUniverseEntryError

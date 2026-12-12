@@ -4,7 +4,7 @@
 
 **File:** `roblox-openapi.json`
 **Upstream:** <https://github.com/Roblox/creator-docs/blob/main/content/en-us/reference/cloud/openapi.json>
-**Pinned commit:** `47ec857d6a0805124d089d3a2f68d970ccbf70d0`
+**Pinned commit:** `06a91e64e134a0927703e2248da057b08030642d`
 **Format:** OpenAPI 3.0.4 (JSON)
 
 ### Refresh

@@ -3,7 +3,7 @@ import type { Result } from "@bedrock-rbx/ocale";
 import type { SocialLink } from "@bedrock-rbx/ocale/universes";
 
 import { ArkErrors, type, type Type } from "arktype";
-import type { Except, SetRequired } from "type-fest";
+import type { Except } from "type-fest";
 
 import { RESOURCE_KEY_PATTERN_SOURCE } from "../types/ids.ts";
 import type { ConfigError, ConfigValidationIssue } from "./config-error.ts";
@@ -330,7 +330,8 @@ export type DeveloperProductEntry = DeveloperProductEntryFields & ManagedPricing
  *
  * Every field is optional: an entry that omits `filePath` declares a
  * config-only place whose metadata bedrock manages without publishing any
- * file.
+ * file. An Environment whose overlay names no `placeId` provisions the
+ * place: the next deploy creates it from a template place.
  *
  * @since 0.1.0
  */
@@ -379,6 +380,15 @@ export interface PlaceEntry {
 	redacted?: boolean | RedactedPlaceOverride;
 	/** Maximum players per server; positive integer. */
 	serverSize?: number;
+	/**
+	 * Roblox ID of the place a provisioned place is copied from. The API key
+	 * owner must own it, or it must be public. Defaults to Roblox's public
+	 * Baseplate (`95206881`). Read only when bedrock creates the place;
+	 * changing it later has no effect.
+	 *
+	 * @since unreleased
+	 */
+	templatePlaceId?: string;
 }
 
 /**
@@ -389,9 +399,9 @@ export interface PlaceEntry {
  * and the optional metadata fields fall through from the root unless
  * overridden per-environment.
  *
- * `placeId` is user-supplied because Open Cloud cannot mint places; the
- * place must already exist in Roblox before Bedrock can publish versions
- * to it.
+ * A `placeId` adopts an existing Roblox place. Without one the place is
+ * provisioned: bedrock creates it from `templatePlaceId` and records the
+ * new ID in State.
  *
  * @since 0.1.0
  */
@@ -418,8 +428,11 @@ export interface ResolvedPlaceEntry {
 	 * @since 0.4.0
 	 */
 	movedFrom?: string;
-	/** Existing Roblox place ID. */
-	placeId: string;
+	/**
+	 * Existing Roblox place ID, or `undefined` for a place bedrock
+	 * provisions.
+	 */
+	placeId?: string | undefined;
 	/**
 	 * Resolved redaction setting after merging the per-environment overlay
 	 * onto the root entry. See {@link PlaceEntry.redacted} for the
@@ -428,6 +441,12 @@ export interface ResolvedPlaceEntry {
 	redacted?: boolean | RedactedPlaceOverride | undefined;
 	/** Maximum players per server; positive integer. */
 	serverSize?: number | undefined;
+	/**
+	 * Template place a provisioned place is copied from. See
+	 * {@link PlaceEntry.templatePlaceId}.
+	 * @since unreleased
+	 */
+	templatePlaceId?: string | undefined;
 }
 
 /**
@@ -648,8 +667,9 @@ export type ResourceEntry<T> = (RetiredEntry & { [Field in keyof T]?: never }) |
  * derive their field shapes from the matching root entry types so adding
  * a field to a base entry surfaces on the overlay automatically.
  *
- * `placeId` stays required when the matching `places` overlay is present
- * because each environment targets its own Roblox place. `universeId` is
+ * `placeId` on a `places` overlay adopts that environment's own Roblox
+ * place; an overlay without it, or no overlay, provisions the place in
+ * that environment. `universeId` is
  * optional on the `universe` overlay because authors may declare it
  * either at the root (root-authoritative) or per environment, but never
  * both: the schema enforces this XOR at validation time, attributing the
@@ -710,13 +730,13 @@ export interface EnvironmentEntry {
 	 */
 	paymentSource?: "user" | undefined;
 	/**
-	 * Per-environment places overlay. `placeId` is required on every
-	 * declared entry; `filePath` is optional and falls through to the
-	 * matching root `places` entry when omitted.
+	 * Per-environment places overlay. `placeId` adopts an existing place;
+	 * omit it to provision the place in this environment. Other fields
+	 * fall through to the matching root `places` entry when omitted.
 	 */
 	places?: Record<
 		string,
-		ResourceEntry<Overlay<Except<PlaceEntry, "movedFrom"> & { placeId: string }, "placeId">>
+		ResourceEntry<Partial<Except<PlaceEntry, "movedFrom"> & { placeId: string }>>
 	>;
 	/**
 	 * Per-environment developer-product overlay. Every field is optional;
@@ -1055,10 +1075,9 @@ export type Config = ConfigEnvironmentUniverseId | ConfigRootUniverseId;
 /**
  * Project config after `selectEnvironment` has merged a single
  * environment's overlays onto the root. The shape mirrors `Config`
- * except `places` carries `ResolvedPlaceEntry` (`placeId` present, with
- * `filePath` present only for a file-backed place), since the resolver
- * fails before this point if an entry is missing its
- * environment-supplied `placeId`. Downstream consumers
+ * except `places` carries `ResolvedPlaceEntry` (`placeId` present for an
+ * adopted place and absent for a provisioned one, with `filePath` present
+ * only for a file-backed place). Downstream consumers
  * (`flattenConfig`, `buildDefaultRegistry`, the deploy pipeline) accept
  * this shape rather than `Config` so the post-merge invariant is visible
  * in the type system.
@@ -1106,7 +1125,7 @@ export interface ResolvedConfig extends Pick<
 	passes?: Record<string, ResourceEntry<ResolvedGamePassEntry>>;
 	/**
 	 * Keyed-map collection of resolved place entries; `placeId` is present
-	 * on every entry, `filePath` only on the file-backed ones.
+	 * on the adopted ones, `filePath` only on the file-backed ones.
 	 */
 	places?: Record<string, ResourceEntry<ResolvedPlaceEntry>>;
 	/** Keyed-map collection of resolved developer-product entries. */
@@ -1245,18 +1264,6 @@ interface ImportFields {
 	 */
 	importId?: string;
 }
-
-/**
- * Overlay shape used by per-environment entries: every field of `T`
- * becomes optional, except `RequiredKey`, which stays required so the
- * overlay still re-asserts the identity-bearing field of its target
- * resource.
- *
- * @template T - Base entry type whose field shapes the overlay derives from.
- * @template RequiredKey - Identity-bearing key on `T` that the overlay must
- * still declare (for example `"placeId"` or `"universeId"`).
- */
-type Overlay<T, RequiredKey extends keyof T> = SetRequired<Partial<T>, RequiredKey>;
 
 /**
  * Fields shared by every {@link Config} variant. The discriminated
@@ -1623,6 +1630,7 @@ const placeEntry = type({
 	"movedFrom?": type("string").matching(new RegExp(RESOURCE_KEY_PATTERN_SOURCE)),
 	[REDACTED_KEY]: placeRedacted,
 	"serverSize?": POSITIVE_INTEGER,
+	"templatePlaceId?": ROBLOX_ID_DIGITS,
 }).onUndeclaredKey("reject");
 
 const placesCollection = type({
@@ -1825,10 +1833,9 @@ const codegenConfig: Type<CodegenConfig> = type({
 	"typeDeclarations?": OPTIONAL_BOOLEAN,
 }).onUndeclaredKey("reject");
 
-// Overlay schemas mirror the base entry schemas but with every field
-// optional, except the identity-bearing key (`placeId`, `universeId`)
-// which stays required. Game passes have no user-supplied identity, so
-// the overlay is fully partial.
+// Overlay schemas mirror the base entry schemas with every field optional.
+// A places overlay without `placeId` provisions the place; the universe
+// identity rule is checked separately.
 const gamePassOverlay = type({
 	"description?": TEXT_NOT_NONE,
 	"icon?": iconMap,
@@ -1879,9 +1886,10 @@ const placeOverlay = type({
 	"description?": TEXT_NOT_NONE,
 	"displayName?": TEXT_NOT_NONE,
 	"filePath?": "string",
-	"placeId": ROBLOX_ID_DIGITS,
+	"placeId?": ROBLOX_ID_DIGITS,
 	[REDACTED_KEY]: placeRedacted,
 	"serverSize?": POSITIVE_INTEGER,
+	"templatePlaceId?": ROBLOX_ID_DIGITS,
 }).onUndeclaredKey("reject");
 
 const placesOverlayCollection = type({

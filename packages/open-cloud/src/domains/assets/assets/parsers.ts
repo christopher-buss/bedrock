@@ -74,7 +74,7 @@ export function parseAssetIconResponse({
 }
 
 /**
- * Parses an `AssetsUploadApi.Operation` body. The `response` is left
+ * Parses an `Operation` body. The `response` is left
  * unparsed: each caller reads only what it needs from it.
  *
  * @param response - The full response from the Assets API.

@@ -115,6 +115,10 @@ function placeRetirementRefusal(
 	},
 ): string | undefined {
 	const placeId = resolvePlaceId(place, place);
+	if (placeId === undefined) {
+		return undefined;
+	}
+
 	if (rootPlaceId === placeId) {
 		return rootPlaceRetirementRefusal(place.key, placeId);
 	}
@@ -272,10 +276,15 @@ function implicitPlaceSource(
 		return { data: undefined, success: true };
 	}
 
+	const placeId = resolvePlaceId(entry);
+	if (placeId === undefined) {
+		return { data: undefined, success: true };
+	}
+
 	const source = current.find((resource) => {
 		return (
 			resource.kind === "place" &&
-			resolvePlaceId(resource, resource) === resolvePlaceId(entry) &&
+			resolvePlaceId(resource, resource) === placeId &&
 			declarations.every(
 				(desired) => desired.kind !== "place" || desired.key !== resource.key,
 			)

@@ -1,12 +1,17 @@
+import type { RobloxAssetId } from "../types/ids.ts";
 import type { PlaceDesiredInput, ResourceDesiredInput } from "./flatten.ts";
 import type { ResourceLiveState } from "./live-state.ts";
 import { resolvePlaceId } from "./resolve-roblox-id.ts";
 import type { PlaceDesiredState, ResourceCurrentState } from "./resources.ts";
 
+/** Desired state of a place the config adopts by its `placeId`. */
+type AdoptablePlace = PlaceDesiredState & { readonly placeId: RobloxAssetId };
+
 /**
  * Config-only places that no saved Current state tracks yet, by Key or by
  * place ID. A place is adopted by its `placeId`, so its first deploy reads
- * it instead of creating it.
+ * it instead of creating it. A place without a `placeId` is provisioned
+ * instead, so it is never adoptable.
  *
  * @param inputs - Flattened config of the Environment.
  * @param resources - Saved Current state of the Environment.
@@ -15,20 +20,21 @@ import type { PlaceDesiredState, ResourceCurrentState } from "./resources.ts";
 export function adoptablePlaces(
 	inputs: ReadonlyArray<ResourceDesiredInput>,
 	resources: ReadonlyArray<ResourceCurrentState>,
-): ReadonlyArray<PlaceDesiredState> {
+): ReadonlyArray<AdoptablePlace> {
 	const saved = resources.filter((resource): resource is ResourceCurrentState<"place"> => {
 		return resource.kind === "place";
 	});
 	const keys = new Set<string>(saved.map(({ key }) => key));
-	const placeIds = new Set<string>(saved.map((place) => resolvePlaceId(place, place)));
+	const placeIds = new Set(saved.map((place) => resolvePlaceId(place, place)));
 	return inputs
-		.filter((input): input is PlaceDesiredInput => {
+		.filter((input): input is PlaceDesiredInput & { readonly placeId: RobloxAssetId } => {
 			return (
 				input.kind === "place" &&
 				!("retired" in input) &&
 				input.filePath === undefined &&
+				input.placeId !== undefined &&
 				!keys.has(input.key) &&
-				!placeIds.has(resolvePlaceId(input))
+				!placeIds.has(input.placeId)
 			);
 		})
 		.map(({ key, description, displayName, placeId, serverSize }) => {
