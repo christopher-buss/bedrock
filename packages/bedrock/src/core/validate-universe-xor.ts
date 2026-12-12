@@ -18,8 +18,10 @@ interface UniverseIdIssue {
 }
 
 /**
- * Walk the loose authored-shape and surface every place the
- * universeId-XOR-between-root-and-env rule is violated. Pure: returns
+ * Walk the loose authored-shape and surface every environment overlay that
+ * redeclares a `universeId` the root universe block already declares. An
+ * environment whose universe names no `universeId` at all is provisioned;
+ * `collectStartPlaceIssues` checks it. Pure: returns
  * the issue list; the caller hands it to arktype's `ctx.reject` so each
  * one lands at the offending config path. The schema's runtime narrow
  * uses this to enforce the rule at validation time before the validated
@@ -32,56 +34,21 @@ export function collectUniverseIdIssues(
 	value: LooseConfigForValidation,
 ): ReadonlyArray<UniverseIdIssue> {
 	const rootUniverseId = value.universe?.universeId;
-	const hasRootUniverseBlock = value.universe !== undefined;
-	const environmentEntries = Object.entries(value.environments);
-	const hasEnvironmentUniverseId = environmentEntries.some(
-		([, environment]) => environment.universe?.universeId !== undefined,
-	);
+	if (rootUniverseId === undefined) {
+		return [];
+	}
 
-	const environmentIssues = collectEnvironmentIssues(rootUniverseId, environmentEntries);
-	const rootIssues =
-		hasRootUniverseBlock && rootUniverseId === undefined && !hasEnvironmentUniverseId
-			? [
-					{
-						message:
-							"universeId must be declared on the root universe block, or on every environment that declares its own universe overlay.",
-						path: ["universe", "universeId"],
-					},
-				]
-			: [];
-
-	return [...environmentIssues, ...rootIssues];
-}
-
-function collectEnvironmentIssues(
-	rootUniverseId: string | undefined,
-	environmentEntries: ReadonlyArray<readonly [string, EnvironmentEntry]>,
-): ReadonlyArray<UniverseIdIssue> {
-	return environmentEntries.flatMap(([environmentName, environment]) => {
-		if (environment.universe === undefined) {
+	return Object.entries(value.environments).flatMap(([environmentName, environment]) => {
+		if (environment.universe?.universeId === undefined) {
 			return [];
 		}
 
-		if (rootUniverseId !== undefined && environment.universe.universeId !== undefined) {
-			return [
-				{
-					message:
-						"universeId is declared at the root universe block; remove it from this environment overlay (root is authoritative) or remove it from the root and declare it on every environment.",
-					path: ["environments", environmentName, "universe", "universeId"],
-				},
-			];
-		}
-
-		if (rootUniverseId === undefined && environment.universe.universeId === undefined) {
-			return [
-				{
-					message:
-						"universeId must be declared on this environment overlay because the root universe block does not provide one.",
-					path: ["environments", environmentName, "universe", "universeId"],
-				},
-			];
-		}
-
-		return [];
+		return [
+			{
+				message:
+					"universeId is declared at the root universe block; remove it from this environment overlay (root is authoritative) or remove it from the root and declare it on every environment.",
+				path: ["environments", environmentName, "universe", "universeId"],
+			},
+		];
 	});
 }

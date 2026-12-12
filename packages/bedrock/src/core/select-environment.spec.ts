@@ -421,10 +421,10 @@ describe(selectEnvironment, () => {
 		expect(result.data.places!["start-place"]!.filePath).toBe("places/start.rbxl");
 	});
 
-	it("should return Err(incompleteUniverseEntry) when neither root nor env overlay supplies universeId", ({
+	it("should resolve a universe without universeId when neither root nor env overlay supplies one", ({
 		expect,
 	}) => {
-		expect.assertions(3);
+		expect.assertions(1);
 
 		const config: Config = {
 			environments: { production: { universe: { voiceChatEnabled: true } } },
@@ -433,12 +433,9 @@ describe(selectEnvironment, () => {
 
 		const result = selectEnvironment(config, "production");
 
-		assert(!result.success);
-		assert(result.err.kind === "incompleteUniverseEntry");
+		assert(result.success);
 
-		expect(result.err.kind).toBe("incompleteUniverseEntry");
-		expect(result.err.missingField).toBe("universeId");
-		expect(result.err.environment).toBe("production");
+		expect(result.data.universe).toStrictEqual({ voiceChatEnabled: true });
 	});
 
 	it("should prefix universe.displayName with the default template when an environment declares a label", ({

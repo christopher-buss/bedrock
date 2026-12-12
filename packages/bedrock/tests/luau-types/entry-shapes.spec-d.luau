@@ -18,6 +18,7 @@ t.describe("Resource entry shapes", function()
 			mobileEnabled: boolean?,
 			privateServerPriceRobux: (number | "$none")?,
 			robloxGroupSocialLink: (SocialLink | "$none")?,
+			startPlace: string?,
 			tabletEnabled: boolean?,
 			twitchSocialLink: (SocialLink | "$none")?,
 			twitterSocialLink: (SocialLink | "$none")?,

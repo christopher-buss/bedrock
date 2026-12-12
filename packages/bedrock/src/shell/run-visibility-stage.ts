@@ -2,7 +2,7 @@ import { OpenCloudError, type Result } from "@bedrock-rbx/ocale";
 
 import { flattenConfig } from "../core/flatten.ts";
 import { needsArtifact } from "../core/needs-artifact.ts";
-import { resolveUniverseId } from "../core/resolve-roblox-id.ts";
+import { requireUniverseId } from "../core/resolve-roblox-id.ts";
 import type { ResourceCurrentState } from "../core/resources.ts";
 import type { ResolvedConfig } from "../core/schema.ts";
 import type { BedrockState, StateError, StateRecord, StateVersion } from "../core/state.ts";
@@ -80,7 +80,7 @@ export async function runVisibilityStageAsync(inputs: Inputs): Promise<Reconcile
 	const context = createContext(inputs, {
 		record: loaded.data,
 		target: universe.visibility,
-		universeId: resolveUniverseId(universe),
+		universeId: requireUniverseId(universe),
 	});
 	const prerequisite = await prepareStageAsync(context);
 	if (prerequisite !== undefined) {

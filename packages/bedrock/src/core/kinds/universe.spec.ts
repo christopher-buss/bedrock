@@ -120,6 +120,26 @@ describe("universeKind", () => {
 				voiceChatEnabled: true,
 			});
 		});
+
+		it("should leave universeId absent for a universe bedrock provisions", async ({
+			expect,
+		}) => {
+			expect.assertions(1);
+
+			const result = await universeKind.normalize(
+				{
+					...BlankFlags,
+					key: UNIVERSE_SINGLETON_KEY,
+					kind: "universe",
+					voiceChatEnabled: undefined,
+				},
+				NORMALIZE_IO_NEVER,
+			);
+
+			assert(result.success);
+
+			expect(result.data).not.toHaveProperty("universeId");
+		});
 	});
 
 	describe("fieldsEqual", () => {

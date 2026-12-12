@@ -1,6 +1,6 @@
 import type { Result } from "@bedrock-rbx/ocale";
 
-import { resolveUniverseId } from "../core/resolve-roblox-id.ts";
+import { requireUniverseId } from "../core/resolve-roblox-id.ts";
 import type { ResolvedConfig } from "../core/schema.ts";
 import { contestedStartPlaceFields, yieldStartPlaceFields } from "../core/start-place-yield.ts";
 import type { StartPlaceFieldSkippedEvent } from "../ports/progress-port.ts";
@@ -40,7 +40,7 @@ export async function yieldStartPlaceAsync({
 		return { data: { config, skipped: [] }, success: true };
 	}
 
-	const live = await driver?.read?.(asRobloxAssetId(resolveUniverseId(universe)));
+	const live = await driver?.read?.(asRobloxAssetId(requireUniverseId(universe)));
 	if (live?.success === false) {
 		return {
 			err: { cause: live.err, kind: "liveCheckFailed", resourceKind: "universe" },
