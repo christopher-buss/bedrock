@@ -1,6 +1,7 @@
 import { HAS_LUTE } from "@bedrock-rbx/testing/lute";
 
 import { type } from "arktype";
+import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, normalize } from "node:path";
@@ -16,6 +17,8 @@ import { loadConfig, loadConfigWith, loadProjectAsync } from "./load-config.ts";
 // via the workspace root's node_modules, regardless of pnpm's hoist decisions.
 // node_modules/.cache is the conventional location for tool ephemera and is
 // already gitignored.
+const LOAD_CONFIG_ENTRY = fileURLToPath(new URL("load-config.ts", import.meta.url));
+
 const WORKSPACE_TEMP_ROOT = join(
 	dirname(dirname(dirname(fileURLToPath(import.meta.url)))),
 	"node_modules",
@@ -43,6 +46,13 @@ function createTemporaryDirectory(onTestFinished: TestContext["onTestFinished"])
 	return directory;
 }
 
+/**
+ * Writes a config fixture that c12 loads through Node, outside Vite. Keep it
+ * free of runtime workspace imports such as `@bedrock-rbx/core`: the native
+ * copy of the workspace source corrupts the merged coverage.
+ * @param directory - Folder to write `bedrock.config.ts` into.
+ * @param lines - Source lines of the fixture.
+ */
 function writeFixtureConfig(directory: string, lines: ReadonlyArray<string>): void {
 	writeFileSync(join(directory, "bedrock.config.ts"), lines.join("\n"));
 }
@@ -107,11 +117,14 @@ describe(loadConfig, () => {
 		);
 	});
 
+	// The only fixture that imports @bedrock-rbx/core. It runs in a child
+	// process: an in-process native import would load the core and ocale
+	// source outside Vite and corrupt the merged coverage.
 	it("should load a TypeScript config file declared with defineConfig", async ({
 		expect,
 		onTestFinished,
 	}) => {
-		expect.assertions(1);
+		expect.assertions(2);
 
 		const cwd = createTemporaryDirectory(onTestFinished);
 
@@ -130,14 +143,20 @@ describe(loadConfig, () => {
 			"});",
 		]);
 
-		const result = await loadConfig({ cwd });
+		const script = [
+			`const { loadConfig } = await import(${JSON.stringify(LOAD_CONFIG_ENTRY)});`,
+			`const result = await loadConfig({ cwd: ${JSON.stringify(cwd)} });`,
+			"console.log(result.success ? result.data.passes['vip-pass'].name : JSON.stringify(result));",
+		].join("\n");
+		const child = spawnSync("bun", ["--conditions", "source", "-e", script], {
+			encoding: "utf8",
+		});
 
-		assert(result.success, JSON.stringify(result));
-
-		expect(result.data.passes!["vip-pass"]!.name).toBe("VIP Pass");
+		expect(child.stdout.trim()).toBe("VIP Pass");
+		expect(child.status).toBe(0);
 	});
 
-	it("should load a TypeScript config declared with a synchronous defineConfig function", async ({
+	it("should load a TypeScript config exported as a synchronous function", async ({
 		expect,
 		onTestFinished,
 	}) => {
@@ -145,8 +164,7 @@ describe(loadConfig, () => {
 
 		const cwd = createTemporaryDirectory(onTestFinished);
 		writeFixtureConfig(cwd, [
-			"import { defineConfig } from '@bedrock-rbx/core';",
-			"export default defineConfig(() => ({",
+			"export default (() => ({",
 			"  environments: { production: {} },",
 			"  passes: {",
 			"    'vip-pass': {",
@@ -166,7 +184,7 @@ describe(loadConfig, () => {
 		expect(result.data.passes!["vip-pass"]!.name).toBe("VIP Pass");
 	});
 
-	it("should load a TypeScript config declared with an asynchronous defineConfig function", async ({
+	it("should load a TypeScript config exported as an asynchronous function", async ({
 		expect,
 		onTestFinished,
 	}) => {
@@ -174,8 +192,7 @@ describe(loadConfig, () => {
 
 		const cwd = createTemporaryDirectory(onTestFinished);
 		writeFixtureConfig(cwd, [
-			"import { defineConfig } from '@bedrock-rbx/core';",
-			"export default defineConfig(async () => ({",
+			"export default (async () => ({",
 			"  environments: { production: {} },",
 			"  passes: {",
 			"    'vip-pass': {",
@@ -204,8 +221,7 @@ describe(loadConfig, () => {
 		const cwd = createTemporaryDirectory(onTestFinished);
 
 		writeFixtureConfig(cwd, [
-			"import { defineConfig } from '@bedrock-rbx/core';",
-			"export default defineConfig(() => {",
+			"export default (() => {",
 			"  throw new Error('sync boom');",
 			"});",
 		]);
@@ -228,8 +244,7 @@ describe(loadConfig, () => {
 
 		const cwd = createTemporaryDirectory(onTestFinished);
 		writeFixtureConfig(cwd, [
-			"import { defineConfig } from '@bedrock-rbx/core';",
-			"export default defineConfig(() => {",
+			"export default (() => {",
 			"  throw new Error('outer boom', { cause: new Error('inner cause') });",
 			"});",
 		]);
@@ -251,8 +266,7 @@ describe(loadConfig, () => {
 
 		const cwd = createTemporaryDirectory(onTestFinished);
 		writeFixtureConfig(cwd, [
-			"import { defineConfig } from '@bedrock-rbx/core';",
-			"export default defineConfig(async () => {",
+			"export default (async () => {",
 			"  throw new Error('async boom');",
 			"});",
 		]);
@@ -274,12 +288,7 @@ describe(loadConfig, () => {
 		expect.assertions(2);
 
 		const cwd = createTemporaryDirectory(onTestFinished);
-		writeFixtureConfig(cwd, [
-			"import { defineConfig } from '@bedrock-rbx/core';",
-			"export default defineConfig(() => {",
-			"  throw 'bare string boom';",
-			"});",
-		]);
+		writeFixtureConfig(cwd, ["export default (() => {", "  throw 'bare string boom';", "});"]);
 
 		const result = await loadConfig({ cwd });
 
@@ -345,10 +354,7 @@ describe(loadConfig, () => {
 		const cwd = createTemporaryDirectory(onTestFinished);
 		writeFileSync(
 			join(cwd, "bedrock.staging.config.ts"),
-			[
-				"import { defineConfig } from '@bedrock-rbx/core';",
-				"export default defineConfig({ passes: {} });",
-			].join("\n"),
+			["export default ({ passes: {} });"].join("\n"),
 		);
 
 		const result = await loadConfig({ configFile: "bedrock.staging.config", cwd });
@@ -368,8 +374,7 @@ describe(loadConfig, () => {
 		writeFileSync(
 			absolutePath,
 			[
-				"import { defineConfig } from '@bedrock-rbx/core';",
-				"export default defineConfig({",
+				"export default ({",
 				"  environments: { production: {} },",
 				"  passes: {",
 				"    'absolute-pass': {",
@@ -898,8 +903,7 @@ describe(loadConfig, () => {
 		writeFileSync(
 			join(bedrockDirectory, "bedrock.config.ts"),
 			[
-				"import { defineConfig } from '@bedrock-rbx/core';",
-				"export default defineConfig({",
+				"export default ({",
 				"  environments: { production: {} },",
 				"  passes: {",
 				"    'vip-pass': {",
