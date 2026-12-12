@@ -53,6 +53,10 @@ export default defineConfig({
 							link: "/bedrock/guide/remove-or-rename-resources",
 							text: "Remove or Rename Resources",
 						},
+						{
+							link: "/bedrock/guide/provision-universes-and-places",
+							text: "Provision Universes and Places",
+						},
 						{ link: "/bedrock/guide/plugins", text: "Plugins" },
 						{ link: "/bedrock/guide/state-s3", text: "S3 State Backend" },
 					],

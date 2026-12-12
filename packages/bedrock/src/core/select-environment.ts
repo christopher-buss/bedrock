@@ -49,8 +49,8 @@ export interface UnknownEnvironmentError {
 /**
  * Failure surfaced when a merged place entry is missing `placeId`: a root
  * place declared without a matching per-environment overlay to supply it.
- * Open Cloud cannot mint places, so the ID is the one field no layer can
- * default. Surfacing it at the resolution boundary attributes the missing
+ * Before places could be provisioned, the ID was the one field no layer
+ * could default. Surfacing it at the resolution boundary attributes the missing
  * field to the offending entry's key instead of letting the deploy fail
  * later against a place it cannot address. `filePath` is not required: an
  * entry without one is a config-only place.

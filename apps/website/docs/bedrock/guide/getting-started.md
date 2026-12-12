@@ -112,10 +112,14 @@ What each block declares:
   `filePath` to the `.rbxl`/`.rbxlx` file, plus `displayName`, `description`,
   and `serverSize`. All four are optional. The Roblox `placeId` is _not_ here —
   it is environment-specific. Omit `filePath` to manage a place's configuration
-  without uploading it (see below).
+  without uploading it (see below). An environment that gives a place no
+  `placeId` provisions it (see
+  [Provision Universes and Places](/bedrock/guide/provision-universes-and-places)).
 - **`universe`** — the managed universe settings. `universeId` is a string of
-  digits for an existing universe (Open Cloud cannot mint universes). Other
-  managed fields include `visibility`, `voiceChatEnabled`, `displayName`,
+  digits for an existing universe. Omit it, and name the root place's entry in
+  `startPlace`, to have bedrock create the universe (experimental; see
+  [Provision Universes and Places](/bedrock/guide/provision-universes-and-places)).
+  Other managed fields include `visibility`, `voiceChatEnabled`, `displayName`,
   per-device join toggles (`consoleEnabled`, `mobileEnabled`, …), social links,
   and `privateServerPriceRobux`. Anything you omit stays unmanaged. Write
   `$none` on `privateServerPriceRobux` to turn private servers off, or on a
@@ -135,7 +139,8 @@ What each block declares:
 Declare `universeId` **either** on the root `universe` block (one universe for
 every environment) **or** on each `environments[name].universe` overlay (a
 distinct universe per environment) — never both. The schema rejects a config
-that sets it in both places.
+that sets it in both places. An environment with no `universeId` provisions its
+own universe.
 
 :::
 

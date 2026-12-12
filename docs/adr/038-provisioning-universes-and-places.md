@@ -123,3 +123,20 @@ Where the new `universeId` reaches dependent drivers:
   universe route rejects a root place as template.
 - If Roblox changes or removes the `EXPERIMENTAL` routes, provisioned entries
   fail at create. Adopted entries are unaffected.
+
+## Amendment: 2026-12-12, e2e probe results
+
+Probes in `apps/e2e/tests/probes/provision-create-routes.spec.ts`, run with a
+user-owned key that has both scopes:
+
+- The universe route rejects a place the key owner owns as template, root place
+  or not, with `400` "Invalid template place.". The root place was not the
+  cause. Roblox's Baseplate is accepted. The place route accepts the same owned
+  places. A provisioned universe's `startPlace` therefore keeps the Baseplate
+  template and publishes its own content with `filePath`; the user docs say so.
+- `{}` still gets `400` on both routes and creates nothing.
+
+Still open, because no key of that kind was available: the reply a key without
+the scopes gets for `{}` (the probes assert the `403` the key check relies on),
+and the owner of a universe a group-owned key creates with no `groupId`. Both
+probes skip until their keys are set.

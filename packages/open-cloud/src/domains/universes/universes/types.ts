@@ -15,10 +15,12 @@ export interface CreateUniverseParameters {
 	 */
 	readonly isPublish?: boolean;
 	/**
-	 * Stringified ID of the place to copy into the new root place. The key
-	 * owner must own it, or it must be public, such as Roblox's Baseplate
-	 * (`95206881`). Roblox answers HTTP 400 when it is absent, which is how a
-	 * caller can check a key's scope without creating a universe.
+	 * Stringified ID of the place to copy into the new root place, such as
+	 * Roblox's Baseplate (`95206881`). Unlike the place create, this route
+	 * rejects a place the key owner owns, root place or not, with HTTP 400
+	 * "Invalid template place.". Roblox also answers HTTP 400 when it is
+	 * absent, which is how a caller can check a key's scope without creating
+	 * a universe.
 	 */
 	readonly templatePlaceId?: string;
 }
