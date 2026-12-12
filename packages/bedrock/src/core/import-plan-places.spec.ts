@@ -283,7 +283,9 @@ describe("planImport places", () => {
 		]);
 	});
 
-	it("should refuse a place left unlinked in another Environment", ({ expect }) => {
+	it("should import a place left unlinked in another Environment, which a deploy there provisions", ({
+		expect,
+	}) => {
 		expect.assertions(1);
 
 		const plan = planImport({
@@ -295,17 +297,12 @@ describe("planImport places", () => {
 		});
 
 		expect(plan).toMatchObject({
-			edits: [],
-			links: [{ environment: "staging", linked: undefined, suggested: "21" }],
-			refused: [
-				{
-					kind: "place",
-					message:
-						'place 11 "Lobby" needs a link in "staging": a place entry needs a placeId in every Environment.',
-					reason: "placeNotLinked",
-					robloxId: "11",
-				},
+			edits: [
+				{ key: "lobby", collection: "places", kind: "addEntry" },
+				{ key: "lobby", environment: "production", kind: "declarePlaceId", placeId: "11" },
 			],
+			links: [{ environment: "staging", linked: undefined, suggested: "21" }],
+			refused: [],
 		});
 	});
 

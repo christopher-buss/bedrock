@@ -28,6 +28,8 @@ function unidentifiedPlace(key: string): ResourceCurrentState<"place"> {
 	return place;
 }
 
+const SAVED_PLACE_ID = placeCurrent().placeId;
+
 describe(rebindCurrent, () => {
 	it("should not rebind a saved place without an ID to a new place entry without one", ({
 		expect,
@@ -65,7 +67,7 @@ describe(rebindCurrent, () => {
 
 		const resources = rebound(
 			[
-				{ key: PLACE_KEY, icon: undefined, kind: "place" },
+				{ key: PLACE_KEY, icon: undefined, kind: "place", placeId: SAVED_PLACE_ID },
 				{ key: UNIVERSE_KEY, icon: undefined, kind: "universe" },
 			],
 			[placeCurrent(), universeCurrent()],
@@ -80,17 +82,26 @@ describe(rebindCurrent, () => {
 	it.for([
 		{
 			name: "declares no icon",
-			declarations: [{ key: PLACE_KEY, kind: "place" }],
+			declarations: [{ key: PLACE_KEY, kind: "place", placeId: SAVED_PLACE_ID }],
 			saved: placeCurrent(),
 		},
 		{
 			name: "declares an icon file",
-			declarations: [{ key: PLACE_KEY, icon: { "en-us": "icon.png" }, kind: "place" }],
+			declarations: [
+				{
+					key: PLACE_KEY,
+					icon: { "en-us": "icon.png" },
+					kind: "place",
+					placeId: SAVED_PLACE_ID,
+				},
+			],
 			saved: placeCurrent(),
 		},
 		{
 			name: "already records an icon",
-			declarations: [{ key: PLACE_KEY, icon: undefined, kind: "place" }],
+			declarations: [
+				{ key: PLACE_KEY, icon: undefined, kind: "place", placeId: SAVED_PLACE_ID },
+			],
 			saved: placeCurrent({ icon: { "en-us": "icon.png" } }),
 		},
 		{
@@ -103,7 +114,7 @@ describe(rebindCurrent, () => {
 			declarations: [
 				{ key: PLACE_KEY, icon: undefined, kind: "universe" },
 				{ key: asResourceKey("lobby"), icon: undefined, kind: "place" },
-				{ key: PLACE_KEY, kind: "place" },
+				{ key: PLACE_KEY, kind: "place", placeId: SAVED_PLACE_ID },
 			],
 			saved: placeCurrent(),
 		},

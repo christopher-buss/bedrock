@@ -1,4 +1,5 @@
 import {
+	asResourceKey,
 	asRobloxAssetId,
 	buildDesired,
 	createPlaceDriver,
@@ -17,11 +18,13 @@ import {
 } from "@bedrock-rbx/ocale/testing";
 import { UniversesClient } from "@bedrock-rbx/ocale/universes";
 
-import { assert, describe, it } from "vitest";
+import { assert, describe, it, vi } from "vitest";
 
 import { none } from "#src/core/none";
 import type { Config } from "#src/core/schema";
+import type { BedrockState } from "#src/core/state";
 import { mockIconUpdate, requestLines } from "#tests/helpers/asset-icon";
+import { placeCurrent } from "#tests/helpers/resources";
 import { fakeStateStore } from "#tests/helpers/state-store";
 
 const UNIVERSE_ID = "123";
@@ -32,6 +35,13 @@ const RBXL_BYTES = new Uint8Array([
 const CREATE_URL = `POST /universes/v1/user/universes/${UNIVERSE_ID}/places`;
 const PUBLISH_URL = `POST /universes/v1/${UNIVERSE_ID}/places/${NEW_PLACE_ID}/versions?versionType=Published`;
 const PATCH_URL = `PATCH /cloud/v2/universes/${UNIVERSE_ID}/places/${NEW_PLACE_ID}?updateMask=displayName,description,serverSize`;
+const SENT_AT = "2026-12-12T10:00:00.000Z";
+const MARKER = {
+	key: asResourceKey("lobby"),
+	name: "lobby",
+	kind: "place",
+	sentAt: SENT_AT,
+} as const;
 
 const trap = {
 	create() {
@@ -220,10 +230,474 @@ describe("provisioning a config-only place", () => {
 		expect(http.pendingMocks).toBe(0);
 	});
 
-	it("should stop without touching the place when Roblox refuses the create", async ({
+	it("should write the new placeId to State right after the create, before the metadata update", async ({
 		expect,
 	}) => {
 		expect.assertions(2);
+
+		const http = keyCheckPassing()
+			.mockResponse({ body: { placeId: Number(NEW_PLACE_ID) }, status: 200 })
+			.mockResponse({ body: validPlaceBody(), status: 200 });
+		const store = fakeStateStore();
+		const firstWrite: Array<{ readonly requests: number; readonly state: BedrockState }> = [];
+
+		const result = await deploy({
+			config: lobbyConfig(),
+			environment: "production",
+			live: false,
+			readFile: async () => new Uint8Array(),
+			registry: registryFor(http),
+			statePort: {
+				...store.port,
+				write: async (state, expected) => {
+					firstWrite.push({ requests: http.requests.length, state });
+					return store.port.write(state, expected);
+				},
+			},
+		});
+		assert(result.success, JSON.stringify(result));
+
+		// The key check, then the create: the metadata update has not been sent.
+		expect(firstWrite[0]!.requests).toBe(2);
+		expect(firstWrite[0]!.state.resources).toStrictEqual([
+			expect.objectContaining({
+				key: "lobby",
+				displayName: undefined,
+				kind: "place",
+				outputs: { placeId: NEW_PLACE_ID, versionNumber: undefined },
+			}),
+		]);
+	});
+
+	it("should keep the new placeId in State when a later step fails, and plan no create on the next deploy", async ({
+		expect,
+	}) => {
+		expect.assertions(3);
+
+		const store = fakeStateStore();
+		const failing = keyCheckPassing()
+			.mockResponse({ body: { placeId: Number(NEW_PLACE_ID) }, status: 200 })
+			.mockApiError({ statusCode: 400 });
+		const first = await deploy({
+			config: lobbyConfig(),
+			environment: "production",
+			live: false,
+			readFile: async () => new Uint8Array(),
+			registry: registryFor(failing),
+			statePort: store.port,
+		});
+
+		expect(first.success).toBeFalse();
+		expect(store.states.get("production")!.resources).toStrictEqual([
+			expect.objectContaining({
+				key: "lobby",
+				outputs: { placeId: NEW_PLACE_ID, versionNumber: undefined },
+			}),
+		]);
+
+		const http = createFakeHttpClient().mockResponse({ body: validPlaceBody(), status: 200 });
+		const second = await deploy({
+			config: lobbyConfig(),
+			environment: "production",
+			live: false,
+			readFile: async () => new Uint8Array(),
+			registry: registryFor(http),
+			statePort: store.port,
+		});
+		assert(second.success, JSON.stringify(second));
+
+		expect(requestLines(http)).toStrictEqual([
+			`PATCH /cloud/v2/universes/${UNIVERSE_ID}/places/${NEW_PLACE_ID}?updateMask=displayName,description,serverSize`,
+		]);
+	});
+
+	it("should keep the new placeId in State after an Interrupt that comes once the place exists", async ({
+		expect,
+	}) => {
+		expect.assertions(2);
+
+		const http = keyCheckPassing()
+			.mockResponse({ body: { placeId: Number(NEW_PLACE_ID) }, status: 200 })
+			.mockResponse({ body: validPlaceBody(), status: 200 });
+		const store = fakeStateStore();
+		const interrupt = new AbortController();
+
+		await deploy({
+			config: lobbyConfig(),
+			environment: "production",
+			interruptGraceEnd: interrupt.signal,
+			live: false,
+			readFile: async () => new Uint8Array(),
+			registry: registryFor(http),
+			signal: interrupt.signal,
+			statePort: {
+				...store.port,
+				write: async (state, expected) => {
+					interrupt.abort();
+					return store.port.write(state, expected);
+				},
+			},
+		});
+
+		expect(store.writes.length).toBeGreaterThan(0);
+		expect(store.states.get("production")!.resources).toStrictEqual([
+			expect.objectContaining({
+				key: "lobby",
+				outputs: { placeId: NEW_PLACE_ID, versionNumber: undefined },
+			}),
+		]);
+	});
+
+	it("should never plan a create for a Key that State tracks, whatever its config says", async ({
+		expect,
+	}) => {
+		expect.assertions(2);
+
+		const tracked = placeCurrent({
+			key: asResourceKey("lobby"),
+			description: "The lobby.",
+			displayName: "Lobby",
+			fileHash: undefined,
+			filePath: undefined,
+			serverSize: 20,
+		});
+		const store = fakeStateStore({
+			initial: {
+				production: { environment: "production", resources: [tracked], version: 1 },
+			},
+		});
+		const resolved = selectEnvironment(lobbyConfig(), "production");
+		assert(resolved.success);
+		const desired = await buildDesired({
+			readFile: async () => new Uint8Array(),
+			resources: flattenConfig(resolved.data),
+		});
+		assert(desired.success);
+
+		expect(diff(desired.data, [tracked]).map((op) => op.type)).not.toContain("create");
+
+		const http = createFakeHttpClient();
+		const result = await deploy({
+			config: lobbyConfig(),
+			environment: "production",
+			live: false,
+			readFile: async () => new Uint8Array(),
+			registry: registryFor(http),
+			statePort: store.port,
+		});
+		assert(result.success, JSON.stringify(result));
+
+		expect(requestLines(http)).toStrictEqual([]);
+	});
+
+	it("should keep managing the same place, its ID now in Outputs, when a deployed entry drops its placeId", async ({
+		expect,
+	}) => {
+		expect.assertions(2);
+
+		const adopted = placeCurrent({
+			key: asResourceKey("lobby"),
+			description: "The lobby.",
+			displayName: "Lobby",
+			fileHash: undefined,
+			filePath: undefined,
+			placeId: asRobloxAssetId("11"),
+			serverSize: 20,
+		});
+		const store = fakeStateStore({
+			initial: {
+				production: { environment: "production", resources: [adopted], version: 1 },
+			},
+		});
+		const http = createFakeHttpClient();
+
+		const result = await deploy({
+			config: lobbyConfig(),
+			environment: "production",
+			live: false,
+			readFile: async () => new Uint8Array(),
+			registry: registryFor(http),
+			statePort: store.port,
+		});
+		assert(result.success, JSON.stringify(result));
+
+		expect(requestLines(http)).toStrictEqual([]);
+		expect(store.states.get("production")!.resources).toStrictEqual([
+			{
+				key: "lobby",
+				description: "The lobby.",
+				displayName: "Lobby",
+				fileHash: undefined,
+				filePath: undefined,
+				kind: "place",
+				outputs: { placeId: "11", versionNumber: 1 },
+				serverSize: 20,
+			},
+		]);
+	});
+
+	it("should not publish the place file again when a deployed entry drops its placeId", async ({
+		expect,
+	}) => {
+		expect.assertions(2);
+
+		const adopted = placeCurrent({
+			key: asResourceKey("lobby"),
+			description: "The lobby.",
+			displayName: "Lobby",
+			placeId: asRobloxAssetId("11"),
+			serverSize: 20,
+		});
+		const store = fakeStateStore({
+			initial: {
+				production: { environment: "production", resources: [adopted], version: 1 },
+			},
+		});
+		const http = createFakeHttpClient();
+
+		const result = await deploy({
+			config: lobbyConfig({ filePath: adopted.filePath }),
+			environment: "production",
+			live: false,
+			readFile: async () => new Uint8Array([1, 2, 3]),
+			registry: registryFor(http),
+			statePort: store.port,
+		});
+		assert(result.success, JSON.stringify(result));
+
+		expect(requestLines(http)).toStrictEqual([]);
+		expect(store.states.get("production")!.resources).toStrictEqual([
+			expect.objectContaining({ outputs: { placeId: "11", versionNumber: 1 } }),
+		]);
+	});
+
+	describe("when a provisioned entry gains a placeId", () => {
+		const provisionedPlace = placeCurrent({
+			key: asResourceKey("lobby"),
+			description: "The lobby.",
+			displayName: "Lobby",
+			fileHash: undefined,
+			filePath: undefined,
+			outputs: { placeId: asRobloxAssetId(NEW_PLACE_ID), versionNumber: undefined },
+			serverSize: 20,
+		});
+		const { placeId: _adopted, ...provisioned } = provisionedPlace;
+
+		function namingPlaceId(placeId: string): Config {
+			return {
+				...lobbyConfig(),
+				environments: { production: { places: { lobby: { placeId } } } },
+			};
+		}
+
+		async function deployWithAsync(config: Config, http: FakeHttpClient) {
+			return deploy({
+				config,
+				environment: "production",
+				live: false,
+				readFile: async () => new Uint8Array(),
+				registry: registryFor(http),
+				statePort: fakeStateStore({
+					initial: {
+						production: {
+							environment: "production",
+							resources: [provisioned],
+							version: 1,
+						},
+					},
+				}).port,
+			});
+		}
+
+		it("should do nothing when the placeId is the one State tracks", async ({ expect }) => {
+			expect.assertions(1);
+
+			const http = createFakeHttpClient();
+
+			const result = await deployWithAsync(namingPlaceId(NEW_PLACE_ID), http);
+			assert(result.success, JSON.stringify(result));
+
+			expect(requestLines(http)).toStrictEqual([]);
+		});
+
+		it("should fail naming Import and Key rename when the placeId differs", async ({
+			expect,
+		}) => {
+			expect.assertions(2);
+
+			const http = createFakeHttpClient();
+
+			const result = await deployWithAsync(namingPlaceId("999"), http);
+
+			expect(result).toMatchObject({
+				err: {
+					cause: {
+						kind: "renameRejected",
+						message: expect.stringMatching(/import place 999.*rename/iu) as unknown,
+					},
+					kind: "buildDesiredFailed",
+				},
+				success: false,
+			});
+			expect(requestLines(http)).toStrictEqual([]);
+		});
+	});
+
+	describe("when a create ends without a known result", () => {
+		it.for([
+			["a server error", (http: FakeHttpClient) => http.mockApiError({ statusCode: 503 })],
+			[
+				"a time limit that ran out",
+				(http: FakeHttpClient) => {
+					return http.mockNetworkError({
+						cause: new DOMException("The operation timed out.", "TimeoutError"),
+					});
+				},
+			],
+		] as const)(
+			"should stop after %s, retry nothing, name Import, and mark the Key in State",
+			async ([, answer], { expect, onTestFinished }) => {
+				expect.assertions(3);
+
+				vi.useFakeTimers({ now: new Date(SENT_AT), toFake: ["Date"] });
+				onTestFinished(() => {
+					vi.useRealTimers();
+				});
+				const http = answer(keyCheckPassing());
+				const store = fakeStateStore();
+
+				const result = await deploy({
+					config: lobbyConfig(),
+					environment: "production",
+					live: false,
+					readFile: async () => new Uint8Array(),
+					registry: registryFor(http),
+					statePort: store.port,
+				});
+
+				expect(requestLines(http)).toStrictEqual([CREATE_URL, CREATE_URL]);
+				expect(result).toMatchObject({
+					err: {
+						cause: {
+							failures: [
+								{
+									key: "lobby",
+									cause: {
+										message: expect.stringMatching(/import it/iu) as unknown,
+									},
+								},
+							],
+						},
+						kind: "applyFailed",
+					},
+				});
+				expect(store.states.get("production")!.unconfirmedPaidCreates).toStrictEqual([
+					MARKER,
+				]);
+			},
+		);
+
+		it("should refuse the next deploy before any request while the Key stays marked", async ({
+			expect,
+		}) => {
+			expect.assertions(2);
+
+			const http = createFakeHttpClient();
+			const result = await deploy({
+				config: lobbyConfig(),
+				environment: "production",
+				readFile: async () => new Uint8Array(),
+				registry: registryFor(http),
+				statePort: fakeStateStore({
+					initial: {
+						production: {
+							environment: "production",
+							resources: [],
+							unconfirmedPaidCreates: [MARKER],
+							version: 1,
+						},
+					},
+				}).port,
+			});
+
+			expect(result).toStrictEqual({
+				err: { creates: [MARKER], kind: "unconfirmedPaidCreates" },
+				success: false,
+			});
+			expect(requestLines(http)).toStrictEqual([]);
+		});
+
+		function markedStore() {
+			return fakeStateStore({
+				initial: {
+					production: {
+						environment: "production",
+						resources: [],
+						unconfirmedPaidCreates: [MARKER],
+						version: 1,
+					},
+				},
+			});
+		}
+
+		it("should clear the marker on the next deploy once config gives the place a new Key", async ({
+			expect,
+		}) => {
+			expect.assertions(2);
+
+			const http = keyCheckPassing()
+				.mockResponse({ body: { placeId: Number(NEW_PLACE_ID) }, status: 200 })
+				.mockResponse({ body: validPlaceBody(), status: 200 });
+			const store = markedStore();
+			const config = lobbyConfig();
+
+			const result = await deploy({
+				config: { ...config, places: { hub: config.places!["lobby"]! } },
+				environment: "production",
+				live: false,
+				readFile: async () => new Uint8Array(),
+				registry: registryFor(http),
+				statePort: store.port,
+			});
+			assert(result.success, JSON.stringify(result));
+
+			expect(store.states.get("production")).not.toHaveProperty("unconfirmedPaidCreates");
+			expect(store.states.get("production")!.resources).toStrictEqual([
+				expect.objectContaining({ key: "hub" }),
+			]);
+		});
+
+		it("should clear the marker on the next deploy once config drops the place", async ({
+			expect,
+		}) => {
+			expect.assertions(2);
+
+			const http = keyCheckPassing()
+				.mockResponse({ body: { placeId: Number(NEW_PLACE_ID) }, status: 200 })
+				.mockResponse({ body: validPlaceBody(), status: 200 });
+			const store = markedStore();
+
+			const result = await deploy({
+				config: { environments: { production: {} }, places: { arena: { serverSize: 10 } } },
+				environment: "production",
+				live: false,
+				readFile: async () => new Uint8Array(),
+				registry: registryFor(http),
+				statePort: store.port,
+			});
+			assert(result.success, JSON.stringify(result));
+
+			expect(store.states.get("production")).not.toHaveProperty("unconfirmedPaidCreates");
+			expect(store.states.get("production")!.resources).toStrictEqual([
+				expect.objectContaining({ key: "arena" }),
+			]);
+		});
+	});
+
+	it("should stop without touching the place when Roblox refuses the create", async ({
+		expect,
+	}) => {
+		expect.assertions(3);
 
 		const http = keyCheckPassing().mockApiError({ statusCode: 403 });
 		const store = fakeStateStore();
@@ -238,6 +712,7 @@ describe("provisioning a config-only place", () => {
 
 		expect(result.success).toBeFalse();
 		expect(requestLines(http)).toStrictEqual([CREATE_URL, CREATE_URL]);
+		expect(store.states.get("production")).not.toHaveProperty("unconfirmedPaidCreates");
 	});
 });
 

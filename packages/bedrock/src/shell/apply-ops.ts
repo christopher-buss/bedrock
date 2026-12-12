@@ -6,7 +6,6 @@ import type { Except } from "type-fest";
 import { currentResourceIdentity } from "../core/current-resource-identity.ts";
 import { findModeratedName } from "../core/moderated-name.ts";
 import type { Operation, RetireOperation, UpdateOperation } from "../core/operations.ts";
-import { isProvisionedBuildablePlace } from "../core/provisioned-place.ts";
 import type {
 	ResourceCurrentState,
 	ResourceDesiredState,
@@ -163,6 +162,7 @@ interface OutcomePair {
 interface DispatchInPhasesInput {
 	readonly artifacts: ReadonlyMap<ResourceKey, Uint8Array> | undefined;
 	readonly interrupt: InterruptWatch | undefined;
+	readonly onCreated: ResourceApplyContext["onCreated"];
 	readonly phase1: ReadonlyArray<DriverOperation>;
 	readonly phase2: ReadonlyArray<DriverOperation>;
 	readonly registry: DriverRegistry;
@@ -194,6 +194,8 @@ interface TerminalEventInput {
 interface ReportAndDispatchInput {
 	readonly artifacts: ReadonlyMap<ResourceKey, Uint8Array> | undefined;
 	readonly interrupt: InterruptWatch | undefined;
+	/** Hook the caller records each create's progress with, if any. */
+	readonly onCreated: ResourceApplyContext["onCreated"];
 	readonly op: DriverOperation;
 	readonly registry: DriverRegistry;
 	readonly reporting: ApplyOpsReporting | undefined;
@@ -211,7 +213,8 @@ interface DispatchDependencies {
  * context `signal`.
  *
  * @param ops - Reconciliation operations, as for {@link applyOps}.
- * @param dependencies - The registry, reporting, artifacts, and the watch.
+ * @param dependencies - The registry, reporting, artifacts, the watch, and
+ *   the hook each create calls once the item exists on Roblox.
  * @returns The outcome, as for {@link applyOps}.
  */
 export async function applyOpsUntilInterruptAsync(
@@ -219,11 +222,13 @@ export async function applyOpsUntilInterruptAsync(
 	{
 		artifacts,
 		interrupt,
+		onCreated,
 		registry,
 		reporting,
 	}: {
 		readonly artifacts: ReadonlyMap<ResourceKey, Uint8Array> | undefined;
 		readonly interrupt: InterruptWatch | undefined;
+		readonly onCreated?: ResourceApplyContext["onCreated"];
 		readonly registry: DriverRegistry;
 		readonly reporting: ApplyOpsReporting | undefined;
 	},
@@ -235,6 +240,7 @@ export async function applyOpsUntilInterruptAsync(
 			return applyOrdinaryOpsAsync({
 				artifacts,
 				interrupt,
+				onCreated,
 				ops: ordinary,
 				registry,
 				reporting: ordinaryReporting,
@@ -579,28 +585,38 @@ function checkModeratedName(
 	};
 }
 
+function isProvisionedPlace(desired: ResourceDesiredState): boolean {
+	return desired.kind === "place" && desired.placeId === undefined;
+}
+
 /**
  * Record what a create reports through `onCreated`, so a failed later step
- * of the create still persists the resource it made. Only a provisioned
- * place with a file has a step (the publish) after the create.
+ * of the create still persists the resource it made, and pass it on to the
+ * caller's hook, which writes it to State at once. Only a provisioned place
+ * reports: its create makes a new place before the rest of the apply.
  *
  * @param op - The operation about to be dispatched.
+ * @param onCreated - The caller's hook, if any.
  * @returns The recorder, or `undefined` when the op reports nothing.
  */
-function createdRecorder(op: DriverOperation):
+function createdRecorder(
+	op: DriverOperation,
+	onCreated: ResourceApplyContext["onCreated"],
+):
 	| undefined
 	| {
-			readonly record: (state: ResourceCurrentState) => void;
+			readonly record: (state: ResourceCurrentState) => Promise<void>;
 			readonly state: () => ResourceCurrentState | undefined;
 	  } {
-	if (op.type !== "create" || !isProvisionedBuildablePlace(op.desired)) {
+	if (op.type !== "create" || !isProvisionedPlace(op.desired)) {
 		return undefined;
 	}
 
 	let created: ResourceCurrentState | undefined;
 	return {
-		record: (state) => {
+		record: async (state) => {
 			created = state;
+			await onCreated?.(state);
 		},
 		state: () => created,
 	};
@@ -668,11 +684,12 @@ function applyContext(
 async function dispatchCheckedAsync({
 	artifacts,
 	interrupt,
+	onCreated,
 	op,
 	registry,
 	reporting,
 }: ReportAndDispatchInput): Promise<Except<OutcomePair, "op">> {
-	const created = createdRecorder(op);
+	const created = createdRecorder(op, onCreated);
 	const context = applyContext(op, {
 		artifact: artifacts?.get(op.key),
 		interrupt,
@@ -721,6 +738,7 @@ async function reportAndDispatchAsync(input: ReportAndDispatchInput): Promise<Ou
 async function dispatchInPhasesAsync({
 	artifacts,
 	interrupt,
+	onCreated,
 	phase1,
 	phase2,
 	registry,
@@ -729,13 +747,27 @@ async function dispatchInPhasesAsync({
 	const phase1Pairs: Array<OutcomePair> = [];
 	for (const op of phase1) {
 		phase1Pairs.push(
-			await reportAndDispatchAsync({ artifacts, interrupt, op, registry, reporting }),
+			await reportAndDispatchAsync({
+				artifacts,
+				interrupt,
+				onCreated,
+				op,
+				registry,
+				reporting,
+			}),
 		);
 	}
 
 	const phase2Pairs = await Promise.all(
 		phase2.map(async (op) => {
-			return reportAndDispatchAsync({ artifacts, interrupt, op, registry, reporting });
+			return reportAndDispatchAsync({
+				artifacts,
+				interrupt,
+				onCreated,
+				op,
+				registry,
+				reporting,
+			});
 		}),
 	);
 	return [...phase1Pairs, ...phase2Pairs];
@@ -856,12 +888,14 @@ function partitionAndEmitNoops(
 async function applyOrdinaryOpsAsync({
 	artifacts,
 	interrupt,
+	onCreated,
 	ops,
 	registry,
 	reporting,
 }: {
 	readonly artifacts: ReadonlyMap<ResourceKey, Uint8Array> | undefined;
 	readonly interrupt: InterruptWatch | undefined;
+	readonly onCreated: ResourceApplyContext["onCreated"];
 	readonly ops: ReadonlyArray<Operation>;
 	readonly registry: DriverRegistry;
 	readonly reporting: ApplyOpsReporting | undefined;
@@ -871,6 +905,7 @@ async function applyOrdinaryOpsAsync({
 	const pairs = await dispatchInPhasesAsync({
 		artifacts,
 		interrupt,
+		onCreated,
 		phase1,
 		phase2,
 		registry,

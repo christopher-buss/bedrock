@@ -248,6 +248,9 @@ export interface ImportItemIcon {
 /**
  * Why a selected item cannot be imported.
  *
+ * `"placeNotLinked"` is no longer produced: a place left unlinked in another
+ * Environment is imported, and a deploy there provisions it.
+ *
  * @since 0.5.0
  */
 export type ImportRefusalReason =

@@ -1,55 +1,72 @@
 import { badgeCreatesIn } from "./capacity-check.ts";
+import type { ResourceDesiredInput } from "./flatten.ts";
 import type { Operation } from "./operations.ts";
 import type { ResourceCurrentState } from "./resources.ts";
 import type { ResolvedConfig } from "./schema.ts";
 import type { BedrockState, UnconfirmedPaidCreate } from "./state.ts";
 
 /**
- * Clear the **Unconfirmed paid creates** the user confirms made no badge.
+ * Clear the **Unconfirmed paid creates** no create is left for: those the
+ * user confirms made no badge, and those of a place config no longer
+ * declares (the user removed the entry or gave it a new Key). Other place
+ * markers stay until an import clears them.
  *
  * @param state - Saved State of the Environment.
- * @param confirmed - Keys the user confirms Roblox made no badge for.
+ * @param inputs - The effective config, and the Keys the user confirms
+ *   Roblox made no badge for.
  * @returns State without those markers.
  */
-export function withoutConfirmed(
+export function withoutClearedMarkers(
 	state: BedrockState | undefined,
-	confirmed: ReadonlyArray<string> | undefined,
+	{
+		config,
+		confirmNoBadge,
+	}: {
+		readonly config: Pick<ResolvedConfig, "places">;
+		readonly confirmNoBadge?: ReadonlyArray<string> | undefined;
+	},
 ): BedrockState | undefined {
 	if (state?.unconfirmedPaidCreates === undefined) {
 		return state;
 	}
 
-	const keys = new Set(confirmed);
+	const confirmed = new Set(confirmNoBadge);
+	const places = new Set(Object.keys(config.places ?? {}));
 	return {
 		...state,
-		unconfirmedPaidCreates: state.unconfirmedPaidCreates.filter(({ key }) => !keys.has(key)),
+		unconfirmedPaidCreates: state.unconfirmedPaidCreates.filter(({ key, kind }) => {
+			return kind === "place" ? places.has(key) : !confirmed.has(key);
+		}),
 	};
 }
 
 /**
  * Keep the **Unconfirmed paid creates** that stop a create: those for a
- * declared badge. Importing or adopting a badge clears its marker, so a
- * marked Key is never tracked.
+ * declared badge, and those for a declared place. Importing or adopting the
+ * item clears its marker, so a marked Key is never tracked.
  *
  * @param config - Effective config of the Environment.
  * @param state - Saved State, with or without the imports added.
  * @returns The Unconfirmed paid creates whose Key would be created.
  */
 export function blockingUnconfirmed(
-	config: Pick<ResolvedConfig, "badges">,
+	config: Pick<ResolvedConfig, "badges" | "places">,
 	state: Pick<BedrockState, "unconfirmedPaidCreates"> | undefined,
 ): ReadonlyArray<UnconfirmedPaidCreate> {
-	const declared = new Set(Object.keys(config.badges ?? {}));
-	return (state?.unconfirmedPaidCreates ?? []).filter(({ key }) => declared.has(key));
+	const badges = new Set(Object.keys(config.badges ?? {}));
+	const places = new Set(Object.keys(config.places ?? {}));
+	return (state?.unconfirmedPaidCreates ?? []).filter(({ key, kind }) => {
+		return (kind === "place" ? places : badges).has(key);
+	});
 }
 
 /**
- * Clear the **Unconfirmed paid creates** of the badges a run imported: the
- * import tracks the badge Roblox made, so no create is left to pay for.
+ * Clear the **Unconfirmed paid creates** of the badges and places a run
+ * imported: the import tracks the item Roblox made, so no create is left.
  *
  * @param state - State with the imports added.
  * @param imported - The items the run imported.
- * @returns State without the markers of imported badges.
+ * @returns State without the markers of imported items.
  */
 export function withoutImported(
 	state: BedrockState,
@@ -59,13 +76,38 @@ export function withoutImported(
 		return state;
 	}
 
-	const badges = new Set(
-		imported.filter((resource) => resource.kind === "badge").map(({ key }) => key),
-	);
+	const keys = new Set(imported.map(({ key, kind }) => `${kind}:${key}`));
 	return {
 		...state,
-		unconfirmedPaidCreates: state.unconfirmedPaidCreates.filter(({ key }) => !badges.has(key)),
+		unconfirmedPaidCreates: state.unconfirmedPaidCreates.filter(({ key, kind = "badge" }) => {
+			return !keys.has(`${kind}:${key}`);
+		}),
 	};
+}
+
+/**
+ * Whether config declares an item an **Unconfirmed paid create** can hold:
+ * a badge, or a place that names no `placeId`. Only then can saved State
+ * hold a marker that stops the run.
+ *
+ * @param inputs - The flattened config entries.
+ * @returns `true` when one entry can be held.
+ */
+export function declaresHoldable(inputs: ReadonlyArray<ResourceDesiredInput>): boolean {
+	return inputs.some((input) => {
+		return input.kind === "badge" || (input.kind === "place" && !("placeId" in input));
+	});
+}
+
+/**
+ * Whether an **Unconfirmed paid create** holds a place. A Deploy never skips
+ * a held place create as a Deferred create, so such a marker stops the run.
+ *
+ * @param held - The Unconfirmed paid creates that stop a create.
+ * @returns `true` when one of them is for a place.
+ */
+export function holdsPlace(held: ReadonlyArray<UnconfirmedPaidCreate>): boolean {
+	return held.some(({ kind }) => kind === "place");
 }
 
 /**

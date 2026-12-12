@@ -48,8 +48,6 @@ const ONLY_HERE =
 
 const UNLINKED = "";
 
-const PLACE_NEEDS_LINK = "a place needs a link in every Environment";
-
 /**
  * The warning that a redacted Environment's next deploy replaces the live
  * values of imported items with placeholders.
@@ -175,9 +173,7 @@ function candidateOf(
 function suggestionHint(choice: ImportLinkChoice): string {
 	const suggested = candidateOf(choice, choice.link.suggested);
 	if (suggested === undefined) {
-		return choice.link.kind === "place"
-			? `no same-name place: link it by hand, ${PLACE_NEEDS_LINK}`
-			: "no same-name item: unlinked, the next deploy creates it";
+		return "no same-name item: unlinked, the next deploy creates it";
 	}
 
 	return `-> "${suggested.name}" (id ${suggested.robloxId})${differenceHint(suggested.differences)}`;
@@ -223,14 +219,12 @@ async function promptLinkAsync(
 	choice: ImportLinkChoice,
 ): Promise<ImportPromptResult<RobloxAssetId | undefined>> {
 	const { key, candidates, environment, kind, suggested } = choice.link;
-	const hint =
-		kind === "place" ? `not imported: ${PLACE_NEEDS_LINK}` : "the next deploy creates it";
 	const result = await helpers.select({
 		initialValue: suggested ?? UNLINKED,
 		message: `Link ${kind}:${key} in "${environment}" to`,
 		options: [
 			...candidates.map((candidate) => candidateOption(candidate, suggested)),
-			{ hint, label: "Leave unlinked", value: UNLINKED },
+			{ hint: "the next deploy creates it", label: "Leave unlinked", value: UNLINKED },
 		],
 	});
 	if (helpers.isCancel(result)) {
@@ -248,9 +242,7 @@ function linkLines(choice: ImportLinkChoice): ReadonlyArray<string> {
 	const { key, kind, linked } = choice.link;
 	const candidate = candidateOf(choice, linked);
 	if (candidate === undefined) {
-		return kind === "place"
-			? [`  ! ${kind}:${key} not linked: ${PLACE_NEEDS_LINK}, so it is not imported`]
-			: [`  + ${kind}:${key} not linked: the next deploy creates it`];
+		return [`  + ${kind}:${key} not linked: the next deploy creates it`];
 	}
 
 	return [

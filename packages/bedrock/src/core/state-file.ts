@@ -69,9 +69,10 @@ const envelopeSchema = type({
 		"codegenHash?": "/^[0-9a-f]{64}$/",
 		"pendingRebuild?": "string[]",
 		"unconfirmedPaidCreates?": type({
-			key: type("string").matching(new RegExp(RESOURCE_KEY_PATTERN_SOURCE)),
-			name: "string",
-			sentAt: "string",
+			"key": type("string").matching(new RegExp(RESOURCE_KEY_PATTERN_SOURCE)),
+			"name": "string",
+			"kind?": "'place'",
+			"sentAt": "string",
 		}).array(),
 		"universeVisibility?": {
 			"preparation?": "string",

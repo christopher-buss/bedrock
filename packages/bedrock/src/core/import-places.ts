@@ -87,26 +87,3 @@ export function declaredPlaceIds(
 		return placeId === undefined ? [] : [[asRobloxAssetId(placeId), key] as const];
 	});
 }
-
-/**
- * The first other Environment a place selection does not link in. A place
- * entry needs a `placeId` in every Environment, so no deploy can create it.
- *
- * @param config - Config listing every Environment.
- * @param selection - Source Environment and the selected links.
- * @returns The Environment, or `undefined` when every one is linked.
- */
-export function unlinkedEnvironment(
-	config: Config,
-	{
-		environment,
-		links,
-	}: {
-		readonly environment: string;
-		readonly links: Readonly<Record<string, RobloxAssetId>> | undefined;
-	},
-): string | undefined {
-	return Object.keys(config.environments).find((other) => {
-		return other !== environment && links?.[other] === undefined;
-	});
-}
