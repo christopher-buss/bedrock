@@ -7,6 +7,7 @@ import {
 	badgeDesired,
 	gamePassCurrent,
 	gamePassDesired,
+	placeCurrent,
 } from "#tests/helpers/resources";
 import { asResourceKey } from "../types/ids.ts";
 import type { Operation } from "./operations.ts";
@@ -14,6 +15,7 @@ import type { ResolvedConfig } from "./schema.ts";
 import type { BedrockState, UnconfirmedPaidCreate } from "./state.ts";
 import {
 	blockingUnconfirmed,
+	holdsPlace,
 	withoutConfirmed,
 	withoutHeldCreates,
 	withoutImported,
@@ -23,6 +25,10 @@ const CONFIG = fromPartial<Pick<ResolvedConfig, "badges">>({ badges: { "a-badge"
 
 function marker(key: string): UnconfirmedPaidCreate {
 	return { key: asResourceKey(key), name: key, sentAt: "2026-11-14T15:30:00.000Z" };
+}
+
+function placeMarker(key: string): UnconfirmedPaidCreate {
+	return { ...marker(key), kind: "place" };
 }
 
 function stateWith(markers?: ReadonlyArray<UnconfirmedPaidCreate>): BedrockState {
@@ -41,6 +47,14 @@ describe(withoutConfirmed, () => {
 		const state = stateWith([marker("a-badge"), marker("b-badge")]);
 
 		expect(withoutConfirmed(state, ["a-badge"])).toStrictEqual(stateWith([marker("b-badge")]));
+	});
+
+	it("should keep the marker of a place whose Key is confirmed", ({ expect }) => {
+		expect.assertions(1);
+
+		const state = stateWith([placeMarker("lobby")]);
+
+		expect(withoutConfirmed(state, ["lobby"])).toStrictEqual(state);
 	});
 
 	it("should keep every marker when no key is confirmed", ({ expect }) => {
@@ -78,6 +92,20 @@ describe(blockingUnconfirmed, () => {
 		expect(blockingUnconfirmed(CONFIG, state)).toStrictEqual([]);
 	});
 
+	it("should keep a place marker only for a declared place", ({ expect }) => {
+		expect.assertions(1);
+
+		expect(
+			blockingUnconfirmed(
+				fromPartial<Pick<ResolvedConfig, "badges" | "places">>({
+					badges: { lobby: {} },
+					places: { arena: {} },
+				}),
+				{ unconfirmedPaidCreates: [placeMarker("lobby"), placeMarker("arena")] },
+			),
+		).toStrictEqual([placeMarker("arena")]);
+	});
+
 	it("should find nothing when the config declares no badges", ({ expect }) => {
 		expect.assertions(1);
 
@@ -101,12 +129,35 @@ describe(withoutImported, () => {
 		).toStrictEqual(stateWith([marker("vip")]));
 	});
 
+	it("should drop the marker of an imported place, and keep a badge marker with its Key", ({
+		expect,
+	}) => {
+		expect.assertions(1);
+
+		const state = stateWith([placeMarker("lobby"), marker("lobby")]);
+
+		expect(
+			withoutImported(state, [placeCurrent({ key: asResourceKey("lobby") })]),
+		).toStrictEqual(stateWith([marker("lobby")]));
+	});
+
 	it("should return state without markers as is", ({ expect }) => {
 		expect.assertions(1);
 
 		const state = stateWith();
 
 		expect(withoutImported(state, [badgeCurrent()])).toBe(state);
+	});
+});
+
+describe(holdsPlace, () => {
+	it.for([
+		[[marker("a-badge")], false],
+		[[marker("a-badge"), placeMarker("lobby")], true],
+	] as const)("should find a place in %o: %s", ([held, expected], { expect }) => {
+		expect.assertions(1);
+
+		expect(holdsPlace(held)).toBe(expected);
 	});
 });
 

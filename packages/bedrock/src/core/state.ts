@@ -4,15 +4,25 @@ import type { ResourceCurrentState, ResourceRealDisplay } from "./resources.ts";
 /**
  * A paid badge create Roblox answered with a server error. Roblox may have
  * made the badge and charged for it, so no later Deploy pays for the Key
- * again without checking.
+ * again without checking. Also records a place create that ended without a
+ * known result, so no later Deploy creates the place again.
  *
  * @since 0.5.0
  */
 export interface UnconfirmedPaidCreate {
 	/** Key of the badge the create was for. */
 	readonly key: ResourceKey;
-	/** The badge name the create sent, which a later Deploy looks for. */
+	/**
+	 * The badge name the create sent, which a later Deploy looks for. For a
+	 * place, its Key.
+	 */
 	readonly name: string;
+	/**
+	 * `"place"` for a place create whose outcome is unknown: Roblox may have
+	 * made the place. Absent for a paid badge create.
+	 * @since unreleased
+	 */
+	readonly kind?: "place";
 	/** When the paid create was sent, as an ISO 8601 timestamp. */
 	readonly sentAt: string;
 }
@@ -119,7 +129,9 @@ export interface BedrockState {
 	 * Badge creates that Roblox answered with a server error after a paid
 	 * send, so they may have made the badge and charged for it. A Deploy sends
 	 * no create for a listed Key until a live badge with the name is adopted,
-	 * the badge is imported, or the user confirms that no badge exists.
+	 * the badge is imported, or the user confirms that no badge exists. A
+	 * place create that ended without a known result is listed too, and holds
+	 * its Key until the place is imported.
 	 *
 	 * The field is omitted entirely when no create is unconfirmed. On disk the
 	 * list is stored inside the adapter-private `$bedrock` envelope, and an
