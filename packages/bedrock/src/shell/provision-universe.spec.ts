@@ -1,12 +1,18 @@
-import { ApiError, OpenCloudError, PermissionError, type Result } from "@bedrock-rbx/ocale";
+import {
+	ApiError,
+	OpenCloudError,
+	PermissionError,
+	RequestAbortedError,
+	type Result,
+} from "@bedrock-rbx/ocale";
 
-import { assert, describe, it } from "vitest";
+import { assert, describe, it, vi } from "vitest";
 
 import { gamePassCurrent, placeCurrent, universeCurrent } from "#tests/helpers/resources";
 import { fakeStateStore } from "#tests/helpers/state-store";
 import { type ResourceCurrentState, UNIVERSE_SINGLETON_KEY } from "../core/resources.ts";
 import type { ResolvedConfig } from "../core/schema.ts";
-import type { BedrockState } from "../core/state.ts";
+import type { BedrockState, UnconfirmedPaidCreate } from "../core/state.ts";
 import type { ProgressEvent, ProgressPort } from "../ports/progress-port.ts";
 import type {
 	ProvisionedUniverse,
@@ -19,6 +25,26 @@ import { provisionUniverseAsync } from "./provision-universe.ts";
 
 const ENVIRONMENT = "production";
 const SILENT: ProgressPort = { emit() {} };
+const SENT_AT = "2026-12-12T10:00:00.000Z";
+const UNIVERSE_HOLD: UnconfirmedPaidCreate = {
+	key: UNIVERSE_SINGLETON_KEY,
+	name: UNIVERSE_SINGLETON_KEY,
+	kind: "universe",
+	sentAt: SENT_AT,
+};
+
+/**
+ * Stop the clock at {@link SENT_AT} until the test ends.
+ *
+ * @param onTestFinished - Registers the clock's restore.
+ */
+function freezeClock(onTestFinished: (restore: () => void) => void): void {
+	vi.useFakeTimers({ now: new Date(SENT_AT), toFake: ["Date"] });
+	onTestFinished(() => {
+		vi.useRealTimers();
+	});
+}
+
 const CREATED: ProvisionedUniverse = {
 	rootPlaceId: asRobloxAssetId("901"),
 	universeId: asRobloxAssetId("900"),
@@ -301,6 +327,98 @@ describe(provisionUniverseAsync, () => {
 			},
 		]);
 		expect(calls).toHaveLength(1);
+	});
+
+	it.for([
+		["a server error", new ApiError("HTTP 500", { statusCode: 500 })],
+		["an abort", new RequestAbortedError("aborted")],
+	] as const)(
+		"should hold the universe in State and stop with Import guidance when the create ends with %s",
+		async ([, cause], { expect, onTestFinished }) => {
+			expect.assertions(2);
+
+			freezeClock(onTestFinished);
+			const { driver } = fakeDriver({ err: cause, success: false });
+			const pass = gamePassCurrent();
+			const store = fakeStateStore({ initial: { [ENVIRONMENT]: stateWith(pass) } });
+
+			const result = await provisionUniverseAsync({
+				config: provisionConfig(),
+				driver: () => ({ data: driver, success: true }),
+				environment: ENVIRONMENT,
+				progress: SILENT,
+				statePort: store.port,
+			});
+
+			expect(result).toStrictEqual({
+				err: { creates: [UNIVERSE_HOLD], kind: "unconfirmedPaidCreates" },
+				success: false,
+			});
+			expect(store.states.get(ENVIRONMENT)).toStrictEqual({
+				...stateWith(pass),
+				unconfirmedPaidCreates: [UNIVERSE_HOLD],
+			});
+		},
+	);
+
+	it("should stop without building the Driver while State holds the universe", async ({
+		expect,
+	}) => {
+		expect.assertions(2);
+
+		const store = fakeStateStore({
+			initial: { [ENVIRONMENT]: { ...stateWith(), unconfirmedPaidCreates: [UNIVERSE_HOLD] } },
+		});
+
+		const result = await provisionUniverseAsync({
+			config: provisionConfig(),
+			driver: neverDriver,
+			environment: ENVIRONMENT,
+			progress: SILENT,
+			statePort: store.port,
+		});
+
+		expect(result).toStrictEqual({
+			err: { creates: [UNIVERSE_HOLD], kind: "unconfirmedPaidCreates" },
+			success: false,
+		});
+		expect(store.writes).toBeEmpty();
+	});
+
+	it("should name the unsaved hold when State cannot record it", async ({
+		expect,
+		onTestFinished,
+	}) => {
+		expect.assertions(1);
+
+		freezeClock(onTestFinished);
+		const { driver } = fakeDriver({
+			err: new ApiError("HTTP 503", { statusCode: 503 }),
+			success: false,
+		});
+		const refusal = { file: "f", kind: "stateConflict", reason: "moved" } as const;
+		const store = fakeStateStore({ refuseWrite: { [ENVIRONMENT]: refusal } });
+
+		const result = await provisionUniverseAsync({
+			config: provisionConfig(),
+			driver: () => ({ data: driver, success: true }),
+			environment: ENVIRONMENT,
+			progress: SILENT,
+			statePort: store.port,
+		});
+
+		expect(result).toStrictEqual({
+			err: {
+				cause: refusal,
+				kind: "stateWriteFailed",
+				unrecorded: [],
+				unsavedState: {
+					...stateWith(),
+					unconfirmedPaidCreates: [UNIVERSE_HOLD],
+				},
+			},
+			success: false,
+		});
 	});
 
 	it("should create the universe for the group from the start place's template and pass the signal", async ({
