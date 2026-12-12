@@ -142,6 +142,18 @@ function deployOptions(clients: Clients, state: BedrockState) {
 	};
 }
 
+function stubRefusingFetch(onTestFinished: (callback: () => void) => void): Array<string> {
+	const urls: Array<string> = [];
+	vi.stubGlobal("fetch", async (input: string | URL) => {
+		urls.push(String(input));
+		return Response.json({ message: "refused" }, { status: 403 });
+	});
+	onTestFinished(() => {
+		vi.unstubAllGlobals();
+	});
+	return urls;
+}
+
 describe("retiring a provisioned universe", () => {
 	it("should set it private, remove its icon, rename its root place and drop its State entry", async ({
 		expect,
@@ -433,8 +445,9 @@ describe("retiring a provisioned universe", () => {
 		expect(store.states.get("production")!.resources).toStrictEqual(prior.resources);
 	});
 
-	it("should retire the other places on their own and keep a place whose retirement fails", async ({
+	it("should keep the universe and a place whose retirement fails, and retire the universe again next run", async ({
 		expect,
+		onTestFinished,
 	}) => {
 		expect.hasAssertions();
 
@@ -462,6 +475,24 @@ describe("retiring a provisioned universe", () => {
 		expect(requestLines(placeDriver)).toStrictEqual([
 			`GET /cloud/v2/universes/${UNIVERSE_ID}/places/902`,
 		]);
-		expect(store.states.get("production")!.resources).toStrictEqual([other]);
+		expect(store.states.get("production")!.resources).toStrictEqual([
+			other,
+			provisionedUniverse(),
+		]);
+
+		const urls = stubRefusingFetch(onTestFinished);
+		const next = await deploy({
+			config: CONFIG,
+			environment: "production",
+			getEnv: environmentFrom({ BEDROCK_API_KEY: "rbx-test" }),
+			live: false,
+			readFile: noFilesAsync,
+			statePort: store.port,
+		});
+
+		expect(next).toMatchObject({ err: { kind: "applyFailed" }, success: false });
+		expect(urls).toContain(
+			`https://apis.roblox.com/legacy-develop/v1/universes/${UNIVERSE_ID}/deactivate`,
+		);
 	});
 });

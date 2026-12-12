@@ -262,19 +262,25 @@ function droppedEntries(
 		readonly priorResources: ReadonlyArray<ResourceCurrentState>;
 	},
 ): ReadonlySet<string> {
+	const survivors = applied.success ? applied.data : applied.err.applied;
+	function isApplied(op: Extract<Operation, { readonly type: "retire" }>): boolean {
+		return survivors.some((entry) => entry.kind === op.current.kind && entry.key === op.key);
+	}
+
 	const ended = ops.filter(
 		(op): op is Extract<Operation, { readonly type: "retire" | "untrack" }> => {
-			return (
-				op.type === "untrack" ||
-				(op.type === "retire" &&
-					(applied.success ? applied.data : applied.err.applied).some(
-						(entry) => entry.kind === op.current.kind && entry.key === op.key,
-					))
-			);
+			return op.type === "untrack" || (op.type === "retire" && isApplied(op));
 		},
 	);
+	// The universe stays in State while a place retirement in the pass failed,
+	// so the next run still has Drivers for that place and retires again.
+	const isPlaceRetireFailed = ops.some((op) => {
+		return op.type === "retire" && op.current.kind === "place" && !isApplied(op);
+	});
 	return new Set([
-		...ended.map((op) => `${op.current.kind}:${op.key}`),
+		...ended
+			.filter((op) => !isPlaceRetireFailed || op.current.kind !== "universe")
+			.map((op) => `${op.current.kind}:${op.key}`),
 		...ended.flatMap((op) => retiredRootPlaceKeys(op.current, priorResources)),
 	]);
 }
