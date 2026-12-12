@@ -86,9 +86,9 @@ interface IconReconcileInputs extends ReconcileInputs {
 
 /**
  * Wraps {@link UniversesClient} as a `ResourceDriver<"universe">`. `create`
- * and `update` both delegate to a shared reconcile helper because Open
- * Cloud cannot mint universes; the user supplies an existing `universeId`
- * and bedrock adopts the universe on first apply.
+ * and `update` both delegate to a shared reconcile helper: the universe
+ * already exists when they run, either named by `universeId` and adopted on
+ * first apply, or made by `createUniverse` in the stage before Diff.
  *
  * A `NotFound` error (HTTP 404) from `UniversesClient.update` is repackaged
  * as an adoption-error `ApiError` whose message names the config key and

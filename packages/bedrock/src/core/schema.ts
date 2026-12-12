@@ -385,7 +385,9 @@ export interface PlaceEntry {
 	 * Roblox ID of the place a provisioned place is copied from. The API key
 	 * owner must own it, or it must be public. Defaults to Roblox's public
 	 * Baseplate (`95206881`). Read only when bedrock creates the place;
-	 * changing it later has no effect.
+	 * changing it later has no effect. On the `startPlace` of a provisioned
+	 * universe it is the universe's template, and Roblox rejects a place the
+	 * key owner owns there: use `filePath` to publish your own content.
 	 *
 	 * @since unreleased
 	 */
@@ -535,8 +537,8 @@ export interface UniverseEntry {
 	 * entry must exist in every environment that provisions the universe
 	 * and cannot declare its own `placeId` there. The universe is created
 	 * from that entry's `templatePlaceId`, or Roblox's Baseplate when it
-	 * sets none. Only read when the universe is created, so it is not a
-	 * managed field.
+	 * sets none; Roblox rejects a template the API key owner owns. Only read
+	 * when the universe is created, so it is not a managed field.
 	 *
 	 * @since unreleased
 	 */
