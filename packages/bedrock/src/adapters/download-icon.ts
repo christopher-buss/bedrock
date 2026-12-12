@@ -1,10 +1,11 @@
-import type { OpenCloudError, Result } from "@bedrock-rbx/ocale";
+import type { OpenCloudError, RequestOptions, Result } from "@bedrock-rbx/ocale";
 import type { AssetsClient } from "@bedrock-rbx/ocale/assets";
 
 import type { ResourceLiveState } from "../core/live-state.ts";
 import type { ResourceKind } from "../core/resources.ts";
-import type { ResourceDriver } from "../ports/resource-driver.ts";
+import type { ResourceDriver, ResourceReadContext } from "../ports/resource-driver.ts";
 import type { RobloxAssetId } from "../types/ids.ts";
+import { applyRequestOptions } from "./create-request-options.ts";
 
 /**
  * Give a Driver `readIcon` when it has an asset delivery client.
@@ -25,8 +26,12 @@ export function iconReader<K extends ResourceKind>(
 	const client = assets;
 	async function readIconAsync(
 		live: ResourceLiveState<K>,
+		context?: ResourceReadContext,
 	): Promise<Result<Uint8Array | undefined, OpenCloudError>> {
-		return downloadIconAsync(client, iconOf(live));
+		return downloadIconAsync(client, {
+			assetId: iconOf(live),
+			options: applyRequestOptions(context),
+		});
 	}
 
 	return { readIcon: readIconAsync };
@@ -34,11 +39,17 @@ export function iconReader<K extends ResourceKind>(
 
 async function downloadIconAsync(
 	assets: AssetsClient,
-	assetId: RobloxAssetId | undefined,
+	{
+		assetId,
+		options,
+	}: {
+		readonly assetId: RobloxAssetId | undefined;
+		readonly options: RequestOptions | undefined;
+	},
 ): Promise<Result<Uint8Array | undefined, OpenCloudError>> {
 	if (assetId === undefined) {
 		return { data: undefined, success: true };
 	}
 
-	return assets.download({ assetId });
+	return assets.download({ assetId }, options);
 }

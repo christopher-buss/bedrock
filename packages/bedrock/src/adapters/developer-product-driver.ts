@@ -1,6 +1,7 @@
 import {
 	ApiError,
 	type OpenCloudError,
+	type RequestOptions,
 	type Result,
 	UnexpectedResponseError,
 } from "@bedrock-rbx/ocale";
@@ -196,11 +197,14 @@ export function createDeveloperProductDriver(
 		async create(desired, context) {
 			return createOneAsync(effective, { context, desired });
 		},
-		async list() {
-			return listProductsAsync(effective);
+		async list(context) {
+			return listProductsAsync(effective, applyRequestOptions(context));
 		},
-		async read(id) {
-			return readProductAsync(effective, id);
+		async read(id, context) {
+			return readProductAsync(effective, {
+				options: applyRequestOptions(context),
+				productId: id,
+			});
 		},
 		...iconReader(deps.assets, (live) => live.outputs.iconImageAssetId),
 		async retire(current, context) {
@@ -232,9 +236,12 @@ function toLiveState(data: DeveloperProduct): ResourceLiveState<"developerProduc
 
 async function readProductAsync(
 	deps: DeveloperProductDriverDeps,
-	productId: RobloxAssetId,
+	{
+		options,
+		productId,
+	}: { readonly options: RequestOptions | undefined; readonly productId: RobloxAssetId },
 ): Promise<Result<ResourceLiveState<"developerProduct"> | undefined, OpenCloudError>> {
-	const fetched = await deps.client.get({ productId, universeId: deps.universeId });
+	const fetched = await deps.client.get({ productId, universeId: deps.universeId }, options);
 	if (!fetched.success) {
 		if (fetched.err instanceof ApiError && fetched.err.statusCode === 404) {
 			return { data: undefined, success: true };
@@ -248,16 +255,20 @@ async function readProductAsync(
 
 async function listProductsAsync(
 	deps: DeveloperProductDriverDeps,
+	options: RequestOptions | undefined,
 ): Promise<
 	Result<ReadonlyMap<RobloxAssetId, ResourceLiveState<"developerProduct">>, OpenCloudError>
 > {
 	const products = new Map<RobloxAssetId, ResourceLiveState<"developerProduct">>();
 	let pageToken: string | undefined;
 	do {
-		const listed = await deps.client.list({
-			universeId: deps.universeId,
-			...(pageToken === undefined ? {} : { pageToken }),
-		});
+		const listed = await deps.client.list(
+			{
+				universeId: deps.universeId,
+				...(pageToken === undefined ? {} : { pageToken }),
+			},
+			options,
+		);
 		if (!listed.success) {
 			return listed;
 		}

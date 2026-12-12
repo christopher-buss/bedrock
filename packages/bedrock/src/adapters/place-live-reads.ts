@@ -1,4 +1,9 @@
-import { ApiError, type OpenCloudError, type Result } from "@bedrock-rbx/ocale";
+import {
+	ApiError,
+	type OpenCloudError,
+	type RequestOptions,
+	type Result,
+} from "@bedrock-rbx/ocale";
 import type { AssetsClient } from "@bedrock-rbx/ocale/assets";
 import type { PlacesClient } from "@bedrock-rbx/ocale/places";
 
@@ -12,6 +17,8 @@ export interface PlaceLiveReadDeps {
 	readonly assets: AssetsClient | undefined;
 	/** Places client that lists and reads places. */
 	readonly client: PlacesClient;
+	/** Request options of each request, if any. */
+	readonly options?: RequestOptions | undefined;
 	/** Universe whose places are read. */
 	readonly universeId: RobloxAssetId;
 }
@@ -27,7 +34,7 @@ export async function readPlaceAsync(
 	deps: PlaceLiveReadDeps,
 	placeId: string,
 ): Promise<Result<ResourceLiveState<"place"> | undefined, OpenCloudError>> {
-	const result = await deps.client.get({ placeId, universeId: deps.universeId });
+	const result = await deps.client.get({ placeId, universeId: deps.universeId }, deps.options);
 	if (!result.success) {
 		return result.err instanceof ApiError && result.err.statusCode === 404
 			? { data: undefined, success: true }
@@ -39,7 +46,10 @@ export async function readPlaceAsync(
 			description: result.data.description,
 			displayName: result.data.displayName,
 			kind: "place",
-			outputs: await readLiveIconOutputsAsync(deps.assets, placeId),
+			outputs: await readLiveIconOutputsAsync(deps.assets, {
+				options: deps.options,
+				placeId,
+			}),
 			serverSize: result.data.serverSize,
 		},
 		success: true,
@@ -58,10 +68,13 @@ export async function listPlacesAsync(
 	const ids: Array<RobloxAssetId> = [];
 	let pageToken: string | undefined;
 	do {
-		const listed = await deps.client.list({
-			universeId: deps.universeId,
-			...(pageToken === undefined ? {} : { pageToken }),
-		});
+		const listed = await deps.client.list(
+			{
+				universeId: deps.universeId,
+				...(pageToken === undefined ? {} : { pageToken }),
+			},
+			deps.options,
+		);
 		if (!listed.success) {
 			return listed;
 		}

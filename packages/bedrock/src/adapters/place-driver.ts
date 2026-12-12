@@ -13,7 +13,11 @@ import {
 import { withRedactedIcon } from "../core/redacted-icon.ts";
 import { resolvePlaceId, savedPlaceId } from "../core/resolve-roblox-id.ts";
 import type { PlaceDesiredState, PlaceOutputs, ResourceCurrentState } from "../core/resources.ts";
-import type { ResourceApplyContext, ResourceDriver } from "../ports/resource-driver.ts";
+import type {
+	ResourceApplyContext,
+	ResourceDriver,
+	ResourceReadContext,
+} from "../ports/resource-driver.ts";
 import type { RobloxAssetId } from "../types/ids.ts";
 import { reconcileAssetIconAsync, recordedImageInputs, setAssetIconAsync } from "./asset-icon.ts";
 import { applyRequestOptions } from "./create-request-options.ts";
@@ -203,14 +207,8 @@ export function createPlaceDriver(deps: PlaceDriverDeps): ResourceDriver<"place"
 				},
 			});
 		},
-		async list() {
-			return listPlacesAsync(liveReadDeps(deps));
-		},
 		...liveIconReader<"place">(deps.icon?.assets),
-		probeCreate: async () => deps.client.create({ universeId: deps.universeId }),
-		async read(placeId) {
-			return readPlaceAsync(liveReadDeps(deps), placeId);
-		},
+		...placeReads(deps),
 		async retire(current, context) {
 			return retirePlaceAsync(deps, { current, options: applyRequestOptions(context) });
 		},
@@ -222,8 +220,30 @@ export function createPlaceDriver(deps: PlaceDriverDeps): ResourceDriver<"place"
 	};
 }
 
-function liveReadDeps({ client, icon, universeId }: PlaceDriverDeps): PlaceLiveReadDeps {
-	return { assets: icon?.assets, client, universeId };
+function liveReadDeps(
+	{ client, icon, universeId }: PlaceDriverDeps,
+	context: ResourceReadContext | undefined,
+): PlaceLiveReadDeps {
+	return { assets: icon?.assets, client, options: applyRequestOptions(context), universeId };
+}
+
+function placeReads(
+	deps: PlaceDriverDeps,
+): Required<Pick<ResourceDriver<"place">, "list" | "probeCreate" | "read">> {
+	return {
+		async list(context) {
+			return listPlacesAsync(liveReadDeps(deps, context));
+		},
+		probeCreate: async (context) => {
+			return deps.client.create(
+				{ universeId: deps.universeId },
+				applyRequestOptions(context),
+			);
+		},
+		async read(placeId, context) {
+			return readPlaceAsync(liveReadDeps(deps, context), placeId);
+		},
+	};
 }
 
 function publishInputs({

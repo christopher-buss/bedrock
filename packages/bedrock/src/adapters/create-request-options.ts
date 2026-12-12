@@ -1,6 +1,6 @@
 import type { RequestOptions } from "@bedrock-rbx/ocale";
 
-import type { ResourceApplyContext } from "../ports/resource-driver.ts";
+import type { ResourceApplyContext, ResourceReadContext } from "../ports/resource-driver.ts";
 
 /**
  * Time limit of one create request. The SDK sets no default limit on a
@@ -11,14 +11,15 @@ import type { ResourceApplyContext } from "../ports/resource-driver.ts";
 const CREATE_TIMEOUT_MS = 120_000;
 
 /**
- * Build the request options for one non-create call of an apply. The SDK
- * keeps its own time limit.
+ * Build the request options for one non-create call of an apply, or for
+ * one read. The SDK keeps its own time limit.
  *
- * @param context - The apply context of the Operation, if any.
+ * @param context - The apply context of the Operation, or the read
+ *   context of the read, if any.
  * @returns The Interrupt signal when present, otherwise `undefined`.
  */
 export function applyRequestOptions(
-	context: ResourceApplyContext | undefined,
+	context: ResourceReadContext | undefined,
 ): RequestOptions | undefined {
 	return context?.signal === undefined ? undefined : { signal: context.signal };
 }

@@ -203,8 +203,11 @@ export function createUniverseDriver(deps: UniverseDriverDeps): ResourceDriver<"
 			return reconcileKnownUniverseAsync({ context, current: undefined, deps, desired });
 		},
 		...universeCreator(deps.universes),
-		async read(universeId) {
-			return readUniverseAsync(deps, universeId);
+		async read(universeId, context) {
+			return readUniverseAsync(
+				{ ...deps, options: applyRequestOptions(context) },
+				universeId,
+			);
 		},
 		...liveIconReader<"universe">(deps.icon?.assets),
 		...universeOwnerReader(deps.universes),
