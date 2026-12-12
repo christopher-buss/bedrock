@@ -43,17 +43,24 @@ describe(collectStartPlaceIssues, () => {
 		expect.assertions(1);
 
 		const issues = collectStartPlaceIssues({
+			environments: { production: { universe: { universeId: "1" } } },
+			universe: { displayName: "Game" },
+		});
+
+		expect(issues).toStrictEqual([]);
+	});
+
+	it("should leave an Environment that inherits a root universe with no ID to selection when another Environment names an ID", ({
+		expect,
+	}) => {
+		expect.assertions(1);
+
+		const issues = collectStartPlaceIssues({
 			environments: { production: { universe: { universeId: "1" } }, staging: {} },
 			universe: { displayName: "Game" },
 		});
 
-		expect(issues).toStrictEqual([
-			{
-				message:
-					'Environment "staging" provisions a new universe, so universe.startPlace must name the place entry that becomes its root place.',
-				path: ["universe", "startPlace"],
-			},
-		]);
+		expect(issues).toStrictEqual([]);
 	});
 
 	it("should require startPlace on the environment overlay that provisions a universe", ({

@@ -257,6 +257,44 @@ describe("provisioning a universe", () => {
 		);
 	});
 
+	it("should deploy the adopted Environment of a config whose other Environment provisions without startPlace", async ({
+		expect,
+	}) => {
+		expect.assertions(3);
+
+		const config: Config = {
+			environments: {
+				production: { universe: { universeId: NEW_UNIVERSE_ID } },
+				staging: {},
+			},
+			universe: { voiceChatEnabled: true },
+		};
+		const universes = createFakeHttpClient().mockResponse({
+			body: universeBody(),
+			status: 200,
+		});
+		const places = createFakeHttpClient();
+
+		const adopted = await deploy(deployOptions(config, { places, universes }));
+		const provisioned = await deploy({
+			...deployOptions(config, { places, universes }),
+			environment: "staging",
+		});
+
+		expect(adopted.success).toBeTrue();
+		expect(requestLines(universes)).toStrictEqual([
+			`PATCH /cloud/v2/universes/${NEW_UNIVERSE_ID}?updateMask=voiceChatEnabled`,
+		]);
+		expect(provisioned).toStrictEqual({
+			err: {
+				environment: "staging",
+				kind: "incompleteUniverseEntry",
+				missingField: "startPlace",
+			},
+			success: false,
+		});
+	});
+
 	it("should stop before any Operation when Roblox refuses the create", async ({ expect }) => {
 		expect.assertions(3);
 

@@ -40,8 +40,17 @@ interface EnvironmentView {
 export function collectStartPlaceIssues(
 	config: StartPlaceConfig,
 ): ReadonlyArray<ConfigValidationIssue> {
+	const isAnyAdopted = Object.values(config.environments).some(
+		(overlay) => overlay.universe?.universeId !== undefined,
+	);
 	return Object.entries(config.environments).flatMap(([environment, overlay]) => {
 		if (config.universe === undefined && overlay.universe === undefined) {
+			return [];
+		}
+
+		// An Environment that only inherits a root universe with no ID, next
+		// to one that names its own ID, is checked when a run selects it.
+		if (isAnyAdopted && overlay.universe === undefined) {
 			return [];
 		}
 

@@ -2563,6 +2563,26 @@ describe(validateConfig, () => {
 		expect(result.data.environments["production"]!.universe!.universeId).toBe("9999999999");
 	});
 
+	it("should accept a root universe with no universeId when one env supplies universeId and another env declares no universe overlay", ({
+		expect,
+	}) => {
+		expect.assertions(1);
+
+		const result = validateConfig(
+			{
+				environments: {
+					production: { universe: { universeId: "9999999999" } },
+					staging: {},
+				},
+				state: { backend: "gist", gistId: "root-gist" },
+				universe: { desktopEnabled: true },
+			},
+			SOURCE,
+		);
+
+		expect(result.success).toBeTrue();
+	});
+
 	it("should reject a config where one env supplies universeId and another env declares a universe overlay with neither universeId nor startPlace", ({
 		expect,
 	}) => {
