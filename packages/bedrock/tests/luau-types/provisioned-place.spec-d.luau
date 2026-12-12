@@ -14,4 +14,14 @@ t.describe("Provisioned places", function()
 		t.expectTypeOf(root.templatePlaceId):toEqualType<<string?>>()
 		t.expectTypeOf(overlay.templatePlaceId):toEqualType<<string?>>()
 	end)
+
+	t.it("should reject a templatePlaceId that is not a string", function()
+		-- @expect-error
+		local root: bedrock.PlaceEntry = { templatePlaceId = 95206881 }
+	end)
+
+	t.it("should reject an overlay templatePlaceId that is not a string", function()
+		-- @expect-error
+		local overlay: bedrock.PlaceOverlay = { templatePlaceId = 4711 }
+	end)
 end)
