@@ -27,10 +27,14 @@ The universe create needs `universe:write` on all experiences, a broader grant
 than any other bedrock operation. A grant on chosen experiences is not
 sufficient.
 
-Before the first create in a run, bedrock sends each route the run needs a
+Right before the first create of each kind in a run, bedrock sends that route a
 request that Roblox rejects without creating anything. If Roblox refuses the key
-(HTTP `403`), the run stops before any change and names the missing scope. Any
+(HTTP `403`), the run stops before that create and names the missing scope. Any
 other unexpected reply gives a warning, and the run continues.
+
+Bedrock checks and creates the universe first, then checks the place route. If
+the place route refuses the key, the new universe stays in state, and the next
+run reuses it after you fix the key.
 
 ## Provision a place
 
@@ -98,9 +102,10 @@ deploys the rest of the Environment into the new universe.
 
 - **`startPlace`** is required when the universe names no `universeId`. It must
   name a place entry that exists in every Environment that provisions the
-  universe, and that entry cannot declare a `placeId` there. Bedrock reads
-  `startPlace` only when it creates the universe, because Open Cloud cannot
-  change a root place.
+  universe, and that entry cannot declare a `placeId` there. Open Cloud cannot
+  change a root place, so the `startPlace` entry always takes the universe's
+  root place, and bedrock never creates a place for it. This also holds when the
+  universe names its `universeId` and the `startPlace` entry names no `placeId`.
 - **`groupId`** names the group that owns the new universe. Set it on the root
   `universe` block or per Environment. Without it, the API key owner owns the
   universe. After the create, `groupId` is a check: the run fails when that
@@ -126,10 +131,11 @@ place to change the names.
   entry later is a no-op. A different ID is an error: use Import or a Key
   rename.
 - **Retry a create.** A create whose result is unknown (a `5xx` reply, a
-  timeout, or a network failure after the request left) stops the run, and every
-  later run, until you resolve it. Check Creator Hub. If the item exists, import
-  it: for a universe, set `universeId` to its ID in config. If it does not
-  exist, follow the instructions in the error message.
+  malformed reply, a timeout, or a network failure after the request left) stops
+  the run, and every later run, until you resolve it. Check Creator Hub. If the
+  item exists, import it: for a universe, set `universeId` to its ID in config.
+  That is enough: the `startPlace` entry takes the universe's root place. If it
+  does not exist, follow the instructions in the error message.
 - **Delete.** Open Cloud cannot delete a universe or a place. See
   [Remove or Rename Resources](/bedrock/guide/remove-or-rename-resources) for
   what retiring a provisioned item does.

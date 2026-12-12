@@ -143,3 +143,18 @@ Not probed: the owner of a universe that a group-owned key creates with no
 `groupId`. Roblox deprecates group-owned keys, and bedrock does not support
 them. Use a user-owned key, for example on a service account, and declare the
 owner with `groupId`.
+
+## Amendment: 2026-12-12, Key probe timing
+
+The Decision text "before the first create in a run, bedrock sends each route
+the plan needs" describes the probe set, not its timing. Each route is probed
+once, right before the first create of its kind. The universe route is probed
+and the universe created first (the provision stage runs before Diff), then the
+place route is probed before the first place create. A `403` on the place route
+therefore stops the run after the universe exists; the universe stays in State
+and the next run reuses it.
+
+Also from review: the `startPlace` entry that names no `placeId` binds to the
+universe's root place whenever the universe ID is known, adopted or provisioned.
+Bedrock never plans a create for it, so naming `universeId` alone recovers from
+a universe create with an unknown result.
