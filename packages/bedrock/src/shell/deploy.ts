@@ -36,6 +36,7 @@ import type { Operation } from "../core/operations.ts";
 import { placesNeedingApiKey } from "../core/places-needing-api-key.ts";
 import { EMPTY_PLUGIN_REGISTRY, type PluginRegistry } from "../core/plugin-registry.ts";
 import { prepareReconcile } from "../core/prepare-reconcile.ts";
+import { withoutProvisionedFiles, withoutTrackedProvisions } from "../core/provisioned-place.ts";
 import { resolveStateConfig, type StateNotConfiguredError } from "../core/resolve-state-config.ts";
 import type {
 	ResourceCurrentState,
@@ -1240,12 +1241,18 @@ function emitTerminalEvent({ environment, progress, result }: EmitTerminalEventI
 
 async function resolveDesiredStateAsync(
 	dependencies: ResolvedDependencies,
-	include?: (input: ResourceDesiredInput) => boolean,
+	{
+		include,
+		resources = flattenConfig(dependencies.config),
+	}: {
+		readonly include?: ((input: ResourceDesiredInput) => boolean) | undefined;
+		readonly resources?: ReadonlyArray<ResourceDesiredInput>;
+	} = {},
 ): Promise<Result<ReadonlyArray<ResourceDesiredState | RetiredInput>, DeployError>> {
 	const desired = await buildDesired({
 		include,
 		readFile: dependencies.readFile,
-		resources: flattenConfig(dependencies.config),
+		resources,
 	});
 	if (!desired.success) {
 		return { err: { cause: desired.err, kind: "buildDesiredFailed" }, success: false };
@@ -1362,7 +1369,14 @@ async function loadReconcileInputsAsync({
 		stage === undefined
 			? undefined
 			: (input: ResourceDesiredInput) => needsArtifact(input) === (stage === "artifacts");
-	const desired = await resolveDesiredStateAsync(dependencies, include);
+	// The asset stage creates a provisioned place before the build step, from
+	// its template and without its file; the publish stage publishes the file.
+	const resources = flattenConfig(dependencies.config);
+	const isAssetStage = stage === "assets";
+	const desired = await resolveDesiredStateAsync(dependencies, {
+		include,
+		resources: isAssetStage ? withoutProvisionedFiles(resources) : resources,
+	});
 	if (!desired.success) {
 		return desired;
 	}
@@ -1372,7 +1386,16 @@ async function loadReconcileInputsAsync({
 		return { err: { cause: prior.err, kind: "stateReadFailed" }, success: false };
 	}
 
-	return prepareInputs(dependencies, { desired: desired.data, prior: prior.data, stage });
+	return prepareInputs(dependencies, {
+		desired: isAssetStage
+			? withoutTrackedProvisions(desired.data, {
+					prior: prior.data.state?.resources ?? [],
+					resources,
+				})
+			: desired.data,
+		prior: prior.data,
+		stage,
+	});
 }
 
 /**

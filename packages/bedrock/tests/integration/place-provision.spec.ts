@@ -311,4 +311,88 @@ describe("provisioning a place with a filePath", () => {
 			expect.objectContaining({ outputs: { placeId: NEW_PLACE_ID, versionNumber: 1 } }),
 		]);
 	});
+
+	it("should create the place before the build step, so the codegen emitter sees its placeId", async ({
+		expect,
+	}) => {
+		expect.assertions(4);
+
+		const http = createFakeHttpClient()
+			.mockResponse({ body: { placeId: Number(NEW_PLACE_ID) }, status: 200 })
+			.mockResponse({ body: validPlaceBody(), status: 200 })
+			.mockResponse({ body: { versionNumber: 1 }, status: 200 });
+		const store = fakeStateStore();
+		const requestsAtBuild: Array<number> = [];
+		const emitted: Array<unknown> = [];
+
+		const result = await deploy({
+			build: () => {
+				requestsAtBuild.push(http.requests.length);
+			},
+			codegenWriter: {
+				async write() {
+					return { data: undefined, success: true };
+				},
+			},
+			config: { ...buildableConfig(), codegen: { enabled: true } },
+			emit: ({ environments }) => {
+				emitted.push(environments["production"]!.resources[0]!.outputs);
+				return [];
+			},
+			environment: "production",
+			readFile: async () => new Uint8Array(),
+			registry: registryFor(http),
+			statePort: store.port,
+		});
+		assert(result.success, JSON.stringify(result));
+
+		expect(requestsAtBuild).toStrictEqual([2]);
+		expect(emitted).toStrictEqual([{ placeId: NEW_PLACE_ID, versionNumber: undefined }]);
+		expect(requestLines(http)).toStrictEqual([CREATE_URL, PATCH_URL, PUBLISH_URL]);
+		expect(store.states.get("production")!.resources).toStrictEqual([
+			expect.objectContaining({
+				filePath: "lobby.rbxl",
+				outputs: { placeId: NEW_PLACE_ID, versionNumber: 1 },
+			}),
+		]);
+	});
+
+	it("should publish on the next codegen deploy without a second create when the publish fails", async ({
+		expect,
+	}) => {
+		expect.assertions(2);
+
+		const http = createFakeHttpClient()
+			.mockResponse({ body: { placeId: Number(NEW_PLACE_ID) }, status: 200 })
+			.mockResponse({ body: validPlaceBody(), status: 200 })
+			.mockApiError({ statusCode: 400 })
+			.mockResponse({ body: { versionNumber: 1 }, status: 200 });
+		const store = fakeStateStore();
+		async function deployOnce() {
+			return deploy({
+				build: () => {},
+				codegenWriter: {
+					async write() {
+						return { data: undefined, success: true };
+					},
+				},
+				config: { ...buildableConfig(), codegen: { enabled: true } },
+				emit: () => [],
+				environment: "production",
+				live: false,
+				readFile: async () => new Uint8Array(),
+				registry: registryFor(http),
+				statePort: store.port,
+			});
+		}
+
+		const first = await deployOnce();
+
+		expect(first.success).toBeFalse();
+
+		const second = await deployOnce();
+		assert(second.success, JSON.stringify(second));
+
+		expect(requestLines(http).slice(3)).toStrictEqual([PUBLISH_URL]);
+	});
 });
