@@ -23,11 +23,10 @@ t.describe("Required resource fields", function()
 		local root: bedrock.PlaceEntry = { serverSize = "20" }
 		-- @expect-error
 		local overlay: bedrock.PlaceOverlay = { placeId = 123 }
-	end)
-
-	t.it("should reject an environment place overlay without its identity", function()
 		-- @expect-error
-		local config = bedrock.defineConfig({ environments = { production = { places = { lobby = { serverSize = 20 } } } } })
+		local template: bedrock.PlaceEntry = { templatePlaceId = 123 }
+		-- @expect-error
+		local overlayTemplate: bedrock.PlaceOverlay = { templatePlaceId = 123 }
 	end)
 
 	t.it("should reject wrong-typed universe and environment entries", function()

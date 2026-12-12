@@ -54,6 +54,7 @@ t.describe("Resource entry shapes", function()
 			icon: ({ ["en-us"]: string, [string]: never } | "$none")?,
 			redacted: (boolean | bedrock.RedactedPlaceOverride)?,
 			serverSize: number?,
+			templatePlaceId: string?,
 		}
 		t.expectType<<bedrock.PlaceEntry>>():toEqualType<<Expected>>()
 	end)

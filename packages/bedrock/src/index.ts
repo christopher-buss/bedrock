@@ -218,6 +218,7 @@ export {
 } from "./core/schema.ts";
 export {
 	selectEnvironment,
+	// eslint-disable-next-line ts/no-deprecated -- still exported until a breaking release removes it.
 	type IncompletePlaceEntryError,
 	type IncompleteUniverseEntryError,
 	type SelectEnvironmentError,

@@ -10,7 +10,7 @@ import type {
 	UniverseManagedFlag,
 } from "#src/core/resources";
 import { UNIVERSE_MANAGED_FLAGS, UNIVERSE_SINGLETON_KEY } from "#src/core/resources";
-import { asResourceKey, asRobloxAssetId, asSha256Hex } from "#src/types/ids";
+import { asResourceKey, asRobloxAssetId, asSha256Hex, type RobloxAssetId } from "#src/types/ids";
 
 type WithIcon<T extends { icon?: unknown; iconFileHashes?: unknown }> = SetRequired<
 	T,
@@ -115,9 +115,12 @@ export function gamePassCurrent(
  * object to tweak individual fields without re-stating the defaults.
  *
  * @param overrides - Fields to override on the default fixture.
- * @returns A desired-state fixture with the overrides applied.
+ * @returns A desired-state fixture of an adopted place with the overrides
+ *   applied.
  */
-export function placeDesired(overrides?: Partial<PlaceDesiredState>): PlaceDesiredState {
+export function placeDesired(
+	overrides?: Partial<PlaceDesiredState>,
+): PlaceDesiredState & { readonly placeId: RobloxAssetId } {
 	return {
 		key: asResourceKey("start-place"),
 		description: undefined,
@@ -141,7 +144,7 @@ export function placeDesired(overrides?: Partial<PlaceDesiredState>): PlaceDesir
  */
 export function placeCurrent(
 	overrides?: Partial<ResourceCurrentState<"place">>,
-): ResourceCurrentState<"place"> {
+): ResourceCurrentState<"place"> & { readonly placeId: RobloxAssetId } {
 	return {
 		...placeDesired(),
 		outputs: { versionNumber: 1 },
