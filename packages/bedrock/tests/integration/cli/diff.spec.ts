@@ -227,4 +227,40 @@ describe("cli diff dispatch", () => {
 			expect.stringContaining("- gamePass:vip-pass VIP Pass (id 9876543210) retire"),
 		);
 	});
+
+	it("should say a provisioned place retire leaves the place live on Roblox", async ({
+		expect,
+	}) => {
+		expect.assertions(3);
+
+		const { placeId: _adopted, ...provisionedFields } = placeCurrent();
+		const current = {
+			...provisionedFields,
+			outputs: { placeId: asRobloxAssetId("4711"), versionNumber: 1 },
+		};
+		const untracked = {
+			...current,
+			key: asResourceKey("old"),
+			outputs: { placeId: asRobloxAssetId("42"), versionNumber: 1 },
+		};
+		const harness = buildHarness([
+			{
+				data: {
+					...emptyPreview("production"),
+					ops: [
+						{ key: current.key, current, type: "retire" },
+						{ key: untracked.key, current: untracked, type: "untrack" },
+					],
+				},
+				success: true,
+			},
+		]);
+		dispatch(harness.prog, ["diff", "--env", "production"]);
+
+		await expect(harness.exitPromise).resolves.toBe(0);
+		expect(harness.clack.logMessage).toHaveBeenCalledWith(
+			"- place:start-place start-place (id 4711) retire; the place stays live on Roblox: Open Cloud cannot delete it",
+		);
+		expect(harness.clack.logMessage).toHaveBeenCalledWith("- place:old old (id 42) untrack");
+	});
 });
