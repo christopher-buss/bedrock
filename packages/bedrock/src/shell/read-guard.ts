@@ -28,7 +28,12 @@ export function guardReads<K extends ResourceKind>(
 		return driver;
 	}
 
-	return { ...driver, ...wrappedChecks(driver, interrupt), ...wrappedReads(driver, interrupt) };
+	return {
+		...driver,
+		...boundWrites(driver),
+		...wrappedChecks(driver, interrupt),
+		...wrappedReads(driver, interrupt),
+	};
 }
 
 /**
@@ -48,6 +53,30 @@ export function guardRegistry(
 		gamePass: guardReads(registry.gamePass, interrupt),
 		place: guardReads(registry.place, interrupt),
 		universe: guardReads(registry.universe, interrupt),
+	};
+}
+
+/**
+ * Bind each write of `driver` to it. A spread copies only own properties, so a
+ * Driver whose methods live on a class would lose them.
+ *
+ * @template K - Kind of the Driver.
+ * @param driver - The Driver whose writes to keep.
+ * @returns The writes, each with `driver` as its receiver.
+ */
+function boundWrites<K extends ResourceKind>(
+	driver: ResourceDriver<K>,
+): Pick<ResourceDriver<K>, "create" | "createUniverse" | "retire" | "setVisibility" | "update"> {
+	return {
+		create: driver.create.bind(driver),
+		retire: driver.retire.bind(driver),
+		...(driver.createUniverse === undefined
+			? {}
+			: { createUniverse: driver.createUniverse.bind(driver) }),
+		...(driver.setVisibility === undefined
+			? {}
+			: { setVisibility: driver.setVisibility.bind(driver) }),
+		...(driver.update === undefined ? {} : { update: driver.update.bind(driver) }),
 	};
 }
 

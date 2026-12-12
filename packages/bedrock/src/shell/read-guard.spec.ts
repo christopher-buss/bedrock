@@ -1,4 +1,5 @@
 import { OpenCloudError, RequestAbortedError } from "@bedrock-rbx/ocale";
+import { fromPartial } from "@total-typescript/shoehorn";
 
 import { describe, it } from "vitest";
 
@@ -162,6 +163,83 @@ describe(guardReads, () => {
 		const driver = guardReads(base<"badge">(), watchRunInterrupt(signal, undefined));
 
 		expect(Object.keys(driver).toSorted()).toStrictEqual(["create", "retire"]);
+	});
+
+	it("should keep every method of a Driver whose methods live on a class", async ({ expect }) => {
+		expect.assertions(2);
+
+		class ClassDriver implements ResourceDriver<"universe"> {
+			readonly #calls: Array<string> = [];
+
+			public get calls(): ReadonlyArray<string> {
+				return this.#calls;
+			}
+
+			public async create(): ReturnType<ResourceDriver<"universe">["create"]> {
+				this.#calls.push("create");
+				return { err: new OpenCloudError("no create"), success: false };
+			}
+
+			public async createUniverse(): ReturnType<
+				NonNullable<ResourceDriver<"universe">["createUniverse"]>
+			> {
+				this.#calls.push("createUniverse");
+				return { err: new OpenCloudError("no create"), success: false };
+			}
+
+			public async read(
+				id: string,
+				context?: ResourceReadContext,
+			): ReturnType<NonNullable<ResourceDriver<"universe">["read"]>> {
+				this.#calls.push(describeContext(`read ${id}`, context));
+				return { data: undefined, success: true };
+			}
+
+			public async retire(): ReturnType<ResourceDriver<"universe">["retire"]> {
+				this.#calls.push("retire");
+				return { data: undefined, success: true };
+			}
+
+			public async setVisibility(): ReturnType<
+				NonNullable<ResourceDriver<"universe">["setVisibility"]>
+			> {
+				this.#calls.push("setVisibility");
+				return { data: undefined, success: true };
+			}
+
+			public async update(): ReturnType<NonNullable<ResourceDriver<"universe">["update"]>> {
+				this.#calls.push("update");
+				return { err: new OpenCloudError("no update"), success: false };
+			}
+		}
+
+		const inner = new ClassDriver();
+		const { signal } = new AbortController();
+		const driver = { ...guardReads(inner, watchRunInterrupt(signal, undefined)) };
+
+		await driver.create(fromPartial({}));
+		await driver.createUniverse!(fromPartial({}));
+		await driver.read!(ID);
+		await driver.retire(fromPartial({}));
+		await driver.setVisibility!("7", "private");
+		await driver.update!(fromPartial({}), fromPartial({}));
+
+		expect(inner.calls).toStrictEqual([
+			"create",
+			"createUniverse",
+			"read 11:false",
+			"retire",
+			"setVisibility",
+			"update",
+		]);
+		expect(Object.keys(driver).toSorted()).toStrictEqual([
+			"create",
+			"createUniverse",
+			"read",
+			"retire",
+			"setVisibility",
+			"update",
+		]);
 	});
 
 	it("should pass a refusal from the Driver through", async ({ expect }) => {
