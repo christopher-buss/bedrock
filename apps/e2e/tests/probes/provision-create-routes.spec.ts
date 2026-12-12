@@ -20,7 +20,9 @@ import { assert, describe, it } from "vitest";
 //    owns with HTTP 400 "Invalid template place.", whether it is a root
 //    place or not. Roblox's Baseplate (95206881) is accepted. The place route
 //    accepts the same owned places.
-//  - Not yet run: a key without the create scopes, and a group-owned key.
+//  - 2026-12-12, user-owned key with access to the test universe but without
+//    the create scopes: `{}` gets HTTP 403 on both routes.
+//  - Not yet run: a group-owned key.
 const RUN_PROBES = process.env["BEDROCK_RUN_PROBES"] === "1";
 const API_KEY = process.env["BEDROCK_API_KEY"];
 const UNIVERSE_ID = process.env["ROBLOX_TEST_UNIVERSE_ID"];

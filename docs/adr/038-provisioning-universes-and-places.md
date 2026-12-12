@@ -136,7 +136,10 @@ user-owned key that has both scopes:
   template and publishes its own content with `filePath`; the user docs say so.
 - `{}` still gets `400` on both routes and creates nothing.
 
-Still open, because no key of that kind was available: the reply a key without
-the scopes gets for `{}` (the probes assert the `403` the key check relies on),
-and the owner of a universe a group-owned key creates with no `groupId`. Both
-probes skip until their keys are set.
+- A user-owned key with access to the test universe but without
+  `universe.place:write` and `universe:write` gets `403` for `{}` on both
+  routes. This is the reply the key check relies on.
+
+Still open, because no key of that kind was available: the owner of a universe a
+group-owned key creates with no `groupId`. That probe skips until its key is
+set.
