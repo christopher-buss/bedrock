@@ -1,9 +1,9 @@
 import { describe, it } from "vitest";
 
-import { gamePassCurrent, placeCurrent } from "#tests/helpers/resources";
+import { gamePassCurrent, placeCurrent, universeCurrent } from "#tests/helpers/resources";
 import { asResourceKey, asRobloxAssetId } from "../types/ids.ts";
 import { rebindPlaceIds } from "./rebind-place-ids.ts";
-import type { ResourceCurrentState } from "./resources.ts";
+import { type ResourceCurrentState, UNIVERSE_SINGLETON_KEY } from "./resources.ts";
 
 const LOBBY = asResourceKey("lobby");
 
@@ -80,5 +80,63 @@ describe(rebindPlaceIds, () => {
 				[pass, provisioned("777")],
 			),
 		).toStrictEqual([pass, provisioned("777")]);
+	});
+
+	it("should refuse a provisioned universe whose declaration names another universeId", ({
+		expect,
+	}) => {
+		expect.assertions(1);
+
+		const { universeId: _universeId, ...universe } = universeCurrent({
+			outputs: { rootPlaceId: asRobloxAssetId("901"), universeId: asRobloxAssetId("900") },
+		});
+
+		expect(
+			rebindPlaceIds(
+				[{ key: UNIVERSE_SINGLETON_KEY, kind: "universe", universeId: "555" }],
+				[universe],
+			),
+		).toBe(
+			"The universe tracks universe 900, which a deploy created, but config now names universeId 555. Remove the universeId to keep managing universe 900. To manage universe 555, import universe 555 by naming its universeId in an Environment whose State tracks no universe.",
+		);
+	});
+
+	it.for([
+		["names the tracked universeId", "900"],
+		["names no universeId", undefined],
+	] as const)(
+		"should keep a provisioned universe whose declaration %s",
+		([, universeId], { expect }) => {
+			expect.assertions(1);
+
+			const universe = universeCurrent({
+				outputs: {
+					rootPlaceId: asRobloxAssetId("901"),
+					universeId: asRobloxAssetId("900"),
+				},
+			});
+
+			expect(
+				rebindPlaceIds(
+					[{ key: UNIVERSE_SINGLETON_KEY, kind: "universe", universeId }],
+					[universe],
+				),
+			).toStrictEqual([universe]);
+		},
+	);
+
+	it("should keep an adopted universe whose declaration names another universeId", ({
+		expect,
+	}) => {
+		expect.assertions(1);
+
+		const universe = universeCurrent();
+
+		expect(
+			rebindPlaceIds(
+				[{ key: UNIVERSE_SINGLETON_KEY, kind: "universe", universeId: "555" }],
+				[universe],
+			),
+		).toStrictEqual([universe]);
 	});
 });

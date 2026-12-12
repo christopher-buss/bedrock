@@ -116,33 +116,91 @@ export async function provisionUniverseAsync(
 		return { err: { cause: prior.err, kind: "stateReadFailed" }, success: false };
 	}
 
-	const tracked = prior.data.state?.resources.find(
-		(resource): resource is ResourceCurrentState<"universe"> => resource.kind === "universe",
+	return (
+		(await trackedUniverseAsync(inputs, prior.data)) ?? provisionNewAsync(inputs, prior.data)
 	);
-	if (tracked !== undefined) {
-		return { data: withUniverseId(config, savedUniverseId(tracked)), success: true };
+}
+
+/**
+ * Move the `universeId` of an adopted universe into its Outputs in State
+ * once the config names none, so the universe stays managed as if a deploy
+ * had created it. A universe whose Outputs hold the ID is left as it is.
+ *
+ * @param inputs - The stage inputs.
+ * @param read - The State read, and the universe it tracks.
+ * @returns Success, or the State write failure.
+ */
+async function moveAdoptedIdAsync(
+	inputs: ProvisionUniverseInputs,
+	{
+		saved,
+		tracked,
+	}: {
+		readonly saved: StateRecord & { readonly state: BedrockState };
+		readonly tracked: ResourceCurrentState<"universe">;
+	},
+): Promise<Result<void, ProvisionUniverseError>> {
+	const { universeId, ...rest } = tracked;
+	if (universeId === undefined || tracked.outputs.universeId !== undefined) {
+		return { data: undefined, success: true };
 	}
 
-	const held = universeMarker(prior.data.state);
-	if (held !== undefined) {
-		return { err: { creates: [held], kind: "unconfirmedPaidCreates" }, success: false };
-	}
-
-	const created = await createUniverseAsync(inputs);
-	if (!created.success) {
-		return created.err.kind === "unknownOutcome"
-			? holdAsync(inputs, { prior: prior.data, sentAt: created.err.sentAt })
-			: { err: created.err, success: false };
-	}
-
-	const written = await recordAsync(inputs, { created: created.data, prior: prior.data });
+	const moved: ResourceCurrentState<"universe"> = {
+		...rest,
+		outputs: { ...tracked.outputs, universeId },
+	};
+	const state: BedrockState = {
+		...saved.state,
+		resources: saved.state.resources.map((resource) => {
+			return resource === tracked ? moved : resource;
+		}),
+	};
+	const written = await inputs.statePort.write(state, saved.version);
 	return written.success
-		? { data: withUniverseId(config, created.data.universeId), success: true }
-		: written;
+		? written
+		: {
+				err: {
+					cause: written.err,
+					kind: "stateWriteFailed",
+					unrecorded: [],
+					unsavedState: state,
+				},
+				success: false,
+			};
 }
 
 function withUniverseId(config: ResolvedConfig, universeId: RobloxAssetId): ResolvedConfig {
 	return { ...config, universe: { ...config.universe, universeId } };
+}
+
+/**
+ * Take the universe State tracks, moving an adopted universe's ID into its
+ * Outputs.
+ *
+ * @param inputs - The stage inputs.
+ * @param prior - The State read.
+ * @returns The config with the tracked universe's ID, the State write
+ *   failure, or `undefined` when State tracks no universe.
+ */
+async function trackedUniverseAsync(
+	inputs: ProvisionUniverseInputs,
+	prior: StateRecord,
+): Promise<Result<ResolvedConfig, ProvisionUniverseError> | undefined> {
+	const saved = prior.state;
+	const tracked = saved?.resources.find(
+		(resource): resource is ResourceCurrentState<"universe"> => resource.kind === "universe",
+	);
+	if (saved === undefined || tracked === undefined) {
+		return undefined;
+	}
+
+	const moved = await moveAdoptedIdAsync(inputs, {
+		saved: { state: saved, version: prior.version },
+		tracked,
+	});
+	return moved.success
+		? { data: withUniverseId(inputs.config, savedUniverseId(tracked)), success: true }
+		: moved;
 }
 
 function templatePlaceId(config: ResolvedConfig): RobloxAssetId {
@@ -306,4 +364,34 @@ async function recordAsync(
 				},
 				success: false,
 			};
+}
+
+/**
+ * Create the universe State does not track, unless State holds it, and
+ * record it at once.
+ *
+ * @param inputs - The stage inputs.
+ * @param prior - The State read.
+ * @returns The config with the new universe's ID, or why the stage stopped.
+ */
+async function provisionNewAsync(
+	inputs: ProvisionUniverseInputs,
+	prior: StateRecord,
+): Promise<Result<ResolvedConfig, ProvisionUniverseError>> {
+	const held = universeMarker(prior.state);
+	if (held !== undefined) {
+		return { err: { creates: [held], kind: "unconfirmedPaidCreates" }, success: false };
+	}
+
+	const created = await createUniverseAsync(inputs);
+	if (!created.success) {
+		return created.err.kind === "unknownOutcome"
+			? holdAsync(inputs, { prior, sentAt: created.err.sentAt })
+			: { err: created.err, success: false };
+	}
+
+	const written = await recordAsync(inputs, { created: created.data, prior });
+	return written.success
+		? { data: withUniverseId(inputs.config, created.data.universeId), success: true }
+		: written;
 }
