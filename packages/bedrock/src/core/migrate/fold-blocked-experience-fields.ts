@@ -7,12 +7,9 @@ import {
 import type { MigrationWarning } from "./migration-report.ts";
 import type { MantleResource } from "./types.ts";
 
-const EXPERIENCE_KIND = "experience";
 const EXPERIENCE_CONFIGURATION_KIND = "experienceConfiguration";
 const UNIVERSE_AVATAR_PREFIX = "universeAvatar";
 const UNIVERSE_AVATAR_REASON = "avatar configuration has no Open Cloud equivalent";
-const GROUP_ID_REASON =
-	"Mantle used `groupId` to set the owning group when creating the experience. Bedrock requires pre-existing universe and place IDs and does not use this field.";
 
 /**
  * `experienceConfiguration_singleton` fields with no Open Cloud writable
@@ -37,10 +34,10 @@ const BLOCKED_FIELDS: ReadonlyArray<BlockedFieldRule> = [
 /**
  * Emit one `blocked` `MigrationWarning` per non-`undefined` legacy-only
  * field on the experience-side Mantle resources: every entry in the
- * static `BLOCKED_FIELDS` table on `experienceConfiguration_singleton`,
- * any key under the `universeAvatar` prefix, and `groupId` on
- * `experience_singleton`. The Mantle null sentinel (`~`) is normalized
- * to `undefined` by `parseState`, so absent and null fields both skip.
+ * static `BLOCKED_FIELDS` table on `experienceConfiguration_singleton`
+ * and any key under the `universeAvatar` prefix. The Mantle null
+ * sentinel (`~`) is normalized to `undefined` by `parseState`, so absent
+ * and null fields both skip.
  *
  * The fragment's `entryFragment` is always empty; this fold contributes
  * only warnings, and the `warnings` array is empty when none of the
@@ -54,23 +51,8 @@ export function foldBlockedExperienceFields(
 ): FoldFragment {
 	return {
 		entryFragment: {},
-		warnings: [...configWarnings(resources), ...groupIdWarnings(resources)],
+		warnings: configWarnings(resources),
 	};
-}
-
-function groupIdWarnings(
-	resources: ReadonlyArray<MantleResource>,
-): ReadonlyArray<MigrationWarning> {
-	const experience = resources.find((resource) => resource.kind === EXPERIENCE_KIND);
-	if (
-		experience === undefined ||
-		!isObjectPayload(experience.inputs) ||
-		experience.inputs["groupId"] === undefined
-	) {
-		return [];
-	}
-
-	return [blockedWarning("experience_singleton.groupId", GROUP_ID_REASON)];
 }
 
 function staticFieldWarnings(inputs: Record<string, unknown>): ReadonlyArray<MigrationWarning> {

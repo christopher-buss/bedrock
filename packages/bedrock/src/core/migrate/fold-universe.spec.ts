@@ -1280,9 +1280,11 @@ describe(foldUniverse, () => {
 
 			expect(result.warnings).toStrictEqual([]);
 		});
+	});
 
-		it("should emit a blocked warning when experience.inputs.groupId is set", ({ expect }) => {
-			expect.assertions(1);
+	describe("experience groupId fold", () => {
+		it("should carry experience.inputs.groupId onto the universe entry", ({ expect }) => {
+			expect.assertions(2);
 
 			const result = foldUniverse([
 				{
@@ -1296,29 +1298,63 @@ describe(foldUniverse, () => {
 
 			assert(result !== undefined);
 
-			expect(result.warnings).toStrictEqual([
-				{
-					kind: "blocked",
-					mantlePath: "experience_singleton.groupId",
-					reason: "Mantle used `groupId` to set the owning group when creating the experience. Bedrock requires pre-existing universe and place IDs and does not use this field.",
-				},
-			]);
+			expect(result.entry.groupId).toBe("12345");
+			expect(result.warnings).toStrictEqual([]);
 		});
 
-		it("should not emit a groupId blocked warning when groupId is undefined", ({ expect }) => {
+		it("should accept a groupId that Mantle stored as a string", ({ expect }) => {
 			expect.assertions(1);
+
+			const result = foldUniverse([
+				{
+					key: "singleton",
+					dependencies: [],
+					inputs: { groupId: "678" },
+					kind: "experience",
+					outputs: DEFAULT_EXPERIENCE_OUTPUTS,
+				},
+			]);
+
+			assert(result !== undefined);
+
+			expect(result.entry.groupId).toBe("678");
+		});
+
+		it("should omit groupId from the entry when Mantle has none", ({ expect }) => {
+			expect.assertions(2);
 
 			const result = foldUniverse([experience(DEFAULT_EXPERIENCE_OUTPUTS)]);
 
 			assert(result !== undefined);
 
+			expect(result.entry).not.toHaveProperty("groupId");
 			expect(result.warnings).toStrictEqual([]);
+		});
+
+		it("should omit groupId from the entry when the experience inputs are not an object", ({
+			expect,
+		}) => {
+			expect.assertions(1);
+
+			const result = foldUniverse([
+				{
+					key: "singleton",
+					dependencies: [],
+					inputs: undefined,
+					kind: "experience",
+					outputs: DEFAULT_EXPERIENCE_OUTPUTS,
+				},
+			]);
+
+			assert(result !== undefined);
+
+			expect(result.entry).not.toHaveProperty("groupId");
 		});
 
 		it("should read groupId from the experience resource even when other resources precede it", ({
 			expect,
 		}) => {
-			expect.assertions(2);
+			expect.assertions(1);
 
 			const result = foldUniverse([
 				experienceConfig({ allowPrivateServers: undefined }),
@@ -1333,18 +1369,7 @@ describe(foldUniverse, () => {
 
 			assert(result !== undefined);
 
-			const groupIdBlocked = result.warnings
-				.filter((warning) => warning.kind === "blocked")
-				.filter((warning) => warning.mantlePath === "experience_singleton.groupId");
-
-			expect(groupIdBlocked).toHaveLength(1);
-
-			const [blocked] = groupIdBlocked;
-			assert(blocked !== undefined);
-
-			expect(blocked.reason).toBe(
-				"Mantle used `groupId` to set the owning group when creating the experience. Bedrock requires pre-existing universe and place IDs and does not use this field.",
-			);
+			expect(result.entry.groupId).toBe("12345");
 		});
 	});
 });
