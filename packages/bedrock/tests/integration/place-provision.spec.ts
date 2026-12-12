@@ -1,4 +1,5 @@
 import {
+	asResourceKey,
 	asRobloxAssetId,
 	buildDesired,
 	createPlaceDriver,
@@ -23,6 +24,7 @@ import { none } from "#src/core/none";
 import type { Config } from "#src/core/schema";
 import type { BedrockState } from "#src/core/state";
 import { mockIconUpdate, requestLines } from "#tests/helpers/asset-icon";
+import { placeCurrent } from "#tests/helpers/resources";
 import { fakeStateStore } from "#tests/helpers/state-store";
 
 const UNIVERSE_ID = "123";
@@ -337,6 +339,201 @@ describe("provisioning a config-only place", () => {
 				outputs: { placeId: NEW_PLACE_ID, versionNumber: undefined },
 			}),
 		]);
+	});
+
+	it("should never plan a create for a Key that State tracks, whatever its config says", async ({
+		expect,
+	}) => {
+		expect.assertions(2);
+
+		const tracked = placeCurrent({
+			key: asResourceKey("lobby"),
+			description: "The lobby.",
+			displayName: "Lobby",
+			fileHash: undefined,
+			filePath: undefined,
+			serverSize: 20,
+		});
+		const store = fakeStateStore({
+			initial: {
+				production: { environment: "production", resources: [tracked], version: 1 },
+			},
+		});
+		const resolved = selectEnvironment(lobbyConfig(), "production");
+		assert(resolved.success);
+		const desired = await buildDesired({
+			readFile: async () => new Uint8Array(),
+			resources: flattenConfig(resolved.data),
+		});
+		assert(desired.success);
+
+		expect(diff(desired.data, [tracked]).map((op) => op.type)).not.toContain("create");
+
+		const http = createFakeHttpClient();
+		const result = await deploy({
+			config: lobbyConfig(),
+			environment: "production",
+			live: false,
+			readFile: async () => new Uint8Array(),
+			registry: registryFor(http),
+			statePort: store.port,
+		});
+		assert(result.success, JSON.stringify(result));
+
+		expect(requestLines(http)).toStrictEqual([]);
+	});
+
+	it("should keep managing the same place, its ID now in Outputs, when a deployed entry drops its placeId", async ({
+		expect,
+	}) => {
+		expect.assertions(2);
+
+		const adopted = placeCurrent({
+			key: asResourceKey("lobby"),
+			description: "The lobby.",
+			displayName: "Lobby",
+			fileHash: undefined,
+			filePath: undefined,
+			placeId: asRobloxAssetId("11"),
+			serverSize: 20,
+		});
+		const store = fakeStateStore({
+			initial: {
+				production: { environment: "production", resources: [adopted], version: 1 },
+			},
+		});
+		const http = createFakeHttpClient();
+
+		const result = await deploy({
+			config: lobbyConfig(),
+			environment: "production",
+			live: false,
+			readFile: async () => new Uint8Array(),
+			registry: registryFor(http),
+			statePort: store.port,
+		});
+		assert(result.success, JSON.stringify(result));
+
+		expect(requestLines(http)).toStrictEqual([]);
+		expect(store.states.get("production")!.resources).toStrictEqual([
+			{
+				key: "lobby",
+				description: "The lobby.",
+				displayName: "Lobby",
+				fileHash: undefined,
+				filePath: undefined,
+				kind: "place",
+				outputs: { placeId: "11", versionNumber: 1 },
+				serverSize: 20,
+			},
+		]);
+	});
+
+	it("should not publish the place file again when a deployed entry drops its placeId", async ({
+		expect,
+	}) => {
+		expect.assertions(2);
+
+		const adopted = placeCurrent({
+			key: asResourceKey("lobby"),
+			description: "The lobby.",
+			displayName: "Lobby",
+			placeId: asRobloxAssetId("11"),
+			serverSize: 20,
+		});
+		const store = fakeStateStore({
+			initial: {
+				production: { environment: "production", resources: [adopted], version: 1 },
+			},
+		});
+		const http = createFakeHttpClient();
+
+		const result = await deploy({
+			config: lobbyConfig({ filePath: adopted.filePath }),
+			environment: "production",
+			live: false,
+			readFile: async () => new Uint8Array([1, 2, 3]),
+			registry: registryFor(http),
+			statePort: store.port,
+		});
+		assert(result.success, JSON.stringify(result));
+
+		expect(requestLines(http)).toStrictEqual([]);
+		expect(store.states.get("production")!.resources).toStrictEqual([
+			expect.objectContaining({ outputs: { placeId: "11", versionNumber: 1 } }),
+		]);
+	});
+
+	describe("when a provisioned entry gains a placeId", () => {
+		const provisionedPlace = placeCurrent({
+			key: asResourceKey("lobby"),
+			description: "The lobby.",
+			displayName: "Lobby",
+			fileHash: undefined,
+			filePath: undefined,
+			outputs: { placeId: asRobloxAssetId(NEW_PLACE_ID), versionNumber: undefined },
+			serverSize: 20,
+		});
+		const { placeId: _adopted, ...provisioned } = provisionedPlace;
+
+		function namingPlaceId(placeId: string): Config {
+			return {
+				...lobbyConfig(),
+				environments: { production: { places: { lobby: { placeId } } } },
+			};
+		}
+
+		async function deployWithAsync(config: Config, http: FakeHttpClient) {
+			return deploy({
+				config,
+				environment: "production",
+				live: false,
+				readFile: async () => new Uint8Array(),
+				registry: registryFor(http),
+				statePort: fakeStateStore({
+					initial: {
+						production: {
+							environment: "production",
+							resources: [provisioned],
+							version: 1,
+						},
+					},
+				}).port,
+			});
+		}
+
+		it("should do nothing when the placeId is the one State tracks", async ({ expect }) => {
+			expect.assertions(1);
+
+			const http = createFakeHttpClient();
+
+			const result = await deployWithAsync(namingPlaceId(NEW_PLACE_ID), http);
+			assert(result.success, JSON.stringify(result));
+
+			expect(requestLines(http)).toStrictEqual([]);
+		});
+
+		it("should fail naming Import and Key rename when the placeId differs", async ({
+			expect,
+		}) => {
+			expect.assertions(2);
+
+			const http = createFakeHttpClient();
+
+			const result = await deployWithAsync(namingPlaceId("999"), http);
+
+			expect(result).toMatchObject({
+				err: {
+					cause: {
+						kind: "renameRejected",
+						message: expect.stringMatching(/import place 999.*rename/iu) as unknown,
+					},
+					kind: "buildDesiredFailed",
+				},
+				success: false,
+			});
+			expect(requestLines(http)).toStrictEqual([]);
+		});
 	});
 
 	it("should stop without touching the place when Roblox refuses the create", async ({
