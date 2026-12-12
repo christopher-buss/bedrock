@@ -3,8 +3,10 @@ import path from "node:path";
 import { describe, it } from "vitest";
 
 const FIXTURES = path.resolve(import.meta.dirname, "..", "tests", "integration", "fixtures");
-// A value import, not `import type`, which type stripping erases.
-const RUNTIME_IMPORT = /^import\s+(?!type\b)[^;]*from\s+["']@bedrock-rbx\//m;
+// Any value import or re-export. Only `import type`, which type stripping
+// erases, is allowed.
+const RUNTIME_IMPORT =
+	/^(?:import\s+(?!type\b)|export\s)[^;]*from\s+["']@bedrock-rbx\/|\bimport\(\s*["']@bedrock-rbx\//m;
 
 describe("integration config fixtures", () => {
 	// c12 loads these through Node, outside Vite. A value import of a workspace

@@ -150,10 +150,11 @@ describe(loadConfig, () => {
 		].join("\n");
 		const child = spawnSync("bun", ["--conditions", "source", "-e", script], {
 			encoding: "utf8",
+			timeout: 30_000,
 		});
 
+		expect({ status: child.status, stderr: child.stderr }).toMatchObject({ status: 0 });
 		expect(child.stdout.trim()).toBe("VIP Pass");
-		expect(child.status).toBe(0);
 	});
 
 	it("should load a TypeScript config exported as a synchronous function", async ({
