@@ -15,6 +15,29 @@ describe(sortExports, () => {
 		expect(Object.keys(result)).toStrictEqual([".", "./places", "./universes"]);
 	});
 
+	it("should pin the root export first wherever it appears in the input", ({ expect }) => {
+		expect.assertions(2);
+
+		// Entry arrays keep this order; lint would sort object keys.
+		const last = sortExports(
+			Object.fromEntries([
+				["./universes", { default: "./dist/universes.mjs" }],
+				["./places", { default: "./dist/places.mjs" }],
+				[".", { default: "./dist/index.mjs" }],
+			]),
+		);
+		const middle = sortExports(
+			Object.fromEntries([
+				["./universes", { default: "./dist/universes.mjs" }],
+				[".", { default: "./dist/index.mjs" }],
+				["./places", { default: "./dist/places.mjs" }],
+			]),
+		);
+
+		expect(Object.keys(last)).toStrictEqual([".", "./places", "./universes"]);
+		expect(Object.keys(middle)).toStrictEqual([".", "./places", "./universes"]);
+	});
+
 	it("should sort ./package.json before subpaths that follow it alphabetically", ({ expect }) => {
 		expect.assertions(1);
 

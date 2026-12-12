@@ -18,17 +18,9 @@ type ExportsMap = Parameters<
  */
 export function sortExports(exportsMap: ExportsMap): ExportsMap {
 	const collator = new Intl.Collator();
-	const sorted = Object.entries(exportsMap).toSorted(([a], [b]) => {
-		if (a === ".") {
-			return -1;
-		}
-
-		if (b === ".") {
-			return 1;
-		}
-
-		return collator.compare(a, b);
-	});
+	// Every subpath key is "." followed by more characters, so a plain locale
+	// compare already ranks the root "." first; no special case is needed.
+	const sorted = Object.entries(exportsMap).toSorted(([a], [b]) => collator.compare(a, b));
 	return Object.fromEntries(sorted);
 }
 
