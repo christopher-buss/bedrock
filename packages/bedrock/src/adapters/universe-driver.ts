@@ -117,6 +117,10 @@ interface IconReconcileInputs extends ReconcileInputs {
  * client, and renames the root place `[Retired] <Key>`. Open Cloud cannot
  * delete a universe, so it stays live. An adopted universe is refused.
  *
+ * `createUniverse` (since unreleased) creates a universe from a template.
+ * `probeCreate` (since unreleased) sends a universe create with no
+ * template, which Roblox rejects without creating a universe.
+ *
  * @since 0.1.0
  *
  * @param deps - Injected ocale clients (universes plus places for the

@@ -1,4 +1,4 @@
-import { OpenCloudError, type Result } from "@bedrock-rbx/ocale";
+import { ApiError, OpenCloudError, PermissionError, type Result } from "@bedrock-rbx/ocale";
 import { fromAny } from "@total-typescript/shoehorn";
 
 import { assert, describe, it } from "vitest";
@@ -8,6 +8,7 @@ import { fakeStateStore } from "#tests/helpers/state-store";
 import { type ResourceCurrentState, UNIVERSE_SINGLETON_KEY } from "../core/resources.ts";
 import type { ResolvedConfig } from "../core/schema.ts";
 import type { BedrockState } from "../core/state.ts";
+import type { ProgressEvent, ProgressPort } from "../ports/progress-port.ts";
 import type {
 	ProvisionedUniverse,
 	ResourceApplyContext,
@@ -18,6 +19,7 @@ import { asResourceKey, asRobloxAssetId } from "../types/ids.ts";
 import { provisionUniverseAsync } from "./provision-universe.ts";
 
 const ENVIRONMENT = "production";
+const SILENT: ProgressPort = { emit() {} };
 const CREATED: ProvisionedUniverse = {
 	rootPlaceId: asRobloxAssetId("901"),
 	universeId: asRobloxAssetId("900"),
@@ -116,6 +118,7 @@ describe(provisionUniverseAsync, () => {
 				config,
 				driver: neverDriver,
 				environment: ENVIRONMENT,
+				progress: SILENT,
 				statePort: store.port,
 			});
 
@@ -137,6 +140,7 @@ describe(provisionUniverseAsync, () => {
 			config: provisionConfig(),
 			driver: neverDriver,
 			environment: ENVIRONMENT,
+			progress: SILENT,
 			statePort: store.port,
 		});
 		assert(result.success);
@@ -154,6 +158,7 @@ describe(provisionUniverseAsync, () => {
 			config: provisionConfig(),
 			driver: neverDriver,
 			environment: ENVIRONMENT,
+			progress: SILENT,
 			statePort: store.port,
 		});
 
@@ -176,6 +181,7 @@ describe(provisionUniverseAsync, () => {
 			config: provisionConfig(),
 			driver: () => ({ err: missing, success: false }),
 			environment: ENVIRONMENT,
+			progress: SILENT,
 			statePort: fakeStateStore().port,
 		});
 
@@ -192,6 +198,7 @@ describe(provisionUniverseAsync, () => {
 			config: provisionConfig(),
 			driver: () => ({ data: driver, success: true }),
 			environment: ENVIRONMENT,
+			progress: SILENT,
 			statePort: store.port,
 		});
 		assert(!result.success);
@@ -212,6 +219,7 @@ describe(provisionUniverseAsync, () => {
 			config: provisionConfig(),
 			driver: () => ({ data: driver, success: true }),
 			environment: ENVIRONMENT,
+			progress: SILENT,
 			statePort: store.port,
 		});
 
@@ -220,6 +228,80 @@ describe(provisionUniverseAsync, () => {
 			success: false,
 		});
 		expect(store.writes).toBeEmpty();
+	});
+
+	it("should refuse before the universe create when Roblox refuses the key check", async ({
+		expect,
+	}) => {
+		expect.assertions(3);
+
+		const refusal = new PermissionError("HTTP 403", {
+			operationKey: "universes.create",
+			requiredScopes: ["universe:write"],
+			statusCode: 403,
+		});
+		const { calls, driver } = fakeDriver();
+		const store = fakeStateStore();
+
+		const result = await provisionUniverseAsync({
+			config: provisionConfig(),
+			driver: () => {
+				return {
+					data: {
+						...driver,
+						probeCreate: async () => ({ err: refusal, success: false }),
+					},
+					success: true,
+				};
+			},
+			environment: ENVIRONMENT,
+			progress: SILENT,
+			statePort: store.port,
+		});
+
+		expect(result).toStrictEqual({
+			err: { cause: refusal, kind: "createKeyRejected", resourceKind: "universe" },
+			success: false,
+		});
+		expect(calls).toBeEmpty();
+		expect(store.writes).toBeEmpty();
+	});
+
+	it("should warn and create the universe when the key check gets another reply", async ({
+		expect,
+	}) => {
+		expect.assertions(2);
+
+		const cause = new ApiError("HTTP 500", { statusCode: 500 });
+		const { calls, driver } = fakeDriver();
+		const events: Array<ProgressEvent> = [];
+
+		await provisionUniverseAsync({
+			config: provisionConfig(),
+			driver: () => {
+				return {
+					data: { ...driver, probeCreate: async () => ({ err: cause, success: false }) },
+					success: true,
+				};
+			},
+			environment: ENVIRONMENT,
+			progress: {
+				emit(event) {
+					events.push(event);
+				},
+			},
+			statePort: fakeStateStore().port,
+		});
+
+		expect(events).toStrictEqual([
+			{
+				cause,
+				environment: ENVIRONMENT,
+				kind: "createKeyCheckInconclusive",
+				resourceKind: "universe",
+			},
+		]);
+		expect(calls).toHaveLength(1);
 	});
 
 	it("should create the universe for the group from the start place's template and pass the signal", async ({
@@ -237,6 +319,7 @@ describe(provisionUniverseAsync, () => {
 			}),
 			driver: () => ({ data: driver, success: true }),
 			environment: ENVIRONMENT,
+			progress: SILENT,
 			signal,
 			statePort: fakeStateStore().port,
 		});
@@ -257,6 +340,7 @@ describe(provisionUniverseAsync, () => {
 			config: provisionConfig(),
 			driver: () => ({ data: driver, success: true }),
 			environment: ENVIRONMENT,
+			progress: SILENT,
 			statePort: fakeStateStore().port,
 		});
 
@@ -276,6 +360,7 @@ describe(provisionUniverseAsync, () => {
 			config: provisionConfig(),
 			driver: () => ({ data: driver, success: true }),
 			environment: ENVIRONMENT,
+			progress: SILENT,
 			statePort: store.port,
 		});
 		assert(result.success);
@@ -299,6 +384,7 @@ describe(provisionUniverseAsync, () => {
 			config: provisionConfig(),
 			driver: () => ({ data: driver, success: true }),
 			environment: ENVIRONMENT,
+			progress: SILENT,
 			statePort: store.port,
 		});
 
@@ -321,6 +407,7 @@ describe(provisionUniverseAsync, () => {
 			config: provisionConfig(),
 			driver: () => ({ data: driver, success: true }),
 			environment: ENVIRONMENT,
+			progress: SILENT,
 			statePort: store.port,
 		});
 		assert(!result.success);
@@ -347,6 +434,7 @@ describe(provisionUniverseAsync, () => {
 			config: provisionConfig(),
 			driver: () => ({ data: driver, success: true }),
 			environment: ENVIRONMENT,
+			progress: SILENT,
 			statePort: store.port,
 		});
 
@@ -369,6 +457,7 @@ describe(provisionUniverseAsync, () => {
 			config: provisionConfig({ universe: {} }),
 			driver: () => ({ data: driver, success: true }),
 			environment: ENVIRONMENT,
+			progress: SILENT,
 			statePort: store.port,
 		});
 
@@ -388,6 +477,7 @@ describe(provisionUniverseAsync, () => {
 			config: provisionConfig(),
 			driver: () => ({ data: driver, success: true }),
 			environment: ENVIRONMENT,
+			progress: SILENT,
 			statePort: store.port,
 		});
 
@@ -446,6 +536,7 @@ describe("binding the start place to the root place", () => {
 			config,
 			driver: () => ({ data: driver, success: true }),
 			environment: ENVIRONMENT,
+			progress: SILENT,
 			statePort: store.port,
 		});
 
@@ -466,6 +557,7 @@ describe("binding the start place to the root place", () => {
 			config: provisionConfig(),
 			driver: neverDriver,
 			environment: ENVIRONMENT,
+			progress: SILENT,
 			statePort: store.port,
 		});
 
@@ -484,6 +576,7 @@ describe("binding the start place to the root place", () => {
 			config: adoptedConfig(),
 			driver: neverDriver,
 			environment: ENVIRONMENT,
+			progress: SILENT,
 			statePort: store.port,
 		});
 
@@ -505,6 +598,7 @@ describe("binding the start place to the root place", () => {
 				config,
 				driver: neverDriver,
 				environment: ENVIRONMENT,
+				progress: SILENT,
 				statePort: store.port,
 			}),
 		).resolves.toStrictEqual({ data: config, success: true });
@@ -522,6 +616,7 @@ describe("binding the start place to the root place", () => {
 			config: adoptedConfig(),
 			driver: () => ({ data: driver, success: true }),
 			environment: ENVIRONMENT,
+			progress: SILENT,
 			statePort: store.port,
 		});
 
@@ -538,6 +633,7 @@ describe("binding the start place to the root place", () => {
 			config: adoptedConfig(),
 			driver: () => ({ data: driver, success: true }),
 			environment: ENVIRONMENT,
+			progress: SILENT,
 			statePort: fakeStateStore().port,
 		});
 
@@ -560,6 +656,7 @@ describe("binding the start place to the root place", () => {
 			config: adoptedConfig(),
 			driver: () => ({ err: missing, success: false }),
 			environment: ENVIRONMENT,
+			progress: SILENT,
 			statePort: fakeStateStore().port,
 		});
 
@@ -577,6 +674,7 @@ describe("binding the start place to the root place", () => {
 			config: adoptedConfig(),
 			driver: () => ({ data: driver, success: true }),
 			environment: ENVIRONMENT,
+			progress: SILENT,
 			statePort: store.port,
 		});
 
@@ -600,6 +698,7 @@ describe("binding the start place to the root place", () => {
 				config,
 				driver: neverDriver,
 				environment: ENVIRONMENT,
+				progress: SILENT,
 				statePort: store.port,
 			}),
 		).resolves.toStrictEqual({ data: config, success: true });
@@ -618,6 +717,7 @@ describe("binding the start place to the root place", () => {
 			config: adoptedConfig(),
 			driver: () => ({ data: driver, success: true }),
 			environment: ENVIRONMENT,
+			progress: SILENT,
 			statePort: store.port,
 		});
 

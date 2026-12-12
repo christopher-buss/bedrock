@@ -64,8 +64,7 @@ export function noticeLine(
 			return deferredCreatesLine(event);
 		}
 		case "createKeyCheckInconclusive": {
-			const reply = event.cause?.message ?? "Roblox accepted the check";
-			return `Warning: could not check that the API key may create places (${reply}); creating them anyway.`;
+			return keyCheckLine(event);
 		}
 		case "createRecovered":
 		case "createRecoveryUnavailable": {
@@ -87,4 +86,11 @@ export function noticeLine(
 			return `badge creates skipped in "${event.environment}": ${unconfirmedCreatesDetail(event.creates)}`;
 		}
 	}
+}
+
+function keyCheckLine(event: CreateKeyCheckInconclusiveEvent): string {
+	const reply = event.cause?.message ?? "Roblox accepted the check";
+	return event.resourceKind === "place"
+		? `Warning: could not check that the API key may create places (${reply}); creating them anyway.`
+		: `Warning: could not check that the API key may create universes (${reply}); creating it anyway.`;
 }

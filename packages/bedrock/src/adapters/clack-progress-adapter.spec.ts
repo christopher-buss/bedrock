@@ -134,6 +134,24 @@ describe(createClackProgressAdapter, () => {
 		},
 	);
 
+	it("should render an inconclusive universe key check as one line naming universes", ({
+		expect,
+	}) => {
+		expect.assertions(1);
+
+		const clack = fakeClackPort();
+		createClackProgressAdapter({ clack }).emit({
+			cause: new OpenCloudError("HTTP 500"),
+			environment: "production",
+			kind: "createKeyCheckInconclusive",
+			resourceKind: "universe",
+		});
+
+		expect(clack.logMessage).toHaveBeenCalledExactlyOnceWith(
+			"Warning: could not check that the API key may create universes (HTTP 500); creating it anyway.",
+		);
+	});
+
 	it("should render an icon pending moderation as one line naming the resource and image", ({
 		expect,
 	}) => {

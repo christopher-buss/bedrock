@@ -2231,6 +2231,7 @@ async function provisionUniverseStageAsync({
 		config: deps.config,
 		driver: deps.universeDriver,
 		environment,
+		progress: deps.progress,
 		signal: deps.signal,
 		statePort: deps.statePort,
 	});
