@@ -11,6 +11,10 @@ import type {
 	StateVersion,
 	UnconfirmedPaidCreate,
 } from "../core/state.ts";
+import {
+	UnconfirmedPlaceCreateError,
+	unconfirmedPlaceMarker,
+} from "../core/unconfirmed-place-create.ts";
 import type { ProgressPort } from "../ports/progress-port.ts";
 import type { DriverRegistry } from "../ports/resource-driver.ts";
 import type { StatePort } from "../ports/state-port.ts";
@@ -309,6 +313,26 @@ function buildSnapshot({
 }
 
 /**
+ * The place creates of the pass that ended without a known result, as
+ * markers that hold their Keys.
+ *
+ * @param applied - The apply outcome.
+ * @returns One marker per unconfirmed place create.
+ */
+function unconfirmedPlaces(
+	applied: ReconcilePass["applied"],
+): ReadonlyArray<UnconfirmedPaidCreate> {
+	return applied.success
+		? []
+		: applied.err.failures.flatMap((failure) => {
+				return failure.kind === "driverFailure" &&
+					failure.cause instanceof UnconfirmedPlaceCreateError
+					? [unconfirmedPlaceMarker(failure.cause)]
+					: [];
+			});
+}
+
+/**
  * The snapshot the pass writes once Apply settles: the prior resources and
  * the creates recorded during Apply, with the survivors folded in.
  *
@@ -337,7 +361,7 @@ function finishedSnapshot(
 			live: inputs.noopResources,
 		}),
 		realDisplay: inputs.realDisplay,
-		unconfirmed: inputs.unconfirmedPaidCreates?.() ?? [],
+		unconfirmed: [...(inputs.unconfirmedPaidCreates?.() ?? []), ...unconfirmedPlaces(applied)],
 	});
 }
 

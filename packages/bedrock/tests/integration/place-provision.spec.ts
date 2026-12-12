@@ -18,7 +18,7 @@ import {
 } from "@bedrock-rbx/ocale/testing";
 import { UniversesClient } from "@bedrock-rbx/ocale/universes";
 
-import { assert, describe, it } from "vitest";
+import { assert, describe, it, vi } from "vitest";
 
 import { none } from "#src/core/none";
 import type { Config } from "#src/core/schema";
@@ -35,6 +35,13 @@ const RBXL_BYTES = new Uint8Array([
 const CREATE_URL = `POST /universes/v1/user/universes/${UNIVERSE_ID}/places`;
 const PUBLISH_URL = `POST /universes/v1/${UNIVERSE_ID}/places/${NEW_PLACE_ID}/versions?versionType=Published`;
 const PATCH_URL = `PATCH /cloud/v2/universes/${UNIVERSE_ID}/places/${NEW_PLACE_ID}?updateMask=displayName,description,serverSize`;
+const SENT_AT = "2026-12-12T10:00:00.000Z";
+const MARKER = {
+	key: asResourceKey("lobby"),
+	name: "lobby",
+	kind: "place",
+	sentAt: SENT_AT,
+} as const;
 
 const trap = {
 	create() {
@@ -536,10 +543,95 @@ describe("provisioning a config-only place", () => {
 		});
 	});
 
+	describe("when a create ends without a known result", () => {
+		it.for([
+			["a server error", (http: FakeHttpClient) => http.mockApiError({ statusCode: 503 })],
+			[
+				"a time limit that ran out",
+				(http: FakeHttpClient) => {
+					return http.mockNetworkError({
+						cause: new DOMException("The operation timed out.", "TimeoutError"),
+					});
+				},
+			],
+		] as const)(
+			"should stop after %s, retry nothing, name Import, and mark the Key in State",
+			async ([, answer], { expect, onTestFinished }) => {
+				expect.assertions(3);
+
+				vi.useFakeTimers({ now: new Date(SENT_AT), toFake: ["Date"] });
+				onTestFinished(() => {
+					vi.useRealTimers();
+				});
+				const http = answer(keyCheckPassing());
+				const store = fakeStateStore();
+
+				const result = await deploy({
+					config: lobbyConfig(),
+					environment: "production",
+					live: false,
+					readFile: async () => new Uint8Array(),
+					registry: registryFor(http),
+					statePort: store.port,
+				});
+
+				expect(requestLines(http)).toStrictEqual([CREATE_URL, CREATE_URL]);
+				expect(result).toMatchObject({
+					err: {
+						cause: {
+							failures: [
+								{
+									key: "lobby",
+									cause: {
+										message: expect.stringMatching(/import it/iu) as unknown,
+									},
+								},
+							],
+						},
+						kind: "applyFailed",
+					},
+				});
+				expect(store.states.get("production")!.unconfirmedPaidCreates).toStrictEqual([
+					MARKER,
+				]);
+			},
+		);
+
+		it("should refuse the next deploy before any request while the Key stays marked", async ({
+			expect,
+		}) => {
+			expect.assertions(2);
+
+			const http = createFakeHttpClient();
+			const result = await deploy({
+				config: lobbyConfig(),
+				environment: "production",
+				readFile: async () => new Uint8Array(),
+				registry: registryFor(http),
+				statePort: fakeStateStore({
+					initial: {
+						production: {
+							environment: "production",
+							resources: [],
+							unconfirmedPaidCreates: [MARKER],
+							version: 1,
+						},
+					},
+				}).port,
+			});
+
+			expect(result).toStrictEqual({
+				err: { creates: [MARKER], kind: "unconfirmedPaidCreates" },
+				success: false,
+			});
+			expect(requestLines(http)).toStrictEqual([]);
+		});
+	});
+
 	it("should stop without touching the place when Roblox refuses the create", async ({
 		expect,
 	}) => {
-		expect.assertions(2);
+		expect.assertions(3);
 
 		const http = keyCheckPassing().mockApiError({ statusCode: 403 });
 		const store = fakeStateStore();
@@ -554,6 +646,7 @@ describe("provisioning a config-only place", () => {
 
 		expect(result.success).toBeFalse();
 		expect(requestLines(http)).toStrictEqual([CREATE_URL, CREATE_URL]);
+		expect(store.states.get("production")).not.toHaveProperty("unconfirmedPaidCreates");
 	});
 });
 

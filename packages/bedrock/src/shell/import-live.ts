@@ -24,6 +24,7 @@ import type { ResolvedConfig } from "../core/schema.ts";
 import type { BedrockState, StateError, UnconfirmedPaidCreate } from "../core/state.ts";
 import {
 	blockingUnconfirmed,
+	declaresHoldable,
 	withoutConfirmed,
 	withoutImported,
 } from "../core/unconfirmed-paid-creates.ts";
@@ -142,9 +143,8 @@ export async function importIntoStatePortAsync(
 		ImportError | { readonly cause: StateError; readonly kind: "stateReadFailed" }
 	>
 > {
-	const declaresBadges = flattenConfig(inputs.config).some((input) => input.kind === "badge");
 	if (
-		!declaresBadges &&
+		!declaresHoldable(flattenConfig(inputs.config)) &&
 		collectImports(inputs.config, inputs.environment).length === 0 &&
 		adoptablePlaces(flattenConfig(inputs.config), []).length === 0
 	) {

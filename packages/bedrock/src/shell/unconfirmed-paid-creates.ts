@@ -33,8 +33,8 @@ export async function adoptionsAsync(
 		readonly state: Pick<BedrockState, "unconfirmedPaidCreates"> | undefined;
 	},
 ): Promise<ReadonlyArray<ImportDeclaration>> {
-	const unconfirmed = blockingUnconfirmed(config, state).filter(({ key }) => {
-		return declared.every((declaration) => declaration.key !== key);
+	const unconfirmed = blockingUnconfirmed(config, state).filter(({ key, kind }) => {
+		return kind !== "place" && declared.every((declaration) => declaration.key !== key);
 	});
 	if (unconfirmed.length === 0) {
 		return [];
