@@ -3,10 +3,8 @@ import type { PlacesClient } from "@bedrock-rbx/ocale/places";
 
 import type { PlaceDesiredState, ResourceCurrentState } from "../core/resources.ts";
 import { DEFAULT_TEMPLATE_PLACE_ID } from "../core/template-place.ts";
-import {
-	isUnknownCreateOutcome,
-	UnconfirmedPlaceCreateError,
-} from "../core/unconfirmed-place-create.ts";
+import { UnconfirmedPlaceCreateError } from "../core/unconfirmed-place-create.ts";
+import { isUnknownCreateOutcome } from "../core/unknown-create-outcome.ts";
 import type { ResourceApplyContext } from "../ports/resource-driver.ts";
 import { asRobloxAssetId, type RobloxAssetId } from "../types/ids.ts";
 import { createRequestOptions } from "./create-request-options.ts";
