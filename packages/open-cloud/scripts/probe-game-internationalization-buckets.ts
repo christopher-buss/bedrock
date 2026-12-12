@@ -2,11 +2,15 @@
  * Raw A/B/B/A comparison of game-internationalization response counters. The
  * caller supplies requests using existing test resources and unchanged values.
  * This probe never discovers, creates, or restores resources. Run only with an
- * isolated credential, with no concurrent traffic. Run:
+ * isolated credential, with no concurrent traffic. The run command follows.
  *
- *   ROBLOX_API_KEY=<key> PROBE_REQUESTS_FILE=<capture-or-request-array.json> \
- *     node --env-file-if-exists=.env \
- *     packages/open-cloud/scripts/probe-game-internationalization-buckets.ts.
+ * ```sh
+ * ROBLOX_API_KEY=<key> PROBE_REQUESTS_FILE=<capture-or-request-array.json> \
+ *   node --env-file-if-exists=.env \
+ *   packages/open-cloud/scripts/probe-game-internationalization-buckets.ts
+ * ```
+ *
+ * The script prints the requests and their results to stdout as JSON.
  */
 
 import { readFile } from "node:fs/promises";
