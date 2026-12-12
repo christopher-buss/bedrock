@@ -8,6 +8,7 @@ import { isProvisionedPlace, retiredPlaceName } from "../core/retired-place.ts";
 import { retiredResourceName } from "../core/retired-resource-name.ts";
 import { rootPlaceRetirementRefusal } from "../core/retirement-refusals.ts";
 import type { RobloxAssetId } from "../types/ids.ts";
+import { retiredIconAssets } from "./retired-icon-assets.ts";
 
 /** Clients and universe a place retirement reaches. */
 export interface PlaceRetireDeps {
@@ -42,7 +43,13 @@ export async function retirePlaceAsync(
 	deps: PlaceRetireDeps,
 	retirement: PlaceRetirement,
 ): Promise<Result<undefined, OpenCloudError>> {
-	const assets = retiredIconAssets(deps, retirement.current);
+	// An adopted place keeps its icon, so it needs no assets client.
+	const assets = isProvisionedPlace(retirement.current)
+		? retiredIconAssets(deps.icon, {
+				driver: "Place",
+				item: `retired place '${retirement.current.key}'`,
+			})
+		: { data: undefined, success: true as const };
 	if (!assets.success) {
 		return assets;
 	}
@@ -56,33 +63,6 @@ export async function retirePlaceAsync(
 		{ assetId: savedPlaceId(retirement.current), iconAssetId: undefined },
 		retirement.options,
 	);
-}
-
-/**
- * The assets client that removes the icon of a retired provisioned place. An
- * adopted place keeps its icon, so it needs none.
- *
- * @param deps - Injected clients of the place driver.
- * @param current - Current state of the retired place.
- * @returns `Ok` with the assets client, `Ok(undefined)` for an adopted place,
- *   or an error when a provisioned place has no assets client.
- */
-function retiredIconAssets(
-	{ icon }: PlaceRetireDeps,
-	current: ResourceCurrentState<"place">,
-): Result<AssetsClient | undefined, OpenCloudError> {
-	if (!isProvisionedPlace(current)) {
-		return { data: undefined, success: true };
-	}
-
-	return icon === undefined
-		? {
-				err: new OpenCloudError(
-					`Place driver needs an assets client to remove the icon of retired place '${current.key}'`,
-				),
-				success: false,
-			}
-		: { data: icon.assets, success: true };
 }
 
 async function hidePlaceAsync(

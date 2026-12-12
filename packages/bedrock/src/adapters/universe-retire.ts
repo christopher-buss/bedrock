@@ -7,6 +7,7 @@ import { savedUniverseId } from "../core/resolve-roblox-id.ts";
 import type { ResourceCurrentState } from "../core/resources.ts";
 import { isProvisionedUniverse, retiredPlaceName } from "../core/retired-place.ts";
 import { UNIVERSE_REMOVAL_UNAVAILABLE } from "../core/retirement-refusals.ts";
+import { retiredIconAssets } from "./retired-icon-assets.ts";
 
 /** Clients a universe retirement reaches. */
 export interface UniverseRetireDeps {
@@ -41,7 +42,7 @@ export async function retireUniverseAsync(
 	deps: UniverseRetireDeps,
 	{ current, options }: UniverseRetirement,
 ): Promise<Result<undefined, OpenCloudError>> {
-	const assets = retiredIconAssets(deps, current);
+	const assets = universeIconAssets(deps, current);
 	if (!assets.success) {
 		return assets;
 	}
@@ -76,20 +77,11 @@ export async function retireUniverseAsync(
  * @param current - Current state of the retired universe.
  * @returns `Ok` with the assets client, or why the retirement cannot run.
  */
-function retiredIconAssets(
+function universeIconAssets(
 	{ icon }: UniverseRetireDeps,
 	current: ResourceCurrentState<"universe">,
 ): Result<AssetsClient, OpenCloudError> {
-	if (!isProvisionedUniverse(current)) {
-		return { err: new OpenCloudError(UNIVERSE_REMOVAL_UNAVAILABLE), success: false };
-	}
-
-	return icon === undefined
-		? {
-				err: new OpenCloudError(
-					"Universe driver needs an assets client to remove the icon of a retired universe",
-				),
-				success: false,
-			}
-		: { data: icon.assets, success: true };
+	return isProvisionedUniverse(current)
+		? retiredIconAssets(icon, { driver: "Universe", item: "a retired universe" })
+		: { err: new OpenCloudError(UNIVERSE_REMOVAL_UNAVAILABLE), success: false };
 }
