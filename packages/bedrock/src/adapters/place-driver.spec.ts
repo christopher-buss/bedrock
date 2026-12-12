@@ -584,12 +584,12 @@ describe(createPlaceDriver, () => {
 			return provisioned;
 		}
 
-		it("should report the new place through onCreated before publishing its file", async ({
+		it("should report the new place through onCreated right after the create and again before publishing its file", async ({
 			expect,
 		}) => {
-			expect.assertions(3);
+			expect.assertions(4);
 
-			const onCreated = vi.fn<(state: unknown) => void>();
+			const onCreated = vi.fn<(state: unknown) => Promise<void>>(async () => {});
 			const { driver, http } = makeDriver();
 			http.mockResponse({ body: { placeId: Number(NEW_PLACE_ID) }, status: 200 })
 				.mockResponse({ body: validPlaceBody({ displayName: "Lobby" }), status: 200 })
@@ -600,7 +600,14 @@ describe(createPlaceDriver, () => {
 			});
 
 			expect(result.success).toBeFalse();
-			expect(onCreated).toHaveBeenCalledExactlyOnceWith(
+			expect(onCreated).toHaveBeenNthCalledWith(
+				1,
+				expect.objectContaining({
+					displayName: undefined,
+					outputs: { placeId: NEW_PLACE_ID, versionNumber: undefined },
+				}),
+			);
+			expect(onCreated).toHaveBeenLastCalledWith(
 				expect.objectContaining({
 					displayName: "Lobby",
 					fileHash: undefined,
@@ -615,12 +622,12 @@ describe(createPlaceDriver, () => {
 			]);
 		});
 
-		it("should not report a config-only place through onCreated, as its create has no step left", async ({
+		it("should report a config-only place through onCreated once, right after the create", async ({
 			expect,
 		}) => {
 			expect.assertions(2);
 
-			const onCreated = vi.fn<(state: unknown) => void>();
+			const onCreated = vi.fn<(state: unknown) => Promise<void>>(async () => {});
 			const { driver, http } = makeDriver();
 			http.mockResponse({ body: { placeId: Number(NEW_PLACE_ID) }, status: 200 });
 
@@ -630,7 +637,16 @@ describe(createPlaceDriver, () => {
 			);
 
 			expect(result.success).toBeTrue();
-			expect(onCreated).not.toHaveBeenCalled();
+			expect(onCreated).toHaveBeenCalledExactlyOnceWith({
+				key: provisionedDesired().key,
+				description: undefined,
+				displayName: undefined,
+				fileHash: undefined,
+				filePath: undefined,
+				kind: "place",
+				outputs: { placeId: NEW_PLACE_ID, versionNumber: undefined },
+				serverSize: undefined,
+			});
 		});
 
 		it("should record the published version and the file of the new place", async ({

@@ -577,3 +577,192 @@ describe(applyAndPersistAsync, () => {
 		expect(received).toStrictEqual({ artifact });
 	});
 });
+
+const STATE_ERROR = { file: "state.json", kind: "stateError" as const, reason: "EACCES" };
+const READ_VERSION: StateVersion = { kind: "present", token: "read" };
+
+describe("applyAndPersistAsync recording creates", () => {
+	const { placeId: _placeId, ...provisioned } = placeDesired({
+		key: asResourceKey("lobby"),
+		displayName: "Lobby",
+	});
+	const created = placeCurrent({ key: asResourceKey("lobby"), displayName: undefined });
+
+	function recordingPort({
+		refuseRead = false,
+		refuseWrites = 0,
+	}: { readonly refuseRead?: boolean; readonly refuseWrites?: number } = {}): {
+		readonly fenced: Array<StateVersion | undefined>;
+		readonly port: StatePort;
+		readonly written: Array<BedrockState>;
+	} {
+		const fenced: Array<StateVersion | undefined> = [];
+		const written: Array<BedrockState> = [];
+		return {
+			fenced,
+			port: {
+				async read() {
+					const [state] = written.slice(-1);
+					return refuseRead || state === undefined
+						? { err: STATE_ERROR, success: false }
+						: {
+								data: {
+									state,
+									version: { kind: "present", token: `after-${written.length}` },
+								},
+								success: true,
+							};
+				},
+				async write(state, expected) {
+					fenced.push(expected);
+					written.push(state);
+					return written.length <= refuseWrites
+						? { err: STATE_ERROR, success: false }
+						: { data: undefined, success: true };
+				},
+			},
+			written,
+		};
+	}
+
+	function recordingRegistry(outcome: "fails" | "succeeds"): DriverRegistry {
+		return {
+			...gamePassRegistry({}),
+			place: {
+				async create(_desired, context) {
+					await context?.onCreated?.(created);
+					return outcome === "succeeds"
+						? { data: placeCurrent({ key: asResourceKey("lobby") }), success: true }
+						: { err: new OpenCloudError("later step failed"), success: false };
+				},
+				async retire() {
+					throw new Error("Unexpected retirement in this fixture");
+				},
+			},
+		};
+	}
+
+	async function passAsync(
+		port: StatePort,
+		{
+			outcome = "succeeds",
+			...inputs
+		}: Partial<Parameters<typeof applyAndPersistAsync>[0]> & {
+			readonly outcome?: "fails" | "succeeds";
+		} = {},
+	): ReturnType<typeof applyAndPersistAsync> {
+		return applyAndPersistAsync({
+			environment: "production",
+			expectedVersion: READ_VERSION,
+			ops: [{ key: provisioned.key, desired: provisioned, type: "create" }],
+			priorResources: [vip],
+			progress: recordingProgress().port,
+			registry: recordingRegistry(outcome),
+			statePort: port,
+			...inputs,
+		});
+	}
+
+	it("should write the created place over the prior resources before the pass ends, claiming no codegen fingerprint", async ({
+		expect,
+	}) => {
+		expect.assertions(2);
+
+		const { port, written } = recordingPort();
+
+		await passAsync(port, {
+			codegenHash: asSha256Hex("a".repeat(64)),
+			pendingRebuild: () => new Set([asResourceKey("lobby")]),
+		});
+
+		expect(written).toHaveLength(2);
+		expect(written[0]).toStrictEqual({
+			environment: "production",
+			pendingRebuild: new Set(["lobby"]),
+			resources: [vip, created],
+			version: 1,
+		});
+	});
+
+	it("should fence the pass's write against the version read after the create's write", async ({
+		expect,
+	}) => {
+		expect.assertions(1);
+
+		const { fenced, port } = recordingPort();
+
+		await passAsync(port);
+
+		expect(fenced).toStrictEqual([READ_VERSION, { kind: "present", token: "after-1" }]);
+	});
+
+	it.for([
+		["the create's write fails", { refuseWrites: 1 }],
+		["the read after it fails", { refuseRead: true }],
+	] as const)(
+		"should keep the version the pass read when %s",
+		async ([, options], { expect }) => {
+			expect.assertions(1);
+
+			const { fenced, port } = recordingPort(options);
+
+			await passAsync(port);
+
+			expect(fenced[1]).toStrictEqual(READ_VERSION);
+		},
+	);
+
+	it("should keep the created place in the pass's write when a later step of the create fails", async ({
+		expect,
+	}) => {
+		expect.assertions(2);
+
+		const { port, written } = recordingPort();
+
+		const pass = await passAsync(port, { outcome: "fails" });
+
+		expect(pass.applied.success).toBeFalse();
+		expect(written[1]!.resources).toStrictEqual([vip, created]);
+	});
+
+	it("should give no create hook to a place create that names its placeId", async ({
+		expect,
+	}) => {
+		expect.assertions(1);
+
+		const contexts: Array<ResourceApplyContext | undefined> = [];
+		const adopted = placeDesired();
+
+		await passAsync(recordingPort().port, {
+			ops: [
+				{ key: adopted.key, desired: adopted, type: "create" },
+				{
+					key: created.key,
+					changedFields: ["displayName"],
+					current: created,
+					desired: provisioned,
+					type: "update",
+				},
+			],
+			registry: {
+				...gamePassRegistry({}),
+				place: {
+					async create(desired, context) {
+						contexts.push(context);
+						return { data: placeCurrent({ key: desired.key }), success: true };
+					},
+					async retire() {
+						throw new Error("Unexpected retirement in this fixture");
+					},
+					// eslint-disable-next-line better-max-params/better-max-params -- signature is fixed by the ResourceDriver.update port contract (current, desired, context).
+					async update(_current, desired, context) {
+						contexts.push(context);
+						return { data: placeCurrent({ key: desired.key }), success: true };
+					},
+				},
+			},
+		});
+
+		expect(contexts).toStrictEqual([undefined, undefined]);
+	});
+});

@@ -18,6 +18,7 @@ import type { ResourceKey, Sha256Hex } from "../types/ids.ts";
 import { type AggregateApplyError, applyOpsUntilInterruptAsync } from "./apply-ops.ts";
 import { deferCostRefusals, withoutCostRefusalFailures } from "./defer-cost-refusals.ts";
 import { watchInterrupt } from "./interrupt.ts";
+import { recordCreates } from "./record-creates.ts";
 
 /**
  * Outcome of a single apply → snapshot → write pass. `merged` is the
@@ -160,88 +161,35 @@ interface SnapshotInputs {
  *   port the pass drives.
  * @returns The apply, snapshot, and write outcomes for the pass.
  */
-export async function applyAndPersistAsync({
-	allowDeferredCreates = false,
-	artifacts,
-	codegenHash,
-	environment,
-	expectedVersion,
-	interruptGraceEnd,
-	noopResources,
-	ops,
-	pendingRebuild,
-	priorResources,
-	progress,
-	realDisplay,
-	registry,
-	signal,
-	statePort,
-	unconfirmedPaidCreates,
-}: ApplyAndPersistInputs): Promise<ReconcilePass> {
+export async function applyAndPersistAsync(inputs: ApplyAndPersistInputs): Promise<ReconcilePass> {
+	const { allowDeferredCreates = false, environment, progress, statePort } = inputs;
 	const reporting = {
 		environment,
 		progress: allowDeferredCreates ? withoutCostRefusalFailures(progress) : progress,
 	};
-	const outcome = await applyWatchingAsync(ops, {
-		artifacts,
-		graceEnd: interruptGraceEnd,
-		registry,
+	const creates = recordCreates({
+		environment,
+		expectedVersion: inputs.expectedVersion,
+		snapshot: (recorded) => unfinishedSnapshot(inputs, recorded),
+		statePort,
+	});
+	const outcome = await applyWatchingAsync(inputs.ops, {
+		artifacts: inputs.artifacts,
+		graceEnd: inputs.interruptGraceEnd,
+		onCreated: creates.onCreated,
+		registry: inputs.registry,
 		reporting,
-		signal,
+		signal: inputs.signal,
 	});
 	const { applied, deferred } = deferCostRefusals(outcome, allowDeferredCreates);
-	const merged = buildSnapshot({
-		applied,
-		codegenHash,
-		dropped: droppedEntries(ops, applied),
-		environment,
-		pendingRebuild: resolvePendingRebuild(pendingRebuild, applied),
-		priorResources: settleNoops(ops, { current: priorResources, live: noopResources }),
-		realDisplay,
-		unconfirmed: unconfirmedPaidCreates?.() ?? [],
-	});
+	const merged = finishedSnapshot(inputs, { applied, recorded: creates.recorded });
 
-	const written = await statePort.write(merged, expectedVersion);
+	const written = await statePort.write(merged, creates.version());
 	if (written.success) {
 		progress.emit({ environment, kind: "stateWritten" });
 	}
 
 	return { applied, deferred, merged, written };
-}
-
-/**
- * Apply `ops`, watching `signal` for an **Interrupt** for as long as the
- * apply runs.
- *
- * @param ops - The Operations to apply.
- * @param inputs - The artifacts, registry, reporting, the Interrupt signal,
- *   and the signal that ends its grace period.
- * @returns The apply outcome.
- */
-async function applyWatchingAsync(
-	ops: ApplyAndPersistInputs["ops"],
-	{
-		artifacts,
-		graceEnd,
-		registry,
-		reporting,
-		signal,
-	}: Except<Parameters<typeof applyOpsUntilInterruptAsync>[1], "interrupt"> & {
-		readonly graceEnd: AbortSignal | undefined;
-		readonly signal: AbortSignal | undefined;
-	},
-): ReturnType<typeof applyOpsUntilInterruptAsync> {
-	const interrupt = signal === undefined ? undefined : watchInterrupt(signal, graceEnd);
-	try {
-		return await applyOpsUntilInterruptAsync(ops, {
-			artifacts,
-			interrupt,
-			registry,
-			reporting,
-		});
-	} finally {
-		interrupt?.dispose();
-	}
 }
 
 function mergeResources(
@@ -358,4 +306,100 @@ function buildSnapshot({
 		...(unconfirmed.length === 0 ? {} : { unconfirmedPaidCreates: unconfirmed }),
 		version: 1,
 	};
+}
+
+/**
+ * The snapshot the pass writes once Apply settles: the prior resources and
+ * the creates recorded during Apply, with the survivors folded in.
+ *
+ * @param inputs - The pass's inputs.
+ * @param outcome - The apply outcome and the creates recorded during it.
+ * @returns The snapshot to write.
+ */
+function finishedSnapshot(
+	inputs: ApplyAndPersistInputs,
+	{
+		applied,
+		recorded,
+	}: {
+		readonly applied: ReconcilePass["applied"];
+		readonly recorded: ReadonlyArray<ResourceCurrentState>;
+	},
+): BedrockState {
+	return buildSnapshot({
+		applied,
+		codegenHash: inputs.codegenHash,
+		dropped: droppedEntries(inputs.ops, applied),
+		environment: inputs.environment,
+		pendingRebuild: resolvePendingRebuild(inputs.pendingRebuild, applied),
+		priorResources: settleNoops(inputs.ops, {
+			current: mergeResources(inputs.priorResources, recorded),
+			live: inputs.noopResources,
+		}),
+		realDisplay: inputs.realDisplay,
+		unconfirmed: inputs.unconfirmedPaidCreates?.() ?? [],
+	});
+}
+
+/**
+ * Apply `ops`, watching `signal` for an **Interrupt** for as long as the
+ * apply runs.
+ *
+ * @param ops - The Operations to apply.
+ * @param inputs - The artifacts, registry, reporting, create hook, the
+ *   Interrupt signal, and the signal that ends its grace period.
+ * @returns The apply outcome.
+ */
+async function applyWatchingAsync(
+	ops: ApplyAndPersistInputs["ops"],
+	{
+		artifacts,
+		graceEnd,
+		onCreated,
+		registry,
+		reporting,
+		signal,
+	}: Except<Parameters<typeof applyOpsUntilInterruptAsync>[1], "interrupt"> & {
+		readonly graceEnd: AbortSignal | undefined;
+		readonly signal: AbortSignal | undefined;
+	},
+): ReturnType<typeof applyOpsUntilInterruptAsync> {
+	const interrupt = signal === undefined ? undefined : watchInterrupt(signal, graceEnd);
+	try {
+		return await applyOpsUntilInterruptAsync(ops, {
+			artifacts,
+			interrupt,
+			onCreated,
+			registry,
+			reporting,
+		});
+	} finally {
+		interrupt?.dispose();
+	}
+}
+
+/**
+ * The snapshot to write while the pass still runs: the prior resources with
+ * the creates recorded so far. No codegen fingerprint is claimed and every
+ * place owing a rebuild keeps its marker, as the pass has not finished.
+ *
+ * @param inputs - The pass's inputs.
+ * @param recorded - The creates recorded so far.
+ * @returns The snapshot to write.
+ */
+function unfinishedSnapshot(
+	inputs: ApplyAndPersistInputs,
+	recorded: ReadonlyArray<ResourceCurrentState>,
+): BedrockState {
+	const nothingApplied = { data: [], success: true } as const;
+	return buildSnapshot({
+		applied: nothingApplied,
+		codegenHash: undefined,
+		dropped: new Set(),
+		environment: inputs.environment,
+		pendingRebuild: resolvePendingRebuild(inputs.pendingRebuild, nothingApplied),
+		priorResources: mergeResources(inputs.priorResources, recorded),
+		realDisplay: inputs.realDisplay,
+		unconfirmed: inputs.unconfirmedPaidCreates?.() ?? [],
+	});
 }
