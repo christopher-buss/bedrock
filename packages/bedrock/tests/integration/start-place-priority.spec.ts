@@ -410,6 +410,30 @@ describe("universe display name priority in a first diff preview", () => {
 		]);
 	});
 
+	it("should fail the preview when the start place cannot be read", async ({
+		expect,
+		onTestFinished,
+	}) => {
+		expect.hasAssertions();
+
+		vi.stubGlobal("fetch", async () => {
+			return Response.json(
+				{ code: "PERMISSION_DENIED", message: "refused" },
+				{ status: 403 },
+			);
+		});
+		onTestFinished(() => {
+			vi.unstubAllGlobals();
+		});
+
+		const preview = await firstPreviewAsync(BOTH_NAMES);
+
+		expect(preview).toMatchObject({
+			err: { kind: "liveCheckFailed", resourceKind: "universe" },
+			success: false,
+		});
+	});
+
 	it("should read nothing before the first deploy when only the universe declares a display name", async ({
 		expect,
 		onTestFinished,
