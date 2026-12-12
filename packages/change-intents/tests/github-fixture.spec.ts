@@ -4,7 +4,7 @@ import { createGithubPort } from "../src/github.ts";
 
 /** An open same-repository Renovate PR. */
 export const pull = {
-	base: { sha: "base" },
+	base: { ref: "main", sha: "base" },
 	head: { ref: "renovate/test", repo: { full_name: "owner/repo" }, sha: "head" },
 	merge_commit_sha: "merge",
 	state: "open",
@@ -35,6 +35,7 @@ export function fixture() {
 			content: btoa("packages: []"),
 			encoding: "base64",
 		},
+		"repos/owner/repo/git/ref/heads/main": { object: { sha: "base" } },
 		"repos/owner/repo/git/trees/base?recursive=1": { tree: [], truncated: false },
 		"repos/owner/repo/git/trees/merge?recursive=1": { tree: [], truncated: false },
 		"repos/owner/repo/pulls/2": pull,
