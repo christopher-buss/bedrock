@@ -1,4 +1,5 @@
 import {
+	asResourceKey,
 	asRobloxAssetId,
 	createPlaceDriver,
 	createUniverseDriver,
@@ -18,6 +19,7 @@ import { assert, describe, it } from "vitest";
 
 import type { Config } from "#src/core/schema";
 import { requestLines } from "#tests/helpers/asset-icon";
+import { gamePassCurrent } from "#tests/helpers/resources";
 import { type FakeStateStore, fakeStateStore } from "#tests/helpers/state-store";
 
 const NEW_UNIVERSE_ID = "900";
@@ -307,6 +309,39 @@ describe("never creating a second universe", () => {
 
 		expect(requestLines(universes).slice(2)).toStrictEqual([
 			`PATCH /cloud/v2/universes/${NEW_UNIVERSE_ID}?updateMask=voiceChatEnabled`,
+		]);
+	});
+
+	it("should keep the universe hold through a Deploy whose config names no universe", async ({
+		expect,
+	}) => {
+		expect.assertions(2);
+
+		const universeHold = {
+			key: asResourceKey("main"),
+			name: "main",
+			kind: "universe" as const,
+			sentAt: "2026-01-01T00:00:00.000Z",
+		};
+		const store = fakeStateStore({
+			initial: {
+				production: {
+					environment: "production",
+					resources: [gamePassCurrent()],
+					unconfirmedPaidCreates: [universeHold],
+					version: 1,
+				},
+			},
+		});
+		const result = await deployWith(
+			{ environments: { production: {} }, passes: { "vip-pass": { retired: "untrack" } } },
+			{ places: createFakeHttpClient(), store, universes: createFakeHttpClient() },
+		);
+		assert(result.success, JSON.stringify(result));
+
+		expect(store.writes).not.toBeEmpty();
+		expect(store.states.get("production")!.unconfirmedPaidCreates).toStrictEqual([
+			universeHold,
 		]);
 	});
 });

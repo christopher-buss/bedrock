@@ -62,7 +62,7 @@ import type {
 	StateVersion,
 	UnconfirmedPaidCreate,
 } from "../core/state.ts";
-import { holdsPlace, withoutUniverseMarker } from "../core/unconfirmed-paid-creates.ts";
+import { holdsPlace, settledUniverseMarkers } from "../core/unconfirmed-paid-creates.ts";
 import type { CodegenWriterPort } from "../ports/codegen-writer.ts";
 import type { BadgeCreatesDeferredEvent, ProgressPort } from "../ports/progress-port.ts";
 import type { DriverRegistry, ResourceDriver } from "../ports/resource-driver.ts";
@@ -1387,7 +1387,7 @@ function prepareInputs(
 				prior: rebound.data.realDisplay,
 			}),
 			storedHash: prior.state?.codegenHash,
-			unconfirmed: withoutUniverseMarker(prior.state?.unconfirmedPaidCreates ?? []),
+			unconfirmed: settledUniverseMarkers(dependencies.config, prior.state),
 			version: prior.version,
 		},
 		success: true,

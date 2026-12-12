@@ -143,17 +143,24 @@ export function universeMarker(
 }
 
 /**
- * Drop the universe marker. A run that reaches Diff has a universe ID, which
- * only the config can give while State holds the universe, so the hold is
- * settled.
+ * Drop the universe marker once the config names a universe ID: while State
+ * holds the universe, only the config can give that ID, so the hold is
+ * settled. A run whose config names no universe (a supplied registry, for
+ * example) settles nothing and keeps the marker.
  *
- * @param markers - The saved Unconfirmed paid creates.
- * @returns The markers without the universe marker.
+ * @param config - The resolved config of the run.
+ * @param state - The saved State, absent before the first Deploy.
+ * @returns The saved markers, without the universe marker when it is
+ *   settled.
  */
-export function withoutUniverseMarker(
-	markers: ReadonlyArray<UnconfirmedPaidCreate>,
+export function settledUniverseMarkers(
+	config: Pick<ResolvedConfig, "universe">,
+	state: Pick<BedrockState, "unconfirmedPaidCreates"> | undefined,
 ): ReadonlyArray<UnconfirmedPaidCreate> {
-	return markers.filter(({ kind }) => kind !== "universe");
+	const markers = state?.unconfirmedPaidCreates ?? [];
+	return config.universe?.universeId === undefined
+		? markers
+		: markers.filter(({ kind }) => kind !== "universe");
 }
 
 /**
