@@ -518,7 +518,7 @@ export interface CreateKeyCheckInconclusiveEvent {
 	/** Discriminator tag. */
 	readonly kind: "createKeyCheckInconclusive";
 	/** The Kind the check is for. */
-	readonly resourceKind: "place";
+	readonly resourceKind: "place" | "universe";
 }
 
 /**

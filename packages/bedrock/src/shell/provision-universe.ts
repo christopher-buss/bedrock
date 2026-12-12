@@ -5,10 +5,12 @@ import { type ResourceCurrentState, UNIVERSE_SINGLETON_KEY } from "../core/resou
 import type { ResolvedConfig } from "../core/schema.ts";
 import type { BedrockState, StateError, StateRecord } from "../core/state.ts";
 import { DEFAULT_TEMPLATE_PLACE_ID } from "../core/template-place.ts";
+import type { ProgressPort } from "../ports/progress-port.ts";
 import type { ProvisionedUniverse, ResourceDriver } from "../ports/resource-driver.ts";
 import type { StatePort } from "../ports/state-port.ts";
 import { asResourceKey, asRobloxAssetId, type RobloxAssetId } from "../types/ids.ts";
 import type { MissingCredentialError } from "./build-state-port.ts";
+import { checkCreateKeyAsync, type CreateKeyRejectedError } from "./check-create-key.ts";
 
 /**
  * Bedrock could not create the universe for a universe entry that names no
@@ -37,6 +39,7 @@ export interface UniverseProvisionFailedError {
 
 /** Why the universe provision stage stopped the run. */
 export type ProvisionUniverseError =
+	| CreateKeyRejectedError
 	| MissingCredentialError
 	| UniverseProvisionFailedError
 	| { readonly cause: StateError; readonly kind: "stateReadFailed" }
@@ -55,15 +58,21 @@ export interface ProvisionUniverseInputs {
 	readonly driver: () => Result<ResourceDriver<"universe">, MissingCredentialError>;
 	/** The Environment the run deploys. */
 	readonly environment: string;
+	/** Reports a key check that neither proves nor disproves the scope. */
+	readonly progress: ProgressPort;
 	/** The Interrupt request signal, passed to the create request. */
 	readonly signal?: AbortSignal | undefined;
 	/** Reads and writes the Environment's State. */
 	readonly statePort: StatePort;
 }
 
+/** A universe Driver that can create universes. */
+type UniverseCreator = Required<Pick<ResourceDriver<"universe">, "createUniverse">>;
+
 /**
  * Give a universe entry that names no `universeId` the ID of its universe,
- * creating the universe when State tracks none. State is written at once
+ * creating the universe when State tracks none. The create is preceded by
+ * a check that the API key may create universes. State is written at once
  * with the new universe, and with its root place as the `startPlace`
  * entry's Output, so a later run never creates the universe again.
  *
@@ -113,15 +122,23 @@ function templatePlaceId(config: ResolvedConfig): RobloxAssetId {
 	return template === undefined ? DEFAULT_TEMPLATE_PLACE_ID : asRobloxAssetId(template);
 }
 
-async function createUniverseAsync(
+/**
+ * Build the universe Driver and check that the API key may create a
+ * universe with it.
+ *
+ * @param inputs - The stage inputs.
+ * @returns The Driver's create, or why the stage stops before it.
+ */
+async function checkedCreatorAsync(
 	inputs: ProvisionUniverseInputs,
-): Promise<Result<ProvisionedUniverse, ProvisionUniverseError>> {
+): Promise<Result<UniverseCreator, ProvisionUniverseError>> {
 	const driver = inputs.driver();
 	if (!driver.success) {
 		return driver;
 	}
 
-	if (driver.data.createUniverse === undefined) {
+	const createUniverse = driver.data.createUniverse?.bind(driver.data);
+	if (createUniverse === undefined) {
 		return {
 			err: {
 				cause: new OpenCloudError("The universe Driver cannot create universes"),
@@ -131,8 +148,25 @@ async function createUniverseAsync(
 		};
 	}
 
+	const checked = await checkCreateKeyAsync({
+		driver: driver.data,
+		environment: inputs.environment,
+		progress: inputs.progress,
+		resourceKind: "universe",
+	});
+	return checked.success ? { data: { createUniverse }, success: true } : checked;
+}
+
+async function createUniverseAsync(
+	inputs: ProvisionUniverseInputs,
+): Promise<Result<ProvisionedUniverse, ProvisionUniverseError>> {
+	const creator = await checkedCreatorAsync(inputs);
+	if (!creator.success) {
+		return creator;
+	}
+
 	const groupId = inputs.config.universe?.groupId;
-	const created = await driver.data.createUniverse(
+	const created = await creator.data.createUniverse(
 		{
 			...(groupId === undefined ? {} : { groupId }),
 			templatePlaceId: templatePlaceId(inputs.config),

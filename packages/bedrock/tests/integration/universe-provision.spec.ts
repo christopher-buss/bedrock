@@ -82,6 +82,15 @@ function registryFor(clients: Clients): DriverRegistry {
 	};
 }
 
+/**
+ * A universes client whose first reply rejects the key check as invalid.
+ *
+ * @returns The fake client, ready for the replies after the check.
+ */
+function checkedUniverses(): FakeHttpClient {
+	return createFakeHttpClient().mockApiError({ statusCode: 400 });
+}
+
 function created(): { body: unknown; status: number } {
 	return {
 		body: { rootPlaceId: Number(ROOT_PLACE_ID), universeId: Number(NEW_UNIVERSE_ID) },
@@ -122,7 +131,7 @@ describe("provisioning a universe", () => {
 	}) => {
 		expect.assertions(4);
 
-		const universes = createFakeHttpClient()
+		const universes = checkedUniverses()
 			.mockResponse(created())
 			.mockResponse({ body: universeBody(), status: 200 });
 		const places = createFakeHttpClient().mockResponse({ body: validPlaceBody(), status: 200 });
@@ -133,9 +142,10 @@ describe("provisioning a universe", () => {
 
 		expect(requestLines(universes)).toStrictEqual([
 			CREATE_URL,
+			CREATE_URL,
 			`PATCH /cloud/v2/universes/${NEW_UNIVERSE_ID}?updateMask=voiceChatEnabled`,
 		]);
-		expect(universes.requests[0]!.request.body).toStrictEqual({ templatePlaceId: 95206881 });
+		expect(universes.requests[1]!.request.body).toStrictEqual({ templatePlaceId: 95206881 });
 		expect(requestLines(places)).toStrictEqual([
 			`PATCH /cloud/v2/universes/${NEW_UNIVERSE_ID}/places/${ROOT_PLACE_ID}?updateMask=displayName`,
 		]);
@@ -157,7 +167,7 @@ describe("provisioning a universe", () => {
 	}) => {
 		expect.assertions(2);
 
-		const universes = createFakeHttpClient()
+		const universes = checkedUniverses()
 			.mockResponse(created())
 			.mockResponse({
 				body: validUniverseBody({
@@ -178,14 +188,14 @@ describe("provisioning a universe", () => {
 		const result = await deploy(deployOptions(config, { places, universes }));
 		assert(result.success, JSON.stringify(result));
 
-		expect(requestLines(universes)[0]).toBe(`${CREATE_URL}?groupId=55`);
-		expect(universes.requests[0]!.request.body).toStrictEqual({ templatePlaceId: 4711 });
+		expect(requestLines(universes)[1]).toBe(`${CREATE_URL}?groupId=55`);
+		expect(universes.requests[1]!.request.body).toStrictEqual({ templatePlaceId: 4711 });
 	});
 
 	it("should create passes against the new universe in the same Deploy", async ({ expect }) => {
 		expect.assertions(1);
 
-		const universes = createFakeHttpClient()
+		const universes = checkedUniverses()
 			.mockResponse(created())
 			.mockResponse({ body: universeBody(), status: 200 });
 		const places = createFakeHttpClient().mockResponse({ body: validPlaceBody(), status: 200 });
@@ -209,7 +219,7 @@ describe("provisioning a universe", () => {
 	it("should plan no universe create on the next Deploy", async ({ expect }) => {
 		expect.assertions(2);
 
-		const universes = createFakeHttpClient()
+		const universes = checkedUniverses()
 			.mockResponse(created())
 			.mockResponse({ body: universeBody(), status: 200 });
 		const places = createFakeHttpClient().mockResponse({ body: validPlaceBody(), status: 200 });
@@ -227,7 +237,7 @@ describe("provisioning a universe", () => {
 		);
 		assert(second.success, JSON.stringify(second));
 
-		expect(requestLines(universes).slice(2)).toStrictEqual([
+		expect(requestLines(universes).slice(3)).toStrictEqual([
 			`PATCH /cloud/v2/universes/${NEW_UNIVERSE_ID}?updateMask=voiceChatEnabled`,
 		]);
 		expect(store.states.get("production")!.resources[0]!.outputs).toStrictEqual(
@@ -298,7 +308,7 @@ describe("provisioning a universe", () => {
 	it("should stop before any Operation when Roblox refuses the create", async ({ expect }) => {
 		expect.assertions(3);
 
-		const universes = createFakeHttpClient().mockApiError({ statusCode: 403 });
+		const universes = checkedUniverses().mockApiError({ statusCode: 403 });
 		const places = createFakeHttpClient();
 		const store = fakeStateStore();
 
@@ -335,7 +345,7 @@ describe("provisioning a universe", () => {
 		});
 		assert(!result.success);
 
-		expect(result.err.kind).toBe("universeProvisionFailed");
+		expect(result.err).toMatchObject({ kind: "createKeyRejected", resourceKind: "universe" });
 		expect(urls).toStrictEqual(["https://apis.roblox.com/universes/v1/universes/create"]);
 	});
 });
