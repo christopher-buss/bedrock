@@ -497,7 +497,7 @@ async function applyOneAsync<K extends ResourceKind>(
 }
 
 async function dispatchRetireAsync(
-	current: ResourceCurrentState<Exclude<ResourceKind, "universe">>,
+	current: ResourceCurrentState,
 	{ context, registry }: DispatchDependencies,
 ): Promise<Result<undefined, OpenCloudError>> {
 	switch (current.kind) {
@@ -512,6 +512,9 @@ async function dispatchRetireAsync(
 		}
 		case "place": {
 			return registry.place.retire(current, context);
+		}
+		case "universe": {
+			return registry.universe.retire(current, context);
 		}
 	}
 }

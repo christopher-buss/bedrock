@@ -94,11 +94,9 @@ describe("UntrackOperation", () => {
 });
 
 describe("RetireOperation", () => {
-	it("should carry current state without a universe or desired fields", () => {
+	it("should carry current state of any kind without desired fields", () => {
 		expectTypeOf<Extract<Operation, { type: "retire" }>>().toEqualTypeOf<RetireOperation>();
-		expectTypeOf<RetireOperation["current"]>().toEqualTypeOf<
-			ResourceCurrentState<Exclude<ResourceKind, "universe">>
-		>();
+		expectTypeOf<RetireOperation["current"]>().toEqualTypeOf<ResourceCurrentState>();
 		expectTypeOf<RetireOperation>().not.toHaveProperty("desired");
 	});
 });

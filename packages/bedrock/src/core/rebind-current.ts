@@ -6,6 +6,7 @@ import { universeKind } from "./kinds/universe.ts";
 import { rebindPlaceIds } from "./rebind-place-ids.ts";
 import { resolvePlaceId } from "./resolve-roblox-id.ts";
 import type { ResourceCurrentState, ResourceKind } from "./resources.ts";
+import { isProvisionedUniverse } from "./retired-place.ts";
 import { rootPlaceRetirementRefusal } from "./retirement-refusals.ts";
 import type { OrphanPolicy } from "./schema.ts";
 import type { BedrockState } from "./state.ts";
@@ -236,11 +237,43 @@ function placeRetirementRefusal(
 		: `Cannot retire place '${place.key}' (${placeId}): it is still adopted by place '${adopted.key}'.`;
 }
 
+/**
+ * Whether the saved universe leaves config. Only a provisioned universe gets
+ * this far: removing an adopted one is refused before any place retirement
+ * is checked.
+ *
+ * @param declarations - Full config identities, with orphans as retired.
+ * @returns `true` when no live universe entry is declared.
+ */
+function isRetiringUniverse(declarations: ReadonlyArray<Declaration>): boolean {
+	return declarations.every((entry) => entry.kind !== "universe" || entry.retired === true);
+}
+
+/**
+ * Root place a place retirement must leave alone. A provisioned universe
+ * that leaves config retires with its root place, so it guards none.
+ *
+ * @param declarations - Full config identities.
+ * @param current - Saved resources.
+ * @returns The root place ID, or `undefined` when no universe keeps one.
+ */
+function keptRootPlaceId(
+	declarations: ReadonlyArray<Declaration>,
+	current: ReadonlyArray<ResourceCurrentState>,
+): string | undefined {
+	const universe = current.find((resource) => resource.kind === "universe");
+	if (universe === undefined || isRetiringUniverse(declarations)) {
+		return undefined;
+	}
+
+	return universe.outputs.rootPlaceId;
+}
+
 function assertPlaceRetirements(
 	declarations: ReadonlyArray<Declaration>,
 	current: ReadonlyArray<ResourceCurrentState>,
 ): Result<undefined, RetirementError> {
-	const universe = current.find((resource) => resource.kind === "universe");
+	const rootPlaceId = keptRootPlaceId(declarations, current);
 	for (const entry of declarations) {
 		if (entry.kind !== "place" || entry.retired !== true) {
 			continue;
@@ -253,10 +286,7 @@ function assertPlaceRetirements(
 			continue;
 		}
 
-		const message = placeRetirementRefusal(place, {
-			declarations,
-			rootPlaceId: universe?.outputs.rootPlaceId,
-		});
+		const message = placeRetirementRefusal(place, { declarations, rootPlaceId });
 		if (message !== undefined) {
 			return {
 				err: {
@@ -317,7 +347,11 @@ function assertRetirements(
 	current: ReadonlyArray<ResourceCurrentState>,
 ): Result<undefined, RetirementError> {
 	const universe = current.find((resource) => resource.kind === "universe");
-	if (universe !== undefined && declarations.every((entry) => entry.kind !== "universe")) {
+	if (
+		universe !== undefined &&
+		!isProvisionedUniverse(universe) &&
+		declarations.every((entry) => entry.kind !== "universe")
+	) {
 		return universeKind.assertRetirable(universe.key);
 	}
 

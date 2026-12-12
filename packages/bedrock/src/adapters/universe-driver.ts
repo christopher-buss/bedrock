@@ -23,7 +23,6 @@ import {
 	type UniverseDesiredState,
 	type UniverseOutputs,
 } from "../core/resources.ts";
-import { UNIVERSE_REMOVAL_UNAVAILABLE } from "../core/retirement-refusals.ts";
 import type { ResourceApplyContext, ResourceDriver } from "../ports/resource-driver.ts";
 import { asRobloxAssetId, type RobloxAssetId } from "../types/ids.ts";
 import { reconcileAssetIconAsync, recordedImageInputs, setAssetIconAsync } from "./asset-icon.ts";
@@ -31,6 +30,7 @@ import { applyRequestOptions } from "./create-request-options.ts";
 import { experienceIconOutputs, liveIconReader } from "./live-icon-outputs.ts";
 import { universeCreator } from "./universe-create.ts";
 import { readUniverseAsync, universeOwnerReader } from "./universe-live-reads.ts";
+import { retireUniverseAsync } from "./universe-retire.ts";
 
 /**
  * Dependencies of `createUniverseDriver`. The driver reconciles the
@@ -111,6 +111,11 @@ interface IconReconcileInputs extends ReconcileInputs {
  *
  * `readOwner` (since unreleased) gets the group or user that owns the live
  * universe, for the ownership check a declared `groupId` asks for.
+ *
+ * `retire` (since unreleased) hides a universe bedrock provisioned: it sets
+ * the universe private, removes the experience icon, which needs the assets
+ * client, and renames the root place `[Retired] <Key>`. Open Cloud cannot
+ * delete a universe, so it stays live. An adopted universe is refused.
  *
  * @since 0.1.0
  *
@@ -199,12 +204,8 @@ export function createUniverseDriver(deps: UniverseDriverDeps): ResourceDriver<"
 		},
 		...liveIconReader<"universe">(deps.icon?.assets),
 		...universeOwnerReader(deps.universes),
-		// eslint-disable-next-line ts/require-await -- required async driver contract; this kind refuses retirement without I/O.
-		async retire() {
-			return {
-				err: new OpenCloudError(UNIVERSE_REMOVAL_UNAVAILABLE),
-				success: false,
-			};
+		async retire(current, context) {
+			return retireUniverseAsync(deps, { current, options: applyRequestOptions(context) });
 		},
 		// eslint-disable-next-line better-max-params/better-max-params -- signature is fixed by the ResourceDriver.setVisibility port contract (universeId, visibility, context).
 		async setVisibility(universeId, visibility, context) {
