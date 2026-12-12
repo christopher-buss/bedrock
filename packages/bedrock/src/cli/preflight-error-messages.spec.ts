@@ -2,7 +2,7 @@ import { OpenCloudError, PermissionError } from "@bedrock-rbx/ocale";
 
 import { describe, it } from "vitest";
 
-import { preflightErrorMessage } from "./preflight-error-messages.ts";
+import { isPreflightFailure, preflightErrorMessage } from "./preflight-error-messages.ts";
 
 describe(preflightErrorMessage, () => {
 	it("should name the missing scope and where to grant it when a live read is refused", ({
@@ -23,6 +23,27 @@ describe(preflightErrorMessage, () => {
 		);
 	});
 
+	it.for([
+		[{ id: "7", kind: "group" }, "group 7"],
+		[{ id: "7777", kind: "user" }, "user 7777"],
+	] as const)(
+		"should name the declared group and the live owner %o of a mismatched universe",
+		([liveOwner, owner], { expect }) => {
+			expect.assertions(1);
+
+			expect(
+				preflightErrorMessage({
+					declaredGroupId: "42",
+					kind: "universeOwnerMismatch",
+					liveOwner,
+					universeId: "1234567890",
+				}),
+			).toBe(
+				`universe 1234567890 is owned by ${owner}, but config declares groupId 42; refusing before any operation`,
+			);
+		},
+	);
+
 	it("should keep the cause message of a live read that failed for another reason", ({
 		expect,
 	}) => {
@@ -33,5 +54,22 @@ describe(preflightErrorMessage, () => {
 		expect(
 			preflightErrorMessage({ cause, kind: "liveCheckFailed", resourceKind: "badge" }),
 		).toBe("live check failed for badge: read refused");
+	});
+});
+
+describe(isPreflightFailure, () => {
+	it("should classify a universe owner mismatch as a failure before any operation", ({
+		expect,
+	}) => {
+		expect.assertions(1);
+
+		expect(
+			isPreflightFailure({
+				declaredGroupId: "42",
+				kind: "universeOwnerMismatch",
+				liveOwner: { id: "7", kind: "group" },
+				universeId: "1234567890",
+			}),
+		).toBeTrue();
 	});
 });

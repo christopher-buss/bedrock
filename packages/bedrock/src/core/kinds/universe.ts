@@ -34,6 +34,7 @@ const entrySchema = type({
 	"discordSocialLink?": socialLinkOrUndefined,
 	"displayName?": "string | undefined",
 	"facebookSocialLink?": socialLinkOrUndefined,
+	"groupId?": "string.digits | undefined",
 	"guildedSocialLink?": socialLinkOrUndefined,
 	"icon?": iconMap.or("undefined"),
 	"mobileEnabled?": OPTIONAL_BOOLEAN,

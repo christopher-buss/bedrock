@@ -326,6 +326,12 @@ describe("UniverseEntry / ResolvedUniverseEntry split", () => {
 		expectTypeOf<UniverseEntry>().not.toExtend<ResolvedUniverseEntry>();
 	});
 
+	it("should accept an optional digit-string groupId on both sides of the split", () => {
+		expectTypeOf<UniverseEntry["groupId"]>().toEqualTypeOf<string | undefined>();
+		expectTypeOf<ResolvedUniverseEntry["groupId"]>().toEqualTypeOf<string | undefined>();
+		expectTypeOf<{ groupId: number }>().not.toExtend<UniverseEntry>();
+	});
+
 	it("should leave every non-identity universe field optional on both sides of the split", () => {
 		expectTypeOf<UniverseEntry["voiceChatEnabled"]>().toEqualTypeOf<boolean | undefined>();
 		expectTypeOf<ResolvedUniverseEntry["voiceChatEnabled"]>().toEqualTypeOf<
