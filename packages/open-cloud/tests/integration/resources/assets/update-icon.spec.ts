@@ -25,24 +25,20 @@ function mockUpdate(
 		});
 }
 
+function sentBody(httpClient: ReturnType<typeof createFakeHttpClient>): FormData {
+	const { body } = httpClient.requests[0]!.request;
+	assert(body instanceof FormData);
+	return body;
+}
+
 function sentRequestPart(httpClient: ReturnType<typeof createFakeHttpClient>): {
 	readonly keys: Array<string>;
 	readonly request: JSONValue;
 } {
-	const { body } = httpClient.requests[0]!.request;
-	assert(body instanceof FormData);
+	const body = sentBody(httpClient);
 	const part = body.get("request");
 	assert(typeof part === "string");
 	return { keys: [...body.keys()], request: JSON.parse(part) };
-}
-
-async function encodedBodyAsync(
-	httpClient: ReturnType<typeof createFakeHttpClient>,
-): Promise<string> {
-	const { body, method } = httpClient.requests[0]!.request;
-	assert(body instanceof FormData);
-	const request = new Request("https://apis.roblox.com/", { body, method });
-	return request.text();
 }
 
 describe("assets updateIcon", () => {
@@ -80,16 +76,22 @@ describe("assets updateIcon", () => {
 		});
 	});
 
-	it("should encode the request part as a form field without a filename", async ({ expect }) => {
+	it("should encode the request part as a form field with no filename", async ({ expect }) => {
+		// Node (undici) names a Blob part `filename="blob"`, which Roblox
+		// rejects with 400.
 		expect.assertions(2);
 
 		const httpClient = mockUpdate(createFakeHttpClient());
 
 		await createClient(httpClient).updateIcon({ assetId: "456", iconAssetId: "789" });
 
-		const encoded = await encodedBodyAsync(httpClient);
+		const request = new Request("https://example.test", {
+			body: sentBody(httpClient),
+			method: "PATCH",
+		});
+		const encoded = await request.text();
 
-		expect(encoded).toContain('Content-Disposition: form-data; name="request"');
+		expect(encoded).toContain('Content-Disposition: form-data; name="request"\r\n');
 		expect(encoded).not.toContain("filename=");
 	});
 

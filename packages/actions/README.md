@@ -54,6 +54,10 @@ your GitHub App (see [Set up the deploy bot](#set-up-the-deploy-bot)):
 `paths` is your Bedrock `codegen.output` directory — the action reflows only the
 files that changed under it.
 
+`gist-token` is needed only for gist-backed state, the default state backend.
+Omit it when your config uses another state backend, such as
+`@bedrock-rbx/state-s3`.
+
 The action runs the Bedrock CLI that your job installed. The default
 `deploy-command` is `npx --no-install bedrock`: it fails if `@bedrock-rbx/core`
 is not installed, and it never downloads a package. Set `deploy-command` if you
