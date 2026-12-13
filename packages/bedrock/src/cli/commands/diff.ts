@@ -10,6 +10,7 @@ import type {
 } from "../../core/operations.ts";
 import type { PluginRegistry } from "../../core/plugin-registry.ts";
 import type { RedactionAnnotation } from "../../core/redact-resources.ts";
+import { isRetiredStillLive, RETIRED_PLACE_STAYS_LIVE } from "../../core/retired-place.ts";
 import type { Config } from "../../core/schema.ts";
 import { loadProjectAsync as defaultLoadProject } from "../../shell/load-config.ts";
 import {
@@ -103,7 +104,11 @@ function describeOp(
 		case "untrack": {
 			const { current } = op;
 			const { name, robloxId } = currentResourceIdentity(current);
-			return `- ${current.kind}:${op.key} ${name} (id ${robloxId}) ${op.type}`;
+			const note =
+				op.type === "retire" && isRetiredStillLive(current)
+					? `; ${RETIRED_PLACE_STAYS_LIVE}`
+					: "";
+			return `- ${current.kind}:${op.key} ${name} (id ${robloxId}) ${op.type}${note}`;
 		}
 		case "update": {
 			return `~ ${op.desired.kind}:${op.key} ${op.changedFields.join(" + ")} updated`;

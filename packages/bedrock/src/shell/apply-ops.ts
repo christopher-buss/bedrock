@@ -11,6 +11,7 @@ import type {
 	ResourceDesiredState,
 	ResourceKind,
 } from "../core/resources.ts";
+import { isRetiredStillLive } from "../core/retired-place.ts";
 import type { ProgressEvent, ProgressPort } from "../ports/progress-port.ts";
 import type {
 	DriverRegistry,
@@ -524,6 +525,7 @@ function toSucceededEvent({
 			kind: "resourceOpSucceeded",
 			opType: "retire",
 			...retiringSubject(op.current),
+			...(isRetiredStillLive(op.current) ? { staysLive: true } : {}),
 		};
 	}
 
