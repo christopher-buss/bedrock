@@ -613,7 +613,7 @@ describe(createDefaultImportPromptPort, () => {
 		await expect(port.promptLink({ item: VIP, link: LINK })).resolves.toStrictEqual(CANCELLED);
 	});
 
-	it("should group places, mark the root place and say an unlinked place is not imported", async ({
+	it("should group places, mark the root place and say the next deploy creates an unlinked place", async ({
 		expect,
 	}) => {
 		expect.assertions(4);
@@ -646,7 +646,7 @@ describe(createDefaultImportPromptPort, () => {
 			],
 		});
 		expect(multiselect.mock.calls[0]![0].options[0]!.hint).toBe(
-			"no same-name place: link it by hand, a place needs a link in every Environment",
+			"no same-name item: unlinked, the next deploy creates it",
 		);
 		expect(select).toHaveBeenCalledExactlyOnceWith({
 			initialValue: "",
@@ -654,14 +654,14 @@ describe(createDefaultImportPromptPort, () => {
 			options: [
 				{ hint: "id 25", label: "Lobby", value: "25" },
 				{
-					hint: "not imported: a place needs a link in every Environment",
+					hint: "the next deploy creates it",
 					label: "Leave unlinked",
 					value: "",
 				},
 			],
 		});
 		expect(note.mock.calls[0]![0]).toContain(
-			"  ! place:lobby not linked: a place needs a link in every Environment, so it is not imported",
+			"  + place:lobby not linked: the next deploy creates it",
 		);
 	});
 });

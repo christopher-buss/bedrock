@@ -17,7 +17,7 @@ import type { CreateOperation, UpdateOperation } from "../core/operations.ts";
 import { UNIVERSE_SINGLETON_KEY } from "../core/resources.ts";
 import type { ProgressEvent, ProgressPort } from "../ports/progress-port.ts";
 import type { DriverRegistry, ResourceDriver } from "../ports/resource-driver.ts";
-import { asResourceKey, type ResourceKey } from "../types/ids.ts";
+import { asResourceKey, asRobloxAssetId, type ResourceKey } from "../types/ids.ts";
 import { applyOps } from "./apply-ops.ts";
 
 const developerProductStub: ResourceDriver<"developerProduct"> = {
@@ -1752,5 +1752,49 @@ describe(applyOps, () => {
 
 			expect(create).toHaveBeenCalledExactlyOnceWith(op.desired);
 		});
+	});
+});
+
+describe("applyOps provisioned place create that fails after the place exists", () => {
+	it("should keep the place the create reported in applied when no onCreated hook is given", async ({
+		expect,
+	}) => {
+		expect.assertions(1);
+
+		const { placeId: _placeId, ...desired } = placeDesired();
+		const made = placeCurrent({ placeId: asRobloxAssetId("9001") });
+		const registry: DriverRegistry = {
+			badge: BADGE_TRAP,
+			developerProduct: developerProductStub,
+			gamePass: {
+				create: async () => {
+					throw new Error("Unexpected gamePass create in this fixture");
+				},
+				async retire() {
+					throw new Error("Unexpected retirement in this fixture");
+				},
+			},
+			place: {
+				async create(_desired, context) {
+					await context!.onCreated!(made);
+					return { err: new OpenCloudError("publish failed"), success: false };
+				},
+				retire: placeStub.retire,
+			},
+			universe: {
+				create: async () => {
+					throw new Error("Unexpected universe create in this fixture");
+				},
+				async retire() {
+					throw new Error("Unexpected retirement in this fixture");
+				},
+			},
+		};
+
+		const result = await applyOps([{ key: desired.key, desired, type: "create" }], registry);
+
+		assert(!result.success);
+
+		expect(result.err.applied).toStrictEqual([made]);
 	});
 });

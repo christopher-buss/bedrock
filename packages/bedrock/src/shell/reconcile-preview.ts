@@ -19,7 +19,11 @@ import { prepareReconcile } from "../core/prepare-reconcile.ts";
 import type { ResourceCurrentState, ResourceDesiredState } from "../core/resources.ts";
 import type { ResolvedConfig } from "../core/schema.ts";
 import type { BedrockState, UnconfirmedPaidCreate } from "../core/state.ts";
-import { blockingUnconfirmed, withoutHeldCreates } from "../core/unconfirmed-paid-creates.ts";
+import {
+	blockingUnconfirmed,
+	holdsPlace,
+	withoutHeldCreates,
+} from "../core/unconfirmed-paid-creates.ts";
 import type { DriverRegistry } from "../ports/resource-driver.ts";
 import type { ResourceKey } from "../types/ids.ts";
 import type { BuildDesiredError } from "./build-desired.ts";
@@ -117,8 +121,9 @@ export async function reconcilePreviewAsync(
 	const { imported: imports, state } = imported.data;
 	const unconfirmed = blockingUnconfirmed(inputs.config, state);
 	if (
-		unconfirmed.length > 0 &&
-		!allowsDeferredCreates(inputs.config.environments, inputs.environment)
+		holdsPlace(unconfirmed) ||
+		(unconfirmed.length > 0 &&
+			!allowsDeferredCreates(inputs.config.environments, inputs.environment))
 	) {
 		return { err: { creates: unconfirmed, kind: "unconfirmedPaidCreates" }, success: false };
 	}

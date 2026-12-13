@@ -554,6 +554,12 @@ describe(parseStateFile, () => {
 					name: "VIP",
 					sentAt: "2026-11-13T10:00:00.000Z",
 				},
+				{
+					key: asResourceKey("lobby"),
+					name: "lobby",
+					kind: "place",
+					sentAt: "2026-11-13T10:00:00.000Z",
+				},
 			],
 			version: 1,
 		};
@@ -589,6 +595,31 @@ describe(parseStateFile, () => {
 			JSON.stringify({
 				$bedrock: {
 					unconfirmedPaidCreates: [{ key: "vip-badge", name: "VIP" }],
+					version: 1,
+				},
+				environment: "production",
+				resources: [],
+			}),
+			SAMPLE_FILE,
+		);
+
+		expect(result.success).toBeFalse();
+	});
+
+	it("should err when an unconfirmed paid create names an unknown kind", ({ expect }) => {
+		expect.assertions(1);
+
+		const result = parseStateFile(
+			JSON.stringify({
+				$bedrock: {
+					unconfirmedPaidCreates: [
+						{
+							key: "vip-pass",
+							name: "VIP",
+							kind: "gamePass",
+							sentAt: "2026-11-13T10:00:00.000Z",
+						},
+					],
 					version: 1,
 				},
 				environment: "production",

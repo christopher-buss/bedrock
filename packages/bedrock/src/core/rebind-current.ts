@@ -3,6 +3,7 @@ import type { Result } from "@bedrock-rbx/ocale";
 import type { ResourceKey } from "../types/ids.ts";
 import type { BuildDesiredError } from "./kinds/module.ts";
 import { universeKind } from "./kinds/universe.ts";
+import { rebindPlaceIds } from "./rebind-place-ids.ts";
 import { resolvePlaceId } from "./resolve-roblox-id.ts";
 import type { ResourceCurrentState, ResourceKind } from "./resources.ts";
 import { rootPlaceRetirementRefusal } from "./retirement-refusals.ts";
@@ -41,12 +42,121 @@ export function rebindCurrent(
 		return retirement;
 	}
 
+	const found = keyMoves(declarations, prior.resources);
+	if (!found.success) {
+		return found;
+	}
+
+	const moves = found.data;
+	const resources = rebindPlaceIds(
+		declarations,
+		prior.resources.map((resource) => rekeyed(resource, moves)),
+	);
+	if (typeof resources === "string") {
+		return rejected(resources);
+	}
+
+	return validateOrphans(declarations, {
+		...prior,
+		resources: resources.map((resource) => withDeclaredIconRemoval(resource, declarations)),
+		...rebindMetadata(prior, moves),
+	});
+}
+
+function rejected(message: string): { readonly err: RenameError; readonly success: false } {
+	return { err: { kind: "renameRejected", message }, success: false };
+}
+
+function explicitSource(
+	entry: Declaration,
+	{
+		current,
+		declarations,
+	}: {
+		readonly current: ReadonlyArray<ResourceCurrentState>;
+		readonly declarations: ReadonlyArray<Declaration>;
+	},
+): Result<ResourceCurrentState | undefined, RenameError> {
+	const source = current.find(
+		(resource) => resource.kind === entry.kind && resource.key === entry.movedFrom,
+	);
+	if (source === undefined) {
+		const other = current.find((resource) => resource.key === entry.movedFrom);
+		return other === undefined
+			? { data: undefined, success: true }
+			: rejected(
+					`Cannot move '${entry.movedFrom}' (${other.kind}) to '${entry.key}' (${entry.kind}): movedFrom must name the same kind.`,
+				);
+	}
+
+	if (
+		declarations.some(
+			(desired) => desired.kind === entry.kind && desired.key === entry.movedFrom,
+		)
+	) {
+		return rejected(
+			`Cannot move '${entry.movedFrom}' to '${entry.key}' (${entry.kind}): '${entry.movedFrom}' is still declared in config.`,
+		);
+	}
+
+	if (current.some((resource) => resource.kind === entry.kind && resource.key === entry.key)) {
+		return rejected(
+			`Cannot move '${entry.movedFrom}' to '${entry.key}' (${entry.kind}): both keys have current state.`,
+		);
+	}
+
+	return { data: source, success: true };
+}
+
+function implicitPlaceSource(
+	entry: Declaration,
+	{
+		current,
+		declarations,
+	}: {
+		readonly current: ReadonlyArray<ResourceCurrentState>;
+		readonly declarations: ReadonlyArray<Declaration>;
+	},
+): Result<ResourceCurrentState | undefined, RenameError> {
+	if (current.some((resource) => resource.kind === entry.kind && resource.key === entry.key)) {
+		return { data: undefined, success: true };
+	}
+
+	const placeId = resolvePlaceId(entry);
+	if (placeId === undefined) {
+		return { data: undefined, success: true };
+	}
+
+	const source = current.find((resource) => {
+		return (
+			resource.kind === "place" &&
+			resolvePlaceId(resource, resource) === placeId &&
+			declarations.every(
+				(desired) => desired.kind !== "place" || desired.key !== resource.key,
+			)
+		);
+	});
+	return { data: source, success: true };
+}
+
+/**
+ * The saved resources each declaration takes over under its own Key: the
+ * one its `movedFrom` names, or an untracked saved place with its ID.
+ *
+ * @param declarations - Full config identities.
+ * @param current - Saved resources.
+ * @returns Each moved resource with its new Key, or a rename conflict.
+ */
+function keyMoves(
+	declarations: ReadonlyArray<Declaration>,
+	current: ReadonlyArray<ResourceCurrentState>,
+): Result<ReadonlyMap<ResourceCurrentState, ResourceKey>, RenameError> {
 	const moves = new Map<ResourceCurrentState, ResourceKey>();
 	for (const entry of declarations) {
 		const found =
 			entry.movedFrom === undefined
-				? implicitPlaceSource(entry, { current: prior.resources, declarations })
-				: explicitSource(entry, { current: prior.resources, declarations });
+				? implicitPlaceSource(entry, { current, declarations })
+				: explicitSource(entry, { current, declarations });
 		if (!found.success) {
 			return found;
 		}
@@ -64,10 +174,7 @@ export function rebindCurrent(
 		moves.set(found.data, entry.key);
 	}
 
-	const resources = prior.resources.map((resource) => {
-		return withDeclaredIconRemoval(rekeyed(resource, moves), declarations);
-	});
-	return validateOrphans(declarations, { ...prior, resources, ...rebindMetadata(prior, moves) });
+	return { data: moves, success: true };
 }
 
 function rekeyed(
@@ -215,82 +322,6 @@ function assertRetirements(
 	}
 
 	return assertPlaceRetirements(declarations, current);
-}
-
-function rejected(message: string): { readonly err: RenameError; readonly success: false } {
-	return { err: { kind: "renameRejected", message }, success: false };
-}
-
-function explicitSource(
-	entry: Declaration,
-	{
-		current,
-		declarations,
-	}: {
-		readonly current: ReadonlyArray<ResourceCurrentState>;
-		readonly declarations: ReadonlyArray<Declaration>;
-	},
-): Result<ResourceCurrentState | undefined, RenameError> {
-	const source = current.find(
-		(resource) => resource.kind === entry.kind && resource.key === entry.movedFrom,
-	);
-	if (source === undefined) {
-		const other = current.find((resource) => resource.key === entry.movedFrom);
-		return other === undefined
-			? { data: undefined, success: true }
-			: rejected(
-					`Cannot move '${entry.movedFrom}' (${other.kind}) to '${entry.key}' (${entry.kind}): movedFrom must name the same kind.`,
-				);
-	}
-
-	if (
-		declarations.some(
-			(desired) => desired.kind === entry.kind && desired.key === entry.movedFrom,
-		)
-	) {
-		return rejected(
-			`Cannot move '${entry.movedFrom}' to '${entry.key}' (${entry.kind}): '${entry.movedFrom}' is still declared in config.`,
-		);
-	}
-
-	if (current.some((resource) => resource.kind === entry.kind && resource.key === entry.key)) {
-		return rejected(
-			`Cannot move '${entry.movedFrom}' to '${entry.key}' (${entry.kind}): both keys have current state.`,
-		);
-	}
-
-	return { data: source, success: true };
-}
-
-function implicitPlaceSource(
-	entry: Declaration,
-	{
-		current,
-		declarations,
-	}: {
-		readonly current: ReadonlyArray<ResourceCurrentState>;
-		readonly declarations: ReadonlyArray<Declaration>;
-	},
-): Result<ResourceCurrentState | undefined, RenameError> {
-	if (current.some((resource) => resource.kind === entry.kind && resource.key === entry.key)) {
-		return { data: undefined, success: true };
-	}
-
-	const placeId = resolvePlaceId(entry);
-	if (placeId === undefined) {
-		return { data: undefined, success: true };
-	}
-
-	const source = current.find((resource) => {
-		return (
-			resource.kind === "place" &&
-			resolvePlaceId(resource, resource) === placeId &&
-			declarations.every(
-				(desired) => desired.kind !== "place" || desired.key !== resource.key,
-			)
-		);
-	});
-	return { data: source, success: true };
 }
 
 function rebindMetadata(
