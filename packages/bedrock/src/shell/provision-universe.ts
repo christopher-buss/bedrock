@@ -21,6 +21,7 @@ import { bindStartPlaceAsync } from "./bind-start-place.ts";
 import type { MissingCredentialError } from "./build-state-port.ts";
 import { checkCreateKeyAsync, type CreateKeyRejectedError } from "./check-create-key.ts";
 import type { LiveCheckError } from "./read-live-state.ts";
+import { unlessInterrupted } from "./unless-interrupted.ts";
 
 /**
  * Bedrock could not create the universe for a universe entry that names no
@@ -78,10 +79,15 @@ export interface ProvisionUniverseInputs {
 	readonly environment: string;
 	/** Reports a key check that neither proves nor disproves the scope. */
 	readonly progress: ProgressPort;
-	/** The Interrupt request signal, passed to the create request. */
+	/**
+	 * Aborts when an Interrupt gives up on in-flight requests; passed to the
+	 * create request.
+	 */
 	readonly signal?: AbortSignal | undefined;
 	/** Reads and writes the Environment's State. */
 	readonly statePort: StatePort;
+	/** Aborts at an Interrupt; no universe create is sent once it aborted. */
+	readonly stop?: AbortSignal | undefined;
 }
 
 /**
@@ -271,7 +277,7 @@ function templatePlaceId(config: ResolvedConfig): RobloxAssetId {
 
 /**
  * Build the universe Driver and check that the API key may create a
- * universe with it.
+ * universe with it. Once an Interrupt stopped the run, no create follows.
  *
  * @param inputs - The stage inputs.
  * @returns The Driver's create, or why the stage stops before it.
@@ -301,7 +307,7 @@ async function checkedCreatorAsync(
 		progress: inputs.progress,
 		resourceKind: "universe",
 	});
-	return checked.success ? { data: { createUniverse }, success: true } : checked;
+	return checked.success ? unlessInterrupted(inputs.stop, { createUniverse }) : checked;
 }
 
 async function createUniverseAsync(

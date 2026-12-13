@@ -96,6 +96,7 @@ import { type LoadConfigOptions, type LoadedProject, loadProjectAsync } from "./
 import { type BadgeSpend, paidBadgeCreates, type PayingBadgeDriver } from "./paid-badge-creates.ts";
 import { provisionUniverseAsync, type UniverseProvisionFailedError } from "./provision-universe.ts";
 import { createEnvironmentStateReader } from "./read-environment-state.ts";
+import { guardReads, guardRegistry } from "./read-guard.ts";
 import type {
 	LiveCheck,
 	LiveCheckError,
@@ -107,9 +108,22 @@ import { applyAndPersistAsync, type ReconcilePass } from "./reconcile-pass.ts";
 import { recoverCreates } from "./recover-creates.ts";
 import { reportDeclarationsAsync } from "./report-declarations.ts";
 import { type CodegenError, runCodegenAsync } from "./run-codegen.ts";
+import { type RunInterrupt, watchRunInterrupt } from "./run-interrupt.ts";
 import { runVisibilityStageAsync } from "./run-visibility-stage.ts";
 import { serialBadgeCreates } from "./serial-badge-creates.ts";
 import { yieldStartPlaceAsync } from "./yield-start-place.ts";
+
+/** The result of a run an **Interrupt** stopped before Apply. */
+const INTERRUPTED = { err: { kind: "interrupted" }, success: false } as const;
+
+/**
+ * Failures an **Interrupt** before Apply does not replace, as each names what
+ * the operator must do next.
+ */
+const KEPT_ON_INTERRUPT: ReadonlySet<DeployError["kind"]> = new Set([
+	"stateWriteFailed",
+	"unconfirmedPaidCreates",
+]);
 
 /**
  * Build step a fused deploy invokes between its provision and publish stages,
@@ -275,9 +289,11 @@ export type DeployError = (
 	| UnsupportedBackendError
 	| {
 			/**
-			 * An **Interrupt** came during the provision stage of a fused
-			 * Deploy. The provision stage wrote **State**; the build and
-			 * publish did not run.
+			 * An **Interrupt** came before Apply: the run applied no
+			 * Operation and wrote **State** only for a universe it created.
+			 * Or it came during the provision stage of a fused Deploy: the
+			 * provision stage wrote **State**; the build and publish did not
+			 * run.
 			 *
 			 * @since 0.5.0
 			 */
@@ -462,11 +478,13 @@ interface DeployOptionsBase extends LiveCheckOptions {
 	 */
 	readonly readFile?: (path: string) => Promise<Uint8Array>;
 	/**
-	 * Aborts to start an **Interrupt**. No new Operation starts. Requests in
-	 * flight get 5 s to finish, then they are aborted. The run then writes
-	 * **State** with what finished and releases the lock. A paid badge create
-	 * that was aborted becomes an **Unconfirmed paid create**. The run never
-	 * adds process signal handlers; a caller wires its own.
+	 * Aborts to start an **Interrupt**, at any point after the run takes the
+	 * lock. No new Operation or read starts. Requests in flight get 5 s to
+	 * finish, then they are aborted. The run then writes **State** with what
+	 * finished and releases the lock. An Interrupt before Apply writes no State
+	 * the run did not already change and returns `interrupted`. A paid badge
+	 * create that was aborted becomes an **Unconfirmed paid create**. The run
+	 * never adds process signal handlers; a caller wires its own.
 	 *
 	 * @since 0.5.0
 	 */
@@ -553,11 +571,13 @@ interface ProvisionOptionsBase extends LiveCheckOptions {
 	 */
 	readonly readFile?: (path: string) => Promise<Uint8Array>;
 	/**
-	 * Aborts to start an **Interrupt**. No new Operation starts. Requests in
-	 * flight get 5 s to finish, then they are aborted. The run then writes
-	 * **State** with what finished and releases the lock. A paid badge create
-	 * that was aborted becomes an **Unconfirmed paid create**. The run never
-	 * adds process signal handlers; a caller wires its own.
+	 * Aborts to start an **Interrupt**, at any point after the run takes the
+	 * lock. No new Operation or read starts. Requests in flight get 5 s to
+	 * finish, then they are aborted. The run then writes **State** with what
+	 * finished and releases the lock. An Interrupt before Apply writes no State
+	 * the run did not already change and returns `interrupted`. A paid badge
+	 * create that was aborted becomes an **Unconfirmed paid create**. The run
+	 * never adds process signal handlers; a caller wires its own.
 	 *
 	 * @since 0.5.0
 	 */
@@ -632,9 +652,11 @@ interface PublishOptionsBase extends LiveCheckOptions {
 	 */
 	readonly readFile?: (path: string) => Promise<Uint8Array>;
 	/**
-	 * Aborts to start an **Interrupt**. No new Operation starts. Requests in
-	 * flight get 5 s to finish, then they are aborted. The run then writes
-	 * **State** with what finished and releases the lock. The run never
+	 * Aborts to start an **Interrupt**, at any point after the run takes the
+	 * lock. No new Operation or read starts. Requests in flight get 5 s to
+	 * finish, then they are aborted. The run then writes **State** with what
+	 * finished and releases the lock. An Interrupt before Apply writes no State
+	 * the run did not already change and returns `interrupted`. The run never
 	 * adds process signal handlers; a caller wires its own.
 	 *
 	 * @since 0.5.0
@@ -671,6 +693,8 @@ interface RunDependenciesBase extends LiveCheckOptions {
 	readonly config: ResolvedConfig;
 	/** Keys whose **Unconfirmed paid create** the user clears. */
 	readonly confirmNoBadge?: ReadonlyArray<string> | undefined;
+	/** The run's **Interrupt** watch, from the moment it holds the lock. */
+	readonly interrupt?: RunInterrupt | undefined;
 	/** Aborts to end the grace period of the **Interrupt** at once. */
 	readonly interruptGraceEnd?: AbortSignal | undefined;
 	readonly lockingDisabled: boolean;
@@ -1829,6 +1853,13 @@ async function runVisibleReconcileAsync({
 	readonly deferred: ReadonlyArray<DeferredCreate>;
 	readonly result: Result<BedrockState, DeployError>;
 }> {
+	// Apply starts here: an Interrupt that came before it ends the run before
+	// any Operation or State write of Apply.
+	if (deps.interrupt?.stoppedBeforeApply() === true) {
+		return { deferred: [], result: INTERRUPTED };
+	}
+
+	deps.interrupt?.beginApply();
 	const { deferred = [], ...result } = await runVisibilityStageAsync({
 		config: deps.config,
 		environment,
@@ -2232,8 +2263,9 @@ async function provisionUniverseStageAsync({
 		driver: deps.universeDriver,
 		environment,
 		progress: deps.progress,
-		signal: deps.signal,
+		signal: deps.interrupt?.requests,
 		statePort: deps.statePort,
+		stop: deps.signal,
 	});
 	if (!provisioned.success) {
 		return provisioned;
@@ -2299,6 +2331,68 @@ async function runWithRegistryAsync(
 		: registry;
 }
 
+function withGuard<T, E>(built: Result<T, E>, guard: (data: T) => T): Result<T, E> {
+	return built.success ? { data: guard(built.data), success: true } : built;
+}
+
+/**
+ * Give the run's reads and checks the request signal of its **Interrupt**
+ * watch, and keep them from starting once an Interrupt came before Apply.
+ *
+ * @param deps - The run's dependencies.
+ * @param interrupt - The run's Interrupt watch, if it has a signal.
+ * @returns The dependencies whose Drivers read under the watch.
+ */
+function guardedDependencies(
+	deps: PendingDependencies,
+	interrupt: RunInterrupt | undefined,
+): PendingDependencies {
+	return {
+		...deps,
+		interrupt,
+		registryFor: (config) => {
+			return withGuard(deps.registryFor(config), (registry) => {
+				return guardRegistry(registry, interrupt);
+			});
+		},
+		universeDriver: () => {
+			return withGuard(deps.universeDriver(), (driver) => guardReads(driver, interrupt));
+		},
+	};
+}
+
+/**
+ * Run the pipeline under its **Interrupt** watch, which starts once the run
+ * holds the lock. A failure after an Interrupt that came before Apply ends
+ * the run with `interrupted`, unless it names what the operator must do
+ * next: a State write that failed, or an **Unconfirmed paid create**.
+ *
+ * @param context - The run's dependencies, Environment, and pipeline.
+ * @returns What the pipeline returned, or `interrupted`.
+ */
+async function runWatchedAsync(
+	context: HeldRunContext,
+): Promise<Result<DeployedState, DeployError>> {
+	const { deps } = context;
+	const interrupt = watchRunInterrupt(deps.signal, deps.interruptGraceEnd);
+	try {
+		const result = await runWithRegistryAsync({
+			...context,
+			deps: guardedDependencies(deps, interrupt),
+		});
+		if (
+			interrupt?.stoppedBeforeApply() !== true ||
+			(!result.success && KEPT_ON_INTERRUPT.has(result.err.kind))
+		) {
+			return result;
+		}
+
+		return INTERRUPTED;
+	} finally {
+		interrupt?.dispose();
+	}
+}
+
 /**
  * Give a hold up without letting the attempt speak for the deploy.
  *
@@ -2334,7 +2428,7 @@ async function runAndReleaseAsync(
 	let result: Result<DeployedState, DeployError>;
 	let releaseError: StateLockError | undefined;
 	try {
-		result = await runWithRegistryAsync({ deps, environment, runner });
+		result = await runWatchedAsync({ deps, environment, runner });
 	} finally {
 		releaseError = await releaseHoldAsync(hold);
 		if (releaseError !== undefined) {
@@ -2388,7 +2482,7 @@ async function runHeldAsync({
 	}
 
 	if (deps.stateLockPort === undefined) {
-		return runWithRegistryAsync({ deps, environment, runner });
+		return runWatchedAsync({ deps, environment, runner });
 	}
 
 	const hold = await deps.stateLockPort.acquire(environment, {

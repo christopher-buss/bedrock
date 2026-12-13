@@ -8,6 +8,7 @@ import type {
 	ResourceCurrentState,
 	ResourceDriver,
 	ResourceLiveState,
+	ResourceReadContext,
 	Result,
 	RobloxAssetId,
 } from "../index.ts";
@@ -18,10 +19,13 @@ describe("public Live state contracts", () => {
 		expectTypeOf<NonNullable<ResourceDriver<"gamePass">["read"]>>().toEqualTypeOf<
 			(
 				id: RobloxAssetId,
+				context?: ResourceReadContext,
 			) => Promise<Result<ResourceLiveState<"gamePass"> | undefined, OpenCloudError>>
 		>();
 		expectTypeOf<NonNullable<ResourceDriver<"badge">["list"]>>().toEqualTypeOf<
-			() => Promise<
+			(
+				context?: ResourceReadContext,
+			) => Promise<
 				Result<ReadonlyMap<RobloxAssetId, ResourceLiveState<"badge">>, OpenCloudError>
 			>
 		>();

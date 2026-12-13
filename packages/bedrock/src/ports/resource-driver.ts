@@ -35,6 +35,22 @@ export interface ProvisionedUniverse {
 }
 
 /**
+ * Context a Deploy passes to a Driver read or check it sends before Apply:
+ * `list`, `read`, `readIcon`, `readOwner`, `probeCreate`,
+ * `readCreateCapacity`, and `readCreatePrice`.
+ *
+ * @since unreleased
+ */
+export interface ResourceReadContext {
+	/**
+	 * Aborts when an **Interrupt** gives up on in-flight requests. Pass it to
+	 * each request's `signal`. A Driver that ignores it keeps its requests
+	 * running until they finish.
+	 */
+	readonly signal?: AbortSignal;
+}
+
+/**
  * Per-operation context threaded to a driver alongside the desired state.
  * Carries in-memory place artifact bytes and explicit icon restoration
  * instructions through `applyOps`. Artifact bytes override the place file
@@ -199,6 +215,10 @@ export interface ResourceDriver<K extends ResourceKind> {
 	 * Unreadable fields (local paths and file hashes) must be absent. Resolve
 	 * all pages for passes and products. Badge lists use one anonymous page;
 	 * the live check reads tracked badges absent from it through `read`.
+	 *
+	 * `context` carries the **Interrupt** request `signal` to pass to each
+	 * request; it is optional (since unreleased), so a Driver may ignore it.
+	 * The same holds for every read and check below.
 	 * @since 0.5.0
 	 *
 	 * @example
@@ -224,7 +244,9 @@ export interface ResourceDriver<K extends ResourceKind> {
 	 * });
 	 * ```
 	 */
-	list?(): Promise<Result<ReadonlyMap<RobloxAssetId, ResourceLiveState<K>>, OpenCloudError>>;
+	list?(
+		context?: ResourceReadContext,
+	): Promise<Result<ReadonlyMap<RobloxAssetId, ResourceLiveState<K>>, OpenCloudError>>;
 	/**
 	 * Send a create that Roblox must reject as invalid, so the reply tells
 	 * whether the API key may create this Kind without creating anything. A
@@ -234,7 +256,7 @@ export interface ResourceDriver<K extends ResourceKind> {
 	 *
 	 * @since unreleased
 	 */
-	probeCreate?(): Promise<Result<unknown, OpenCloudError>>;
+	probeCreate?(context?: ResourceReadContext): Promise<Result<unknown, OpenCloudError>>;
 	/**
 	 * Read one resource by Roblox ID. `undefined` means it no longer exists.
 	 * An absent method means this Driver cannot read individual resources.
@@ -268,7 +290,10 @@ export interface ResourceDriver<K extends ResourceKind> {
 	 * });
 	 * ```
 	 */
-	read?(id: RobloxAssetId): Promise<Result<ResourceLiveState<K> | undefined, OpenCloudError>>;
+	read?(
+		id: RobloxAssetId,
+		context?: ResourceReadContext,
+	): Promise<Result<ResourceLiveState<K> | undefined, OpenCloudError>>;
 	/**
 	 * Read how many creates the universe can still make free of charge
 	 * today, for a Kind Roblox caps per universe. The badge Kind reads its
@@ -278,7 +303,7 @@ export interface ResourceDriver<K extends ResourceKind> {
 	 *
 	 * @since 0.4.0
 	 */
-	readCreateCapacity?(): Promise<Result<number, OpenCloudError>>;
+	readCreateCapacity?(context?: ResourceReadContext): Promise<Result<number, OpenCloudError>>;
 	/**
 	 * Read the live price in Robux of one create beyond the free capacity
 	 * that `readCreateCapacity` reports. The **Capacity check** reads it only
@@ -286,7 +311,7 @@ export interface ResourceDriver<K extends ResourceKind> {
 	 * cannot make **Paid creates**.
 	 * @since 0.5.0
 	 */
-	readCreatePrice?(): Promise<Result<number, OpenCloudError>>;
+	readCreatePrice?(context?: ResourceReadContext): Promise<Result<number, OpenCloudError>>;
 	/**
 	 * Download the stored source-language icon of a live item, as Roblox
 	 * keeps it after re-encoding the upload. `undefined` means the item uses
@@ -294,7 +319,10 @@ export interface ResourceDriver<K extends ResourceKind> {
 	 * download icons.
 	 * @since 0.5.0
 	 */
-	readIcon?(live: ResourceLiveState<K>): Promise<Result<Uint8Array | undefined, OpenCloudError>>;
+	readIcon?(
+		live: ResourceLiveState<K>,
+		context?: ResourceReadContext,
+	): Promise<Result<Uint8Array | undefined, OpenCloudError>>;
 	/**
 	 * Read the group or user that owns a live universe. A Deploy reads it
 	 * before any Operation when the universe entry declares `groupId`. Other
@@ -302,7 +330,10 @@ export interface ResourceDriver<K extends ResourceKind> {
 	 * skips the ownership check.
 	 * @since unreleased
 	 */
-	readOwner?(universeId: string): Promise<Result<UniverseOwner, OpenCloudError>>;
+	readOwner?(
+		universeId: string,
+		context?: ResourceReadContext,
+	): Promise<Result<UniverseOwner, OpenCloudError>>;
 
 	/**
 	 * Hide the live resource before its state is dropped. Repeated calls must

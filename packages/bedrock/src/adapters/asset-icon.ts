@@ -75,6 +75,14 @@ export interface AssetIconReconcile<TDeps, TOutputs> {
 	readonly toOutputs: (iconAssetId: RobloxAssetId | undefined) => TOutputs;
 }
 
+/** What a live icon read needs. */
+export interface LiveIconReadInputs {
+	/** Request options of the read, if any. */
+	readonly options?: RequestOptions | undefined;
+	/** Place whose icon to read, if known. */
+	readonly placeId: string | undefined;
+}
+
 /**
  * What reading a place's live icon found: the image set on it, `undefined`
  * for a place without an icon, or nothing at all when the icon was not read.
@@ -147,14 +155,15 @@ export function recordedImageInputs(
  * Read the live icon of a place as the live state records it.
  *
  * @param assets - Assets client; the icon is unread without one.
- * @param placeId - Place whose icon to read, if known.
+ * @param read - Place whose icon to read, if known, and the request
+ *   options of the read.
  * @returns The live icon outputs for the place or universe.
  */
 export async function readLiveIconOutputsAsync(
 	assets: AssetsClient | undefined,
-	placeId: string | undefined,
+	read: LiveIconReadInputs,
 ): Promise<LiveIconOutputs> {
-	return liveIconOutputs(await readLiveIconAsync(assets, placeId));
+	return liveIconOutputs(await readLiveIconAsync(assets, read));
 }
 
 /**
@@ -200,18 +209,19 @@ export async function setAssetIconAsync(
  * cannot read is `unread`, so the live check skips it.
  *
  * @param assets - Assets client; the icon is unread without one.
- * @param placeId - Place whose icon to read, if known.
+ * @param read - Place whose icon to read, if known, and the request
+ *   options of the read.
  * @returns The live icon, or `unread` when it could not be read.
  */
 async function readLiveIconAsync(
 	assets: AssetsClient | undefined,
-	placeId: string | undefined,
+	{ options, placeId }: LiveIconReadInputs,
 ): Promise<LiveIconRead> {
 	if (placeId === undefined || assets === undefined) {
 		return { kind: "unread" };
 	}
 
-	const icon = await assets.getIcon({ assetId: placeId });
+	const icon = await assets.getIcon({ assetId: placeId }, options);
 	if (!icon.success) {
 		return { kind: "unread" };
 	}

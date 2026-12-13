@@ -343,7 +343,7 @@ function pipelineErrorMessage(
 			return `config load failed: ${configErrorDetail(err.cause)}`;
 		}
 		case "interrupted": {
-			return "interrupted after the provision stage: the build and publish did not run";
+			return "interrupted: nothing started after the Interrupt, and State keeps what finished before it";
 		}
 		case "missingBuildStep": {
 			return "codegen is enabled but no build step is available: add a .bedrock/build.ts override that writes each place's built artifact to its configured file path, or disable codegen";

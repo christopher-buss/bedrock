@@ -8,7 +8,7 @@ import type {
 	UniverseCreateInput,
 } from "../ports/resource-driver.ts";
 import { asRobloxAssetId } from "../types/ids.ts";
-import { createRequestOptions } from "./create-request-options.ts";
+import { applyRequestOptions, createRequestOptions } from "./create-request-options.ts";
 
 /**
  * Build the universe Driver methods that create a universe, and that check
@@ -43,6 +43,6 @@ export function universeCreator(
 
 	return {
 		createUniverse: createUniverseAsync,
-		probeCreate: async () => universes.create({}),
+		probeCreate: async (context) => universes.create({}, applyRequestOptions(context)),
 	};
 }

@@ -273,6 +273,7 @@ export type {
 	ProvisionedUniverse,
 	ResourceApplyContext,
 	ResourceDriver,
+	ResourceReadContext,
 	UniverseCreateInput,
 } from "./ports/resource-driver.ts";
 export type {
