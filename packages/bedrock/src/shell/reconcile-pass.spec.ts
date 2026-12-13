@@ -606,6 +606,52 @@ function intrudedAfterFirstWrite(
 	};
 }
 
+describe("applyAndPersistAsync retiring a universe", () => {
+	const universe = universeCurrent();
+
+	function retiringRegistry(): DriverRegistry {
+		return {
+			...gamePassRegistry({}),
+			gamePass: {
+				async create() {
+					throw new Error("Unexpected create in this fixture");
+				},
+				async retire() {
+					return { err: new OpenCloudError("retire vip-pass: 403"), success: false };
+				},
+			},
+			universe: {
+				async create() {
+					throw new Error("Unexpected create in this fixture");
+				},
+				async retire() {
+					return { data: undefined, success: true };
+				},
+			},
+		};
+	}
+
+	it("should drop the retired universe when only a retirement of another Kind fails", async ({
+		expect,
+	}) => {
+		expect.assertions(1);
+
+		const pass = await applyAndPersistAsync({
+			environment: "production",
+			ops: [
+				{ key: universe.key, current: universe, type: "retire" },
+				{ key: vip.key, current: vip, type: "retire" },
+			],
+			priorResources: [vip, universe],
+			progress: recordingProgress().port,
+			registry: retiringRegistry(),
+			statePort: inMemoryStatePort().port,
+		});
+
+		expect(pass.merged.resources).toStrictEqual([vip]);
+	});
+});
+
 const STATE_ERROR = { file: "state.json", kind: "stateError" as const, reason: "EACCES" };
 const READ_VERSION: StateVersion = { kind: "present", token: "read" };
 

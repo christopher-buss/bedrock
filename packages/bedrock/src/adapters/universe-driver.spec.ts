@@ -45,6 +45,34 @@ function makeDriver(options: MakeDriverOptions = {}) {
 }
 
 describe(createUniverseDriver, () => {
+	describe("retire", () => {
+		it("should send nothing for a provisioned universe when it has no assets client to remove the icon", async ({
+			expect,
+		}) => {
+			expect.assertions(2);
+
+			const { driver, http } = makeDriver();
+			const { universeId: _named, ...fields } = universeCurrent();
+
+			const result = await driver.retire({
+				...fields,
+				outputs: {
+					rootPlaceId: asRobloxAssetId(ROOT_PLACE_ID),
+					universeId: PROVISIONED_ID,
+				},
+			});
+
+			expect(result).toMatchObject({
+				err: {
+					message:
+						"Universe driver needs an assets client to remove the icon of a retired universe",
+				},
+				success: false,
+			});
+			expect(http.requests).toStrictEqual([]);
+		});
+	});
+
 	describe("createUniverse", () => {
 		it("should create the universe for the group with a create time limit and return both IDs", async ({
 			expect,
