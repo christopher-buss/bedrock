@@ -393,6 +393,134 @@ describe("gitHub change intents", () => {
 		await expect(checked).resolves.toMatchObject({ message: "GitHub test merge is stale" });
 	});
 
+	it("should diff against the live base tip when the PR base SHA predates it", async ({
+		expect,
+	}) => {
+		expect.hasAssertions();
+
+		const { port, requests, responses } = fixture();
+		responses["repos/owner/repo/pulls/2"] = {
+			...pull,
+			base: { ref: "release/1.x#a", sha: "base" },
+		};
+		responses["repos/owner/repo/git/ref/heads/release/1.x%23a"] = { object: { sha: "tip" } };
+		responses["repos/owner/repo/commits/merge"] = {
+			parents: [{ sha: "tip" }, { sha: "head" }],
+		};
+		responses["repos/owner/repo/git/trees/tip?recursive=1"] = { tree: [], truncated: false };
+		responses["repos/owner/repo/contents/pnpm-workspace.yaml?ref=tip"] = {
+			content: btoa("packages: []"),
+			encoding: "base64",
+		};
+		responses["repos/owner/repo/compare/tip...head?per_page=100&page=1"] = { commits: [] };
+
+		const state = await port.read();
+
+		expect(state.base).toBe("tip");
+		expect(state.mergeParents).toStrictEqual(["tip", "head"]);
+
+		const paths = requests.map(({ path }) => path);
+
+		expect(paths).toContain("repos/owner/repo/git/trees/tip?recursive=1");
+		expect(paths).toContain("repos/owner/repo/compare/tip...head?per_page=100&page=1");
+		expect(paths).not.toContain("repos/owner/repo/git/trees/base?recursive=1");
+	});
+
+	it("should reject a test merge built on the stale PR base after the branch moved", async ({
+		expect,
+		onTestFinished,
+	}) => {
+		expect.hasAssertions();
+
+		vi.useFakeTimers();
+		onTestFinished(() => {
+			vi.useRealTimers();
+		});
+
+		const { port, responses } = fixture();
+		responses["repos/owner/repo/git/ref/heads/main"] = { object: { sha: "tip" } };
+
+		const checked = port.read().catch((err) => err);
+		await vi.runAllTimersAsync();
+
+		await expect(checked).resolves.toMatchObject({ message: "GitHub test merge is stale" });
+	});
+
+	it("should read a pinned checkout merge on its own base after the branch moved", async ({
+		expect,
+	}) => {
+		expect.hasAssertions();
+
+		const { port, requests, responses } = fixture({ merge: "checkout" });
+		responses["repos/owner/repo/git/ref/heads/main"] = { object: { sha: "tip" } };
+		responses["repos/owner/repo/commits/merge"] = {
+			parents: [{ sha: "tip" }, { sha: "head" }],
+		};
+		responses["repos/owner/repo/commits/checkout"] = {
+			parents: [{ sha: "base" }, { sha: "head" }],
+		};
+		responses["repos/owner/repo/git/trees/checkout?recursive=1"] = {
+			tree: [],
+			truncated: false,
+		};
+		responses["repos/owner/repo/contents/pnpm-workspace.yaml?ref=checkout"] = {
+			content: btoa("packages: []"),
+			encoding: "base64",
+		};
+
+		const state = await port.read();
+
+		expect(state.base).toBe("base");
+		expect(state.mergeParents).toStrictEqual(["base", "head"]);
+
+		const paths = requests.map(({ path }) => path);
+
+		expect(paths).toContain("repos/owner/repo/git/trees/checkout?recursive=1");
+		expect(paths).not.toContain("repos/owner/repo/git/ref/heads/main");
+	});
+
+	it("should reject a pinned checkout merge of another head", async ({
+		expect,
+		onTestFinished,
+	}) => {
+		expect.hasAssertions();
+
+		vi.useFakeTimers();
+		onTestFinished(() => {
+			vi.useRealTimers();
+		});
+
+		const { port, responses } = fixture({ merge: "checkout" });
+		responses["repos/owner/repo/commits/checkout"] = {
+			parents: [{ sha: "base" }, { sha: "old" }],
+		};
+
+		const checked = port.read().catch((err) => err);
+		await vi.runAllTimersAsync();
+
+		await expect(checked).resolves.toMatchObject({ message: "GitHub test merge is stale" });
+	});
+
+	it("should reject a pinned checkout merge without parents", async ({
+		expect,
+		onTestFinished,
+	}) => {
+		expect.hasAssertions();
+
+		vi.useFakeTimers();
+		onTestFinished(() => {
+			vi.useRealTimers();
+		});
+
+		const { port, responses } = fixture({ merge: "checkout" });
+		responses["repos/owner/repo/commits/checkout"] = { parents: [] };
+
+		const checked = port.read().catch((err) => err);
+		await vi.runAllTimersAsync();
+
+		await expect(checked).resolves.toMatchObject({ message: "GitHub test merge is stale" });
+	});
+
 	it("should reject unavailable merges", async ({ expect, onTestFinished }) => {
 		expect.hasAssertions();
 

@@ -33,7 +33,8 @@ export async function runGateAsync(options: {
 		return { code: 0, output: readGateScope(options.local).join("\n") };
 	}
 
-	const state = await options.factory(config(options.env)).read();
+	const merge = required(options.env, "CHECKOUT_MERGE");
+	const state = await options.factory({ ...config(options.env), merge }).read();
 	const base = required(options.env, "CHECKOUT_BASE");
 	const selected = readGateSelection(options.local, {
 		base,

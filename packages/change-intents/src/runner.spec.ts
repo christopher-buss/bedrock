@@ -42,6 +42,7 @@ describe("runner", () => {
 				env: {
 					CHECKOUT_BASE: "b",
 					CHECKOUT_HEAD: "h",
+					CHECKOUT_MERGE: "m",
 					GH_TOKEN: "token",
 					GITHUB_REPOSITORY: "o/r",
 					INTENTS_MODE: mode,
@@ -50,6 +51,7 @@ describe("runner", () => {
 				},
 				factory: (received) => {
 					expect(received.writerLogin).toBe("");
+					expect(received.merge).toBe("m");
 
 					return {
 						read: async () => state,
@@ -188,6 +190,7 @@ describe("runner", () => {
 			env: {
 				CHECKOUT_BASE: "b",
 				CHECKOUT_HEAD: "h",
+				CHECKOUT_MERGE: "m",
 				GH_TOKEN: "t",
 				GITHUB_REPOSITORY: "o/r",
 				INTENTS_MODE: "enforce",
