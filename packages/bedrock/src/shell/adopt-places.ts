@@ -2,6 +2,7 @@ import type { Result } from "@bedrock-rbx/ocale";
 
 import { adoptablePlaces, adoptedPlace } from "../core/adopt-place.ts";
 import { flattenConfig } from "../core/flatten.ts";
+import { resolvePlaceId } from "../core/resolve-roblox-id.ts";
 import type { ResourceCurrentState, ResourceKind } from "../core/resources.ts";
 import type { ResourceKey, RobloxAssetId } from "../types/ids.ts";
 import type { ImportError, ImportInputs } from "./import-live.ts";
@@ -47,7 +48,7 @@ export async function adoptPlacesAsync(
 	const places = adoptablePlaces(flattenConfig(inputs.config), resources);
 	const adopted: Array<AdoptedPlace> = [];
 	for (const place of places) {
-		const live = await driver.read(place.placeId);
+		const live = await driver.read(resolvePlaceId(place));
 		if (!live.success) {
 			return {
 				err: { cause: live.err, kind: "liveCheckFailed", resourceKind: "place" },
@@ -58,7 +59,7 @@ export async function adoptPlacesAsync(
 		if (live.data !== undefined) {
 			adopted.push({
 				current: adoptedPlace(place, live.data),
-				imported: { key: place.key, kind: "place", robloxId: place.placeId },
+				imported: { key: place.key, kind: "place", robloxId: resolvePlaceId(place) },
 			});
 		}
 	}

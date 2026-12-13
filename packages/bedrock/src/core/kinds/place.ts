@@ -6,6 +6,7 @@ import { asRobloxAssetId, asSha256Hex } from "../../types/ids.ts";
 import type { Sha256Hex } from "../../types/ids.ts";
 import type { PlaceDesiredInput } from "../flatten.ts";
 import { copyDeclaredIcon, hashIconLocalesAsync, iconHashesEqual, iconMap } from "../icons.ts";
+import { resolvePlaceId } from "../resolve-roblox-id.ts";
 import { PLACE_MANAGED_METADATA_FIELDS } from "../resources.ts";
 import type { PlaceDesiredState, ResourceCurrentState } from "../resources.ts";
 import { OPTIONAL_POSITIVE_INTEGER } from "../schema.ts";
@@ -93,7 +94,8 @@ export function isPlaceIconChanged(
 	// A create has no recorded place ID, so it counts as a moved place.
 	return (
 		"icon" in desired &&
-		(current?.placeId !== desired.placeId || isPlaceIconImageChanged(desired, current))
+		(resolvePlaceId(current, current) !== resolvePlaceId(desired, current) ||
+			isPlaceIconImageChanged(desired, current))
 	);
 }
 
@@ -206,7 +208,9 @@ function changedFieldsBetween(
 	return [
 		...(desired.fileHash === current.fileHash ? [] : ["fileHash"]),
 		...(desired.filePath === current.filePath ? [] : ["filePath"]),
-		...(desired.placeId === current.placeId ? [] : ["placeId"]),
+		...(resolvePlaceId(desired, current) === resolvePlaceId(current, current)
+			? []
+			: ["placeId"]),
 		...Object.keys(changedPlaceMetadata(desired, current)),
 		...(isPlaceIconChanged(desired, current) || isPlaceIconForgotten(desired, current)
 			? ["icon"]

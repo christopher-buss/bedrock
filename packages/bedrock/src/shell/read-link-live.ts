@@ -2,6 +2,7 @@ import type { Credential, Result } from "@bedrock-rbx/ocale";
 
 import type { ImportReadKind } from "../core/import-plan-types.ts";
 import type { LiveSnapshot } from "../core/live-state.ts";
+import { resolveUniverseId } from "../core/resolve-roblox-id.ts";
 import type { Config } from "../core/schema.ts";
 import { selectEnvironment, type SelectEnvironmentError } from "../core/select-environment.ts";
 import type { DriverRegistry } from "../ports/resource-driver.ts";
@@ -65,7 +66,10 @@ export function importRegistry(
 			: { data: registry, success: true as const };
 	return built.success
 		? {
-				data: { registry: built.data, universeId: resolved.data.universe?.universeId },
+				data: {
+					registry: built.data,
+					universeId: resolveUniverseId(resolved.data.universe),
+				},
 				success: true,
 			}
 		: built;

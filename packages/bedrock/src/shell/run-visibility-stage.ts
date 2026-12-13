@@ -2,10 +2,12 @@ import { OpenCloudError, type Result } from "@bedrock-rbx/ocale";
 
 import { flattenConfig } from "../core/flatten.ts";
 import { needsArtifact } from "../core/needs-artifact.ts";
+import { resolveUniverseId } from "../core/resolve-roblox-id.ts";
 import type { ResourceCurrentState } from "../core/resources.ts";
 import type { ResolvedConfig } from "../core/schema.ts";
 import type { BedrockState, StateError, StateRecord, StateVersion } from "../core/state.ts";
 import {
+	isManagedUniverse,
 	matchesVisibilityPreparation,
 	preparationFingerprint,
 	visibilityBaseline,
@@ -78,7 +80,7 @@ export async function runVisibilityStageAsync(inputs: Inputs): Promise<Reconcile
 	const context = createContext(inputs, {
 		record: loaded.data,
 		target: universe.visibility,
-		universeId: universe.universeId,
+		universeId: resolveUniverseId(universe),
 	});
 	const prerequisite = await prepareStageAsync(context);
 	if (prerequisite !== undefined) {
@@ -127,7 +129,7 @@ function createContext(
 
 function project(context: Context, snapshot: BedrockState): BedrockState {
 	const resources = snapshot.resources.map((resource) => {
-		if (resource.kind !== "universe" || resource.universeId !== context.universeId) {
+		if (!isManagedUniverse(resource, context.universeId)) {
 			return withoutUncertainVisibility(resource, context.uncertainUniverseId);
 		}
 
@@ -218,9 +220,7 @@ async function transitionAsync(context: Context): Promise<StageResult | undefine
 		: stateFailure(saved.err, {
 				...context,
 				unrecorded: context.state.resources.filter((resource) => {
-					return (
-						resource.kind === "universe" && resource.universeId === context.universeId
-					);
+					return isManagedUniverse(resource, context.universeId);
 				}),
 			});
 }

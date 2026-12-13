@@ -1,5 +1,6 @@
 import type { PlaceDesiredInput, ResourceDesiredInput } from "./flatten.ts";
 import type { ResourceLiveState } from "./live-state.ts";
+import { resolvePlaceId } from "./resolve-roblox-id.ts";
 import type { PlaceDesiredState, ResourceCurrentState } from "./resources.ts";
 
 /**
@@ -19,7 +20,7 @@ export function adoptablePlaces(
 		return resource.kind === "place";
 	});
 	const keys = new Set<string>(saved.map(({ key }) => key));
-	const placeIds = new Set<string>(saved.map(({ placeId }) => placeId));
+	const placeIds = new Set<string>(saved.map((place) => resolvePlaceId(place, place)));
 	return inputs
 		.filter((input): input is PlaceDesiredInput => {
 			return (
@@ -27,7 +28,7 @@ export function adoptablePlaces(
 				!("retired" in input) &&
 				input.filePath === undefined &&
 				!keys.has(input.key) &&
-				!placeIds.has(input.placeId)
+				!placeIds.has(resolvePlaceId(input))
 			);
 		})
 		.map(({ key, description, displayName, placeId, serverSize }) => {

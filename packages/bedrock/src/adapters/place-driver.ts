@@ -11,6 +11,7 @@ import {
 } from "../core/kinds/place.ts";
 import type { ResourceLiveState } from "../core/live-state.ts";
 import { withRedactedIcon } from "../core/redacted-icon.ts";
+import { resolvePlaceId } from "../core/resolve-roblox-id.ts";
 import type { PlaceDesiredState, PlaceOutputs, ResourceCurrentState } from "../core/resources.ts";
 import { retiredResourceName } from "../core/retired-resource-name.ts";
 import { rootPlaceRetirementRefusal } from "../core/retirement-refusals.ts";
@@ -289,8 +290,9 @@ async function retirePlaceAsync(
 	},
 ): Promise<Result<undefined, OpenCloudError>> {
 	const options = applyRequestOptions(context);
+	const placeId = resolvePlaceId(current, current);
 	const place = await dependencies.client.get(
-		{ placeId: current.placeId, universeId: dependencies.universeId },
+		{ placeId, universeId: dependencies.universeId },
 		options,
 	);
 	if (!place.success) {
@@ -299,7 +301,7 @@ async function retirePlaceAsync(
 
 	if (place.data.root) {
 		return {
-			err: new OpenCloudError(rootPlaceRetirementRefusal(current.key, current.placeId)),
+			err: new OpenCloudError(rootPlaceRetirementRefusal(current.key, placeId)),
 			success: false,
 		};
 	}
@@ -308,7 +310,7 @@ async function retirePlaceAsync(
 		{
 			description: "",
 			displayName: retiredResourceName(new Date()),
-			placeId: current.placeId,
+			placeId,
 			serverSize: 1,
 			universeId: dependencies.universeId,
 		},
@@ -361,7 +363,7 @@ async function publishVersionAsync(
 			// so the ocale wire type rejects SharedArrayBuffer at the call site.
 			body: Uint8Array.from(body),
 			format,
-			placeId: desired.placeId,
+			placeId: resolvePlaceId(desired),
 			universeId: dependencies.universeId,
 		},
 		options,
@@ -382,7 +384,7 @@ function isMetadataOnlyUpdate(inputs: PublishInputs): boolean {
 		current !== undefined &&
 		current.fileHash === desired.fileHash &&
 		current.filePath === desired.filePath &&
-		current.placeId === desired.placeId &&
+		resolvePlaceId(current, current) === resolvePlaceId(desired, current) &&
 		(Object.keys(changedPlaceMetadata(desired, current)).length > 0 ||
 			isIconChangedOrRestored(inputs) ||
 			isPlaceIconForgotten(desired, current))
@@ -444,7 +446,7 @@ async function reconcilePlaceIconAsync(
 					onPendingModeration: context?.onIconPendingModeration,
 					options,
 					owner: async () => readOwnerAsync(universes, { options, universeId }),
-					placeId: desired.placeId,
+					placeId: resolvePlaceId(desired, current),
 				},
 			);
 		},
@@ -463,9 +465,10 @@ async function publishPlaceAsync(
 	}
 
 	const metadata = changedPlaceMetadata(desired, current);
+	const placeId = resolvePlaceId(desired, current);
 	if (Object.keys(metadata).length > 0) {
 		const metadataResult = await dependencies.client.update(
-			{ ...metadata, placeId: desired.placeId, universeId: dependencies.universeId },
+			{ ...metadata, placeId, universeId: dependencies.universeId },
 			options,
 		);
 		if (!metadataResult.success) {

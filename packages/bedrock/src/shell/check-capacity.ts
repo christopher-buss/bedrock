@@ -16,6 +16,7 @@ import {
 	quoteBadgeSpend,
 } from "../core/capacity-check.ts";
 import type { CreateOperation, Operation } from "../core/operations.ts";
+import { resolveUniverseId } from "../core/resolve-roblox-id.ts";
 import type { ResolvedConfig } from "../core/schema.ts";
 import type { ResourceDriver } from "../ports/resource-driver.ts";
 import type { ResourceKey } from "../types/ids.ts";
@@ -175,7 +176,7 @@ export function freeBadgeQuotaOf(
 		return { readCreateCapacity: readFreeBadgeQuota, readCreatePrice };
 	}
 
-	const universeId = config.universe?.universeId;
+	const universeId = resolveUniverseId(config.universe);
 	if (universeId === undefined) {
 		return {};
 	}
