@@ -197,15 +197,22 @@ export interface PlaceDesiredState {
 	/** Transient previous key to adopt before diffing; never persisted. */
 	readonly movedFrom?: string;
 	/**
-	 * Existing Roblox place ID; Open Cloud cannot create places, so this is an
-	 * input, not an output.
+	 * Existing Roblox place ID the config adopts. Absent for a provisioned
+	 * place, whose ID Roblox assigns on create and State records in
+	 * {@link PlaceOutputs.placeId}.
 	 */
-	readonly placeId: RobloxAssetId;
+	readonly placeId?: RobloxAssetId;
 	/**
 	 * Maximum players per server; positive integer. `undefined` leaves the
 	 * server value untouched.
 	 */
 	readonly serverSize: number | undefined;
+	/**
+	 * Template place a provisioned place is copied from on create; absent
+	 * copies Roblox's Baseplate. Never compared for drift.
+	 * @since unreleased
+	 */
+	readonly templatePlaceId?: RobloxAssetId;
 }
 
 /**
@@ -217,10 +224,8 @@ export interface PlaceDesiredState {
 export const PLACE_MANAGED_METADATA_FIELDS = ["displayName", "description", "serverSize"] as const;
 
 /**
- * Roblox-returned value produced by publishing a place version. The publish
- * endpoint does not return an asset ID (the `placeId` is supplied by the
- * caller); `versionNumber` is the only Roblox-assigned field the response
- * carries.
+ * Roblox-assigned values of a place: the ID of a place bedrock provisioned,
+ * the version number of its last publish, and its icon images.
  *
  * @since 0.1.0
  */
@@ -231,6 +236,12 @@ export interface PlaceOutputs {
 	 * @since 0.5.2
 	 */
 	readonly iconAssetIds?: Record<"en-us", RobloxAssetId>;
+	/**
+	 * Roblox ID of a place bedrock provisioned. Absent for an adopted place,
+	 * whose config names the ID.
+	 * @since unreleased
+	 */
+	readonly placeId?: RobloxAssetId;
 	/**
 	 * Auto-incrementing version number assigned by Roblox on every publish.
 	 * `undefined` for a config-only place bedrock has never published.

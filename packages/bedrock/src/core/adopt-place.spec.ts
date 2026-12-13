@@ -7,7 +7,7 @@ import type { ResourceDesiredInput } from "./flatten.ts";
 
 function place(
 	key: string,
-	{ filePath, placeId }: { readonly filePath?: string; readonly placeId: string },
+	{ filePath, placeId }: { readonly filePath?: string; readonly placeId?: string },
 ): ResourceDesiredInput {
 	return {
 		key: asResourceKey(key),
@@ -15,7 +15,7 @@ function place(
 		displayName: "Lobby",
 		filePath,
 		kind: "place",
-		placeId: asRobloxAssetId(placeId),
+		...(placeId === undefined ? {} : { placeId: asRobloxAssetId(placeId) }),
 		serverSize: undefined,
 	};
 }
@@ -53,5 +53,13 @@ describe(adoptablePlaces, () => {
 				serverSize: undefined,
 			},
 		]);
+	});
+
+	it("should not adopt a place entry without a placeId, which a deploy provisions", ({
+		expect,
+	}) => {
+		expect.assertions(1);
+
+		expect(adoptablePlaces([place("lobby", {})], [])).toStrictEqual([]);
 	});
 });

@@ -2559,7 +2559,9 @@ describe(validateConfig, () => {
 		expect(result.data.environments["staging"]!.places!["start-place"]!.placeId).toBe("5555");
 	});
 
-	it("should reject a per-environment places overlay entry that omits placeId", ({ expect }) => {
+	it("should accept a per-environment places overlay entry without placeId as a provisioned place", ({
+		expect,
+	}) => {
 		expect.assertions(1);
 
 		const result = validateConfig(
@@ -2576,17 +2578,66 @@ describe(validateConfig, () => {
 			SOURCE,
 		);
 
-		assert(!result.success);
-		assert(result.err.kind === "validationFailed");
+		assert(result.success);
 
-		expect(result.err.issues[0]!.path).toStrictEqual([
-			"environments",
-			"staging",
-			"places",
-			"start-place",
-			"placeId",
-		]);
+		expect(result.data.environments["staging"]!.places!["start-place"]).toStrictEqual({
+			filePath: "places/start-staging.rbxl",
+		});
 	});
+
+	it("should accept templatePlaceId on a root place entry and on a places overlay", ({
+		expect,
+	}) => {
+		expect.assertions(2);
+
+		const result = validateConfig(
+			{
+				environments: {
+					staging: { places: { lobby: { templatePlaceId: "222" } } },
+				},
+				places: { lobby: { templatePlaceId: "111" } },
+				state: { backend: "gist", gistId: "root-gist" },
+			},
+			SOURCE,
+		);
+
+		assert(result.success);
+
+		expect(result.data.places!["lobby"]!.templatePlaceId).toBe("111");
+		expect(result.data.environments["staging"]!.places!["lobby"]!.templatePlaceId).toBe("222");
+	});
+
+	it.for([
+		["a root place entry", { places: { lobby: { templatePlaceId: "abc" } } }, ["places"]],
+		[
+			"a places overlay",
+			{ environments: { staging: { places: { lobby: { templatePlaceId: 111 } } } } },
+			["environments", "staging", "places"],
+		],
+	] as const)(
+		"should reject a non-digit templatePlaceId on %s",
+		([, input, prefix], { expect }) => {
+			expect.assertions(1);
+
+			const result = validateConfig(
+				{
+					environments: { staging: {} },
+					state: { backend: "gist", gistId: "root-gist" },
+					...input,
+				},
+				SOURCE,
+			);
+
+			assert(!result.success);
+			assert(result.err.kind === "validationFailed");
+
+			expect(result.err.issues[0]!.path).toStrictEqual([
+				...prefix,
+				"lobby",
+				"templatePlaceId",
+			]);
+		},
+	);
 
 	it("should accept a per-environment passes overlay that omits every field as a no-op", ({
 		expect,

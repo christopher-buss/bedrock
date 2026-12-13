@@ -35,3 +35,35 @@ export interface PlaceVersion {
 	 */
 	readonly versionNumber: number;
 }
+
+/**
+ * Caller-supplied input for `PlacesClient.create`.
+ *
+ * @since unreleased
+ */
+export interface CreatePlaceParameters {
+	/**
+	 * When `true`, copy the template's latest saved version; otherwise copy
+	 * its latest published version.
+	 */
+	readonly anyLatestVersion?: boolean;
+	/**
+	 * Stringified ID of the place to copy. The key owner must own it, or it
+	 * must be public, such as Roblox's Baseplate (`95206881`). Roblox answers
+	 * HTTP 400 when it is absent, which is how a caller can check a key's
+	 * scope without creating a place.
+	 */
+	readonly templatePlaceId?: string;
+	/** Stringified ID of the universe that receives the new place. */
+	readonly universeId: string;
+}
+
+/**
+ * Successful response from creating a place.
+ *
+ * @since unreleased
+ */
+export interface CreatedPlace {
+	/** Stringified ID Roblox assigned to the new place. */
+	readonly placeId: string;
+}

@@ -31,12 +31,14 @@ interface ExpectedPlaceDesiredState {
 	readonly iconFileHashes?: Record<"en-us", Sha256Hex>;
 	readonly kind: "place";
 	readonly movedFrom?: string;
-	readonly placeId: RobloxAssetId;
+	readonly placeId?: RobloxAssetId;
 	readonly serverSize: number | undefined;
+	readonly templatePlaceId?: RobloxAssetId;
 }
 
 interface ExpectedPlaceOutputs {
 	readonly iconAssetIds?: Record<"en-us", RobloxAssetId>;
+	readonly placeId?: RobloxAssetId;
 	readonly versionNumber: number | undefined;
 }
 

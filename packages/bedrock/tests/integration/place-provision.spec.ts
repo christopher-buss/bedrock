@@ -1,0 +1,232 @@
+import {
+	asRobloxAssetId,
+	buildDesired,
+	createPlaceDriver,
+	deploy,
+	diff,
+	type DriverRegistry,
+	flattenConfig,
+	selectEnvironment,
+} from "@bedrock-rbx/core";
+import { AssetsClient } from "@bedrock-rbx/ocale/assets";
+import { PlacesClient } from "@bedrock-rbx/ocale/places";
+import {
+	createFakeHttpClient,
+	type FakeHttpClient,
+	validPlaceBody,
+} from "@bedrock-rbx/ocale/testing";
+import { UniversesClient } from "@bedrock-rbx/ocale/universes";
+
+import { assert, describe, it } from "vitest";
+
+import { none } from "#src/core/none";
+import type { Config } from "#src/core/schema";
+import { mockIconUpdate, requestLines } from "#tests/helpers/asset-icon";
+import { fakeStateStore } from "#tests/helpers/state-store";
+
+const UNIVERSE_ID = "123";
+const NEW_PLACE_ID = "777";
+const CREATE_URL = `POST /universes/v1/user/universes/${UNIVERSE_ID}/places`;
+
+const trap = {
+	create() {
+		throw new Error("Unexpected create");
+	},
+	retire() {
+		throw new Error("Unexpected retire");
+	},
+};
+
+function registryFor(http: FakeHttpClient, assetsHttp = createFakeHttpClient()): DriverRegistry {
+	const options = {
+		credential: { apiKey: "fake", kind: "apiKey" as const },
+		sleep: async () => {},
+	};
+	return {
+		badge: trap,
+		developerProduct: trap,
+		gamePass: trap,
+		place: createPlaceDriver({
+			client: new PlacesClient({ ...options, httpClient: http }),
+			icon: {
+				assets: new AssetsClient({ ...options, httpClient: assetsHttp }),
+				universes: new UniversesClient({ ...options, httpClient: http }),
+			},
+			readFile: async () => new Uint8Array(),
+			universeId: asRobloxAssetId(UNIVERSE_ID),
+		}),
+		universe: trap,
+	};
+}
+
+function lobbyConfig(lobby: Record<string, unknown> = {}): Config {
+	return {
+		environments: { production: {} },
+		places: {
+			lobby: { description: "The lobby.", displayName: "Lobby", serverSize: 20, ...lobby },
+		},
+	};
+}
+
+describe("provisioning a config-only place", () => {
+	it("should plan a create for a place entry with no placeId and no tracked State entry", async ({
+		expect,
+	}) => {
+		expect.assertions(2);
+
+		const resolved = selectEnvironment(lobbyConfig(), "production");
+		assert(resolved.success);
+		const desired = await buildDesired({
+			readFile: async () => new Uint8Array(),
+			resources: flattenConfig(resolved.data),
+		});
+		assert(desired.success);
+
+		const ops = diff(desired.data, []);
+
+		expect(ops.map((op) => op.type)).toStrictEqual(["create"]);
+		expect(ops[0]).not.toHaveProperty("desired.placeId");
+	});
+
+	it("should create the place from Baseplate, apply its metadata, and record its placeId in Outputs", async ({
+		expect,
+	}) => {
+		expect.assertions(4);
+
+		const http = createFakeHttpClient()
+			.mockResponse({ body: { placeId: Number(NEW_PLACE_ID) }, status: 200 })
+			.mockResponse({ body: validPlaceBody(), status: 200 });
+		const store = fakeStateStore();
+
+		const result = await deploy({
+			config: lobbyConfig(),
+			environment: "production",
+			readFile: async () => new Uint8Array(),
+			registry: registryFor(http),
+			statePort: store.port,
+		});
+		assert(result.success, JSON.stringify(result));
+
+		expect(requestLines(http)).toStrictEqual([
+			CREATE_URL,
+			`PATCH /cloud/v2/universes/${UNIVERSE_ID}/places/${NEW_PLACE_ID}?updateMask=displayName,description,serverSize`,
+		]);
+		expect(http.requests[0]!.request.body).toStrictEqual({ templatePlaceId: 95206881 });
+		expect(http.requests[1]!.request.body).toStrictEqual({
+			description: "The lobby.",
+			displayName: "Lobby",
+			serverSize: 20,
+		});
+		expect(store.states.get("production")!.resources).toStrictEqual([
+			expect.objectContaining({
+				key: "lobby",
+				kind: "place",
+				outputs: { placeId: NEW_PLACE_ID, versionNumber: undefined },
+			}),
+		]);
+	});
+
+	it.for([
+		["the root entry", lobbyConfig({ templatePlaceId: "4711" })],
+		[
+			"the Environment overlay over the root entry",
+			{
+				...lobbyConfig({ templatePlaceId: "1" }),
+				environments: { production: { places: { lobby: { templatePlaceId: "4711" } } } },
+			},
+		],
+	] as const)("should copy the templatePlaceId of %s", async ([, config], { expect }) => {
+		expect.assertions(1);
+
+		const http = createFakeHttpClient()
+			.mockResponse({ body: { placeId: Number(NEW_PLACE_ID) }, status: 200 })
+			.mockResponse({ body: validPlaceBody(), status: 200 });
+
+		const result = await deploy({
+			config,
+			environment: "production",
+			readFile: async () => new Uint8Array(),
+			registry: registryFor(http),
+			statePort: fakeStateStore().port,
+		});
+		assert(result.success, JSON.stringify(result));
+
+		expect(http.requests[0]!.request.body).toStrictEqual({ templatePlaceId: 4711 });
+	});
+
+	it("should remove the copied icon from the new place in the same run when the entry declares none", async ({
+		expect,
+	}) => {
+		expect.assertions(1);
+
+		const http = createFakeHttpClient()
+			.mockResponse({ body: { placeId: Number(NEW_PLACE_ID) }, status: 200 })
+			.mockResponse({ body: validPlaceBody(), status: 200 });
+		const assetsHttp = mockIconUpdate(createFakeHttpClient(), NEW_PLACE_ID);
+
+		const result = await deploy({
+			config: lobbyConfig({ icon: none }),
+			environment: "production",
+			readFile: async () => new Uint8Array(),
+			registry: registryFor(http, assetsHttp),
+			statePort: fakeStateStore().port,
+		});
+		assert(result.success, JSON.stringify(result));
+
+		expect(requestLines(assetsHttp)[0]).toBe(
+			`PATCH /assets/v1/assets/${NEW_PLACE_ID}?updateMask=icon`,
+		);
+	});
+
+	it("should update the same place on the next deploy instead of creating another", async ({
+		expect,
+	}) => {
+		expect.assertions(2);
+
+		const http = createFakeHttpClient()
+			.mockResponse({ body: { placeId: Number(NEW_PLACE_ID) }, status: 200 })
+			.mockResponse({ body: validPlaceBody(), status: 200 })
+			.mockResponse({ body: validPlaceBody({ displayName: "Lobby 2" }), status: 200 });
+		const store = fakeStateStore();
+		async function deployWith(config: Config) {
+			return deploy({
+				config,
+				environment: "production",
+				live: false,
+				readFile: async () => new Uint8Array(),
+				registry: registryFor(http),
+				statePort: store.port,
+			});
+		}
+
+		const first = await deployWith(lobbyConfig());
+		assert(first.success, JSON.stringify(first));
+		const second = await deployWith(lobbyConfig({ displayName: "Lobby 2" }));
+		assert(second.success, JSON.stringify(second));
+
+		expect(requestLines(http).slice(2)).toStrictEqual([
+			`PATCH /cloud/v2/universes/${UNIVERSE_ID}/places/${NEW_PLACE_ID}?updateMask=displayName`,
+		]);
+		expect(http.pendingMocks).toBe(0);
+	});
+
+	it("should stop without touching the place when Roblox refuses the create", async ({
+		expect,
+	}) => {
+		expect.assertions(2);
+
+		const http = createFakeHttpClient().mockApiError({ statusCode: 403 });
+		const store = fakeStateStore();
+
+		const result = await deploy({
+			config: lobbyConfig(),
+			environment: "production",
+			readFile: async () => new Uint8Array(),
+			registry: registryFor(http),
+			statePort: store.port,
+		});
+
+		expect(result.success).toBeFalse();
+		expect(requestLines(http)).toStrictEqual([CREATE_URL]);
+	});
+});

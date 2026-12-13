@@ -103,13 +103,21 @@ export interface PlaceDesiredInput {
 	readonly kind: "place";
 	/** Previous key to adopt before reconciliation. */
 	readonly movedFrom?: string;
-	/** Existing Roblox place ID, validated and branded at flatten time. */
-	readonly placeId: RobloxAssetId;
+	/**
+	 * Existing Roblox place ID, validated and branded at flatten time.
+	 * Absent for a place bedrock provisions.
+	 */
+	readonly placeId?: RobloxAssetId;
 	/**
 	 * Maximum players per server; `undefined` leaves the server value
 	 * untouched.
 	 */
 	readonly serverSize: number | undefined;
+	/**
+	 * Template place a provisioned place is copied from on create.
+	 * @since unreleased
+	 */
+	readonly templatePlaceId?: RobloxAssetId;
 }
 
 /**

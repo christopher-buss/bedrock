@@ -55,6 +55,8 @@ export interface UnknownEnvironmentError {
  * later against a place it cannot address. `filePath` is not required: an
  * entry without one is a config-only place.
  *
+ * @deprecated No longer returned: a place entry without `placeId` is
+ *   provisioned.
  * @since 0.1.0
  */
 export interface IncompletePlaceEntryError {
@@ -153,6 +155,7 @@ export interface IncompleteProductEntryError {
 export type SelectEnvironmentError =
 	| IncompleteBadgeEntryError
 	| IncompletePassEntryError
+	// eslint-disable-next-line ts/no-deprecated -- kept in the public union until a breaking release removes it.
 	| IncompletePlaceEntryError
 	| IncompleteProductEntryError
 	| IncompleteUniverseEntryError
@@ -690,15 +693,11 @@ function resolveUniverse(
 	return { data: resolveNone({ ...universe, universeId }), success: true };
 }
 
-function resolvePlaces(
-	{ places }: MergedConfig,
-	environment: string,
-): Result<
-	Record<string, ResourceEntry<ResolvedPlaceEntry>> | undefined,
-	IncompletePlaceEntryError
-> {
+function resolvePlaces({
+	places,
+}: MergedConfig): Record<string, ResourceEntry<ResolvedPlaceEntry>> | undefined {
 	if (places === undefined) {
-		return { data: undefined, success: true };
+		return undefined;
 	}
 
 	const resolved: Record<string, ResourceEntry<ResolvedPlaceEntry>> = {};
@@ -708,24 +707,17 @@ function resolvePlaces(
 			continue;
 		}
 
-		const { icon, placeId, ...rest } = entry;
-		if (placeId === undefined) {
-			return {
-				err: { key, environment, kind: "incompletePlaceEntry", missingField: "placeId" },
-				success: false,
-			};
-		}
-
 		// `filePath` stays optional: an entry without one is a config-only
-		// place bedrock reconciles by metadata alone.
+		// place bedrock reconciles by metadata alone. `placeId` stays optional
+		// too: an entry without one is a place bedrock provisions.
+		const { icon, ...rest } = entry;
 		resolved[key] = {
 			...rest,
 			...("icon" in entry ? { icon: icon === none ? undefined : icon } : {}),
-			placeId,
 		};
 	}
 
-	return { data: resolved, success: true };
+	return resolved;
 }
 
 function resolveOtherCollections(
@@ -737,11 +729,7 @@ function resolveOtherCollections(
 		return passes;
 	}
 
-	const places = resolvePlaces(merged, environment);
-	if (!places.success) {
-		return places;
-	}
-
+	const places = resolvePlaces(merged);
 	const products = resolveProducts(merged, environment);
 	if (!products.success) {
 		return products;
@@ -755,7 +743,7 @@ function resolveOtherCollections(
 	return {
 		data: {
 			...(passes.data === undefined ? {} : { passes: passes.data }),
-			...(places.data === undefined ? {} : { places: places.data }),
+			...(places === undefined ? {} : { places }),
 			...(products.data === undefined ? {} : { products: products.data }),
 			...(universe.data === undefined ? {} : { universe: universe.data }),
 		},

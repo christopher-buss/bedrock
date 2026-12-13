@@ -421,6 +421,7 @@ describe("PlaceEntry", () => {
 			| "movedFrom"
 			| "redacted"
 			| "serverSize"
+			| "templatePlaceId"
 		>();
 		expectTypeOf<PlaceEntry["filePath"]>().toEqualTypeOf<string | undefined>();
 		expectTypeOf<PlaceEntry["serverSize"]>().toEqualTypeOf<number | undefined>();
@@ -428,7 +429,7 @@ describe("PlaceEntry", () => {
 });
 
 describe("ResolvedPlaceEntry", () => {
-	it("should add placeId as the post-merge invariant alongside the optional metadata fields", () => {
+	it("should carry an optional placeId and templatePlaceId alongside the optional metadata fields", () => {
 		expectTypeOf<keyof ResolvedPlaceEntry>().toEqualTypeOf<
 			| "description"
 			| "displayName"
@@ -438,8 +439,9 @@ describe("ResolvedPlaceEntry", () => {
 			| "placeId"
 			| "redacted"
 			| "serverSize"
+			| "templatePlaceId"
 		>();
-		expectTypeOf<ResolvedPlaceEntry["placeId"]>().toEqualTypeOf<string>();
+		expectTypeOf<ResolvedPlaceEntry["placeId"]>().toEqualTypeOf<string | undefined>();
 	});
 });
 
@@ -455,7 +457,10 @@ describe("ResolvedConfig", () => {
 describe("PlaceDesiredState", () => {
 	it("should carry the file-backed fields under kind place", () => {
 		expectTypeOf<PlaceDesiredState["kind"]>().toEqualTypeOf<"place">();
-		expectTypeOf<PlaceDesiredState["placeId"]>().toEqualTypeOf<RobloxAssetId>();
+		expectTypeOf<PlaceDesiredState["placeId"]>().toEqualTypeOf<RobloxAssetId | undefined>();
+		expectTypeOf<PlaceDesiredState["templatePlaceId"]>().toEqualTypeOf<
+			RobloxAssetId | undefined
+		>();
 		expectTypeOf<PlaceDesiredState["fileHash"]>().toEqualTypeOf<Sha256Hex | undefined>();
 		expectTypeOf<PlaceDesiredState["filePath"]>().toEqualTypeOf<string | undefined>();
 		expectTypeOf<PlaceDesiredState["key"]>().toEqualTypeOf<ResourceKey>();
@@ -464,7 +469,10 @@ describe("PlaceDesiredState", () => {
 
 describe("PlaceOutputs", () => {
 	it("should carry a readonly versionNumber and the place icon asset IDs", () => {
-		expectTypeOf<keyof PlaceOutputs>().toEqualTypeOf<"iconAssetIds" | "versionNumber">();
+		expectTypeOf<keyof PlaceOutputs>().toEqualTypeOf<
+			"iconAssetIds" | "placeId" | "versionNumber"
+		>();
+		expectTypeOf<PlaceOutputs["placeId"]>().toEqualTypeOf<RobloxAssetId | undefined>();
 		expectTypeOf<PlaceOutputs["versionNumber"]>().toEqualTypeOf<number | undefined>();
 	});
 });

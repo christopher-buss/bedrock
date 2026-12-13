@@ -50,24 +50,22 @@ t.describe("Environment overlays", function()
 		t.expectType<<bedrock.BadgeOverlay>>().never:toEqualType<<bedrock.BadgeEntry>>()
 	end)
 
-	t.it("should retain the place identity while making metadata optional", function()
+	t.it("should make the place identity and metadata optional", function()
 		type Expected = {
 			[string]: never,
-			placeId: string,
+			placeId: string?,
 			description: string?,
 			displayName: string?,
 			filePath: string?,
 			icon: ({ ["en-us"]: string, [string]: never } | "$none")?,
 			redacted: (boolean | bedrock.RedactedPlaceOverride)?,
 			serverSize: number?,
+			templatePlaceId: string?,
 		}
 		t.expectType<<bedrock.PlaceOverlay>>():toEqualType<<Expected>>()
 		type Metadata = { description: string?, displayName: string?, filePath: string?, redacted: (boolean | bedrock.RedactedPlaceOverride)?, serverSize: number? }
 		t.expectType<<bedrock.PlaceOverlay>>():toExtend<<Metadata>>()
 		t.expectType<<bedrock.PlaceOverlay>>().never:toEqualType<<bedrock.PlaceEntry>>()
-
-		-- @expect-error
-		local missingIdentity: bedrock.PlaceOverlay = { displayName = "Lobby" }
 	end)
 
 	t.it("should mirror all environment settings and reuse the optional universe shape", function()

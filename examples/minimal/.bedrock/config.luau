@@ -74,7 +74,8 @@ export type RedactedPlaceOverride = {
 	icon: { ["en-us"]: string, [string]: never }?,
 }
 
--- Body of a root `places` entry. The environment supplies placeId.
+-- Body of a root `places` entry. An environment overlay may supply placeId;
+-- without one the place is provisioned from templatePlaceId.
 -- "$none" removes the place icon.
 export type PlaceEntry = {
 	movedFrom: string?,
@@ -85,6 +86,7 @@ export type PlaceEntry = {
 	icon: ({ ["en-us"]: string, [string]: never } | "$none")?,
 	redacted: (boolean | RedactedPlaceOverride)?,
 	serverSize: number?,
+	templatePlaceId: string?,
 }
 
 -- Display title and destination of a universe social link.
@@ -186,16 +188,18 @@ export type BadgeOverlay = {
 	redacted: (boolean | RedactedBadgeOverride)?,
 }
 
--- A place overlay keeps the environment-specific identity required.
+-- A place overlay adopts the environment's place with placeId, or
+-- provisions it when placeId is absent.
 export type PlaceOverlay = {
 	[string]: never,
-	placeId: string,
+	placeId: string?,
 	description: string?,
 	displayName: string?,
 	filePath: string?,
 	icon: ({ ["en-us"]: string, [string]: never } | "$none")?,
 	redacted: (boolean | RedactedPlaceOverride)?,
 	serverSize: number?,
+	templatePlaceId: string?,
 }
 
 -- Shared redaction values projected onto each applicable resource kind.

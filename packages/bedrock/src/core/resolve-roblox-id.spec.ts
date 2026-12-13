@@ -1,7 +1,8 @@
 import { describe, it } from "vitest";
 
-import { asRobloxAssetId } from "../types/ids.ts";
-import { resolvePlaceId, resolveUniverseId } from "./resolve-roblox-id.ts";
+import { placeCurrent } from "#tests/helpers/resources";
+import { asResourceKey, asRobloxAssetId } from "../types/ids.ts";
+import { resolvePlaceId, resolveUniverseId, savedPlaceId } from "./resolve-roblox-id.ts";
 
 const rootPlaceId = asRobloxAssetId("100");
 
@@ -88,5 +89,26 @@ describe(resolveUniverseId, () => {
 
 		expect(resolveUniverseId({}, { outputs: { rootPlaceId } })).toBeUndefined();
 		expect(resolveUniverseId({}, undefined)).toBeUndefined();
+	});
+});
+
+describe(savedPlaceId, () => {
+	it.for([
+		["an adopted place", { placeId: asRobloxAssetId("1") }, { versionNumber: 3 }],
+		["a provisioned place", {}, { placeId: asRobloxAssetId("1"), versionNumber: 3 }],
+	] as const)("should return the ID State records for %s", ([, fields, outputs], { expect }) => {
+		expect.assertions(1);
+
+		const { placeId: _placeId, ...place } = placeCurrent();
+
+		expect(savedPlaceId({ ...place, ...fields, outputs })).toBe("1");
+	});
+
+	it("should throw naming the Key when State records no place ID", ({ expect }) => {
+		expect.assertions(1);
+
+		const { placeId: _placeId, ...place } = placeCurrent({ key: asResourceKey("lobby") });
+
+		expect(() => savedPlaceId(place)).toThrow("State records no Roblox ID for place 'lobby'");
 	});
 });

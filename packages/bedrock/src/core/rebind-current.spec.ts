@@ -23,7 +23,41 @@ function rebound(
 	return result.data.resources;
 }
 
+function unidentifiedPlace(key: string): ResourceCurrentState<"place"> {
+	const { placeId: _placeId, ...place } = placeCurrent({ key: asResourceKey(key) });
+	return place;
+}
+
 describe(rebindCurrent, () => {
+	it("should not rebind a saved place without an ID to a new place entry without one", ({
+		expect,
+	}) => {
+		expect.hasAssertions();
+
+		const resources = rebound(
+			[{ key: asResourceKey("new"), kind: "place" }],
+			[unidentifiedPlace("old")],
+		);
+
+		expect(resources.map(({ key }) => key)).toStrictEqual(["old"]);
+	});
+
+	it("should retire a saved place without an ID while a place entry without one is declared", ({
+		expect,
+	}) => {
+		expect.hasAssertions();
+
+		const result = rebindCurrent(
+			[
+				{ key: asResourceKey("old"), kind: "place", retired: true },
+				{ key: asResourceKey("new"), kind: "place" },
+			],
+			{ orphanPolicy: "retire", resources: [unidentifiedPlace("old")] },
+		);
+
+		expect(result.success).toBeTrue();
+	});
+
 	it("should give a place and a universe whose declarations set the icon to none an icon of undefined", ({
 		expect,
 	}) => {
