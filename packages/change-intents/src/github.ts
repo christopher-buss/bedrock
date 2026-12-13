@@ -2,18 +2,19 @@ import { parseJSON, parseYAML } from "confbox";
 import { Buffer } from "node:buffer";
 
 import { treeChanges, workspaceManifest } from "./git-tree.ts";
+import type { Change } from "./git-tree.ts";
 import type { GithubConfig } from "./github-config.ts";
 import { artifactsFailedAsync, historyAsync } from "./github-history.ts";
 import type { CombinedStatus } from "./github-history.ts";
 import { fileChanges, headConflict } from "./github-write.ts";
 import { parseIntent, planIntents } from "./index.ts";
 import type { Manifest, Snapshot } from "./index.ts";
-import { MergePendingError, readReadyMergeAsync } from "./merge-pending.ts";
+import { freshMergeParents, MergePendingError, readReadyMergeAsync } from "./merge-pending.ts";
 import { HeadChangedError } from "./reconcile.ts";
 import type { IntentWrite, ReconcilePort, ReconcileState } from "./reconcile.ts";
 
 interface Pull {
-	base: { sha: string };
+	base: { ref: string; sha: string };
 	changed_files: number;
 	commits: number;
 	head: { ref: string; repo: { full_name: string }; sha: string };
@@ -58,16 +59,19 @@ interface FileContent {
 	encoding: string;
 }
 
-interface Change {
-	filename: string;
-	removed: boolean;
-}
-
 class GithubReader {
 	private readonly config: GithubConfig;
 
 	constructor(config: GithubConfig) {
 		this.config = config;
+	}
+
+	public async baseTipAsync(ref: string): Promise<string> {
+		const path = ref.split("/").map(encodeURIComponent).join("/");
+		const branch = await this.jsonAsync<{ object: { sha: string } }>(
+			`repos/${this.config.repository}/git/ref/heads/${path}`,
+		);
+		return branch.object.sha;
 	}
 
 	public async fileAsync(sha: string, path: string): Promise<string> {
@@ -218,12 +222,12 @@ async function ownershipAsync(
 
 async function historyStateAsync(
 	{ config, reader }: { config: GithubConfig; reader: GithubReader },
-	{ path, present, pull }: { path: string; present: boolean; pull: Pull },
+	{ base, path, present, pull }: { base: string; path: string; present: boolean; pull: Pull },
 ): Promise<{ artifactsFailed: boolean; trusted: boolean }> {
 	const prefix = `repos/${config.repository}`;
 	const commits = await historyAsync<Commit>(
 		async (resource) => reader.jsonAsync(resource),
-		`${prefix}/compare/${pull.base.sha}...${pull.head.sha}`,
+		`${prefix}/compare/${base}...${pull.head.sha}`,
 	);
 	const [trusted, artifactsFailed] = await Promise.all([
 		ownershipAsync({ config, reader }, { commits, path, present }),
@@ -236,10 +240,11 @@ async function historyStateAsync(
 
 async function snapshotStateAsync(
 	{ config, reader }: { config: GithubConfig; reader: GithubReader },
-	{ merge, parents, pull }: { merge: string; parents: Array<string>; pull: Pull },
+	{ merge, parents, pull }: { merge: string; parents: [string, string]; pull: Pull },
 ): Promise<ReconcileState> {
+	const [baseSha] = parents;
 	const [base, head] = await Promise.all([
-		reader.snapshotAsync(pull.base.sha),
+		reader.snapshotAsync(baseSha),
 		reader.snapshotAsync(merge),
 	]);
 	const files = treeChanges(base.tree, head.tree);
@@ -250,14 +255,14 @@ async function snapshotStateAsync(
 	const actual = exists ? await reader.fileAsync(merge, ownedPath) : undefined;
 	const { artifactsFailed, trusted } = await historyStateAsync(
 		{ config, reader },
-		{ path: ownedPath, present: exists, pull },
+		{ base: baseSha, path: ownedPath, present: exists, pull },
 	);
 	const input = { base, head, humanIntents, number: config.number, paths };
 	const handoff = !exists && humanIntents.length > 0 && planIntents(input).content === undefined;
 	return {
 		actual,
 		artifactsFailed,
-		base: pull.base.sha,
+		base: baseSha,
 		head: pull.head.sha,
 		input,
 		mergeParents: parents,
@@ -286,17 +291,16 @@ async function readStateAsync({
 		throw new Error("Writer requires an open same-repository Renovate PR");
 	}
 
-	if (pull.merge_commit_sha === null) {
+	const mergeSha = config.merge ?? pull.merge_commit_sha;
+	if (mergeSha === null) {
 		throw new MergePendingError("GitHub has no test merge; retry later");
 	}
 
-	const merge = await reader.jsonAsync<Commit>(`${prefix}/commits/${pull.merge_commit_sha}`);
-	const parents = merge.parents.map(({ sha }) => sha);
-	if (parents.length !== 2 || parents[0] !== pull.base.sha || parents[1] !== pull.head.sha) {
-		throw new MergePendingError("GitHub test merge is stale");
-	}
-
-	return snapshotStateAsync({ config, reader }, { merge: pull.merge_commit_sha, parents, pull });
+	const merge = await reader.jsonAsync<Commit>(`${prefix}/commits/${mergeSha}`);
+	const base = config.merge === undefined ? await reader.baseTipAsync(pull.base.ref) : undefined;
+	const observed = merge.parents.map(({ sha }) => sha);
+	const parents = freshMergeParents(observed, { base, head: pull.head.sha });
+	return snapshotStateAsync({ config, reader }, { merge: mergeSha, parents, pull });
 }
 
 async function writeAsync(

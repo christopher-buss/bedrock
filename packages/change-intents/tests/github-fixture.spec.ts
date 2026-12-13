@@ -1,10 +1,11 @@
 import { parseJSON } from "confbox";
 
+import type { GithubConfig } from "../src/github-config.ts";
 import { createGithubPort } from "../src/github.ts";
 
 /** An open same-repository Renovate PR. */
 export const pull = {
-	base: { sha: "base" },
+	base: { ref: "main", sha: "base" },
 	head: { ref: "renovate/test", repo: { full_name: "owner/repo" }, sha: "head" },
 	merge_commit_sha: "merge",
 	state: "open",
@@ -13,9 +14,10 @@ export const pull = {
 
 /**
  * Create an isolated GitHub transport fixture.
+ * @param overrides - Port configuration to replace.
  * @returns The port, captured requests and configurable wire responses.
  */
-export function fixture() {
+export function fixture(overrides: Partial<GithubConfig> = {}) {
 	const requests: Array<{
 		/** Serialized HTTP request payload. */
 		body: string | undefined;
@@ -35,6 +37,7 @@ export function fixture() {
 			content: btoa("packages: []"),
 			encoding: "base64",
 		},
+		"repos/owner/repo/git/ref/heads/main": { object: { sha: "base" } },
 		"repos/owner/repo/git/trees/base?recursive=1": { tree: [], truncated: false },
 		"repos/owner/repo/git/trees/merge?recursive=1": { tree: [], truncated: false },
 		"repos/owner/repo/pulls/2": pull,
@@ -66,6 +69,7 @@ export function fixture() {
 		},
 		token: "test",
 		writerLogin: "writer[bot]",
+		...overrides,
 	});
 	return { port, requests, responses };
 }

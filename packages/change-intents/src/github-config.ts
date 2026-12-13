@@ -1,5 +1,10 @@
 /** Credentials and repository identity for immutable GitHub reads. */
 export interface GithubConfig {
+	/**
+	 * Test merge commit to read, checked against its own first parent. Omit to
+	 * read GitHub's current test merge, checked against the live base tip.
+	 */
+	merge?: string;
 	/** Pull request number. */
 	number: number;
 	/** Expected repository owner/name. */

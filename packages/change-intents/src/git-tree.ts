@@ -9,8 +9,10 @@ export interface TreeEntry {
 }
 
 /** A changed path derived from two immutable trees. */
-interface Change {
+export interface Change {
+	/** Repository-relative path. */
 	filename: string;
+	/** Whether the path is absent from the merged tree. */
 	removed: boolean;
 }
 /**
