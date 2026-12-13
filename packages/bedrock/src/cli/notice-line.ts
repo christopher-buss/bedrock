@@ -1,5 +1,6 @@
 import type {
 	BadgeCreatesDeferredEvent,
+	CreateKeyCheckInconclusiveEvent,
 	DeclarationReportEvent,
 	IconPendingModerationEvent,
 	ProgressEvent,
@@ -20,6 +21,7 @@ import { unconfirmedCreatesDetail } from "./unconfirmed-paid-creates.ts";
  * A deploy event that renders as one {@link noticeLine} as soon as it arrives.
  */
 export type NoticeLineEvent =
+	| CreateKeyCheckInconclusiveEvent
 	| CreateRecoveryEvent
 	| IconPendingModerationEvent
 	| ResourceImportedEvent
@@ -31,12 +33,13 @@ export type NoticeLineEvent =
  * arrives.
  *
  * @param event - Any deploy progress event.
- * @returns `true` for a create recovery notice, an icon pending moderation,
- *   an import, a skipped start place field, or skipped Unconfirmed paid
- *   creates.
+ * @returns `true` for an inconclusive key check, a create recovery notice,
+ *   an icon pending moderation, an import, a skipped start place field, or
+ *   skipped Unconfirmed paid creates.
  */
 export function isNoticeLineEvent(event: ProgressEvent): event is NoticeLineEvent {
 	return (
+		event.kind === "createKeyCheckInconclusive" ||
 		isCreateRecoveryEvent(event) ||
 		event.kind === "iconPendingModeration" ||
 		event.kind === "resourceImported" ||
@@ -48,8 +51,9 @@ export function isNoticeLineEvent(event: ProgressEvent): event is NoticeLineEven
 /**
  * Render one informational deploy event as a single line.
  *
- * @param event - The deferred creates, create recovery notice, declaration report,
- *   icon pending moderation, import, or skipped start place field.
+ * @param event - The deferred creates, inconclusive key check, create recovery
+ *   notice, declaration report, icon pending moderation, import, or skipped
+ *   start place field.
  * @returns The line to log.
  */
 export function noticeLine(
@@ -58,6 +62,10 @@ export function noticeLine(
 	switch (event.kind) {
 		case "badgeCreatesDeferred": {
 			return deferredCreatesLine(event);
+		}
+		case "createKeyCheckInconclusive": {
+			const reply = event.cause?.message ?? "Roblox accepted the check";
+			return `Warning: could not check that the API key may create places (${reply}); creating them anyway.`;
 		}
 		case "createRecovered":
 		case "createRecoveryUnavailable": {

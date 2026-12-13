@@ -44,6 +44,22 @@ describe(preflightErrorMessage, () => {
 		},
 	);
 
+	it("should say the API key may not create places and name the scope to grant", ({ expect }) => {
+		expect.assertions(1);
+
+		const cause = new PermissionError("HTTP 403", {
+			operationKey: "places.create",
+			requiredScopes: ["universe.place:write"],
+			statusCode: 403,
+		});
+
+		expect(
+			preflightErrorMessage({ cause, kind: "createKeyRejected", resourceKind: "place" }),
+		).toBe(
+			"the API key cannot create places; refusing before any operation: HTTP 403 on places.create: missing required scope 'universe.place:write'. Grant it on the API key at https://create.roblox.com/credentials",
+		);
+	});
+
 	it("should keep the cause message of a live read that failed for another reason", ({
 		expect,
 	}) => {
@@ -58,6 +74,20 @@ describe(preflightErrorMessage, () => {
 });
 
 describe(isPreflightFailure, () => {
+	it("should classify a rejected API key as a failure before any operation", ({ expect }) => {
+		expect.assertions(1);
+
+		const cause = new PermissionError("HTTP 403", {
+			operationKey: "places.create",
+			requiredScopes: ["universe.place:write"],
+			statusCode: 403,
+		});
+
+		expect(
+			isPreflightFailure({ cause, kind: "createKeyRejected", resourceKind: "place" }),
+		).toBeTrue();
+	});
+
 	it("should classify a universe owner mismatch as a failure before any operation", ({
 		expect,
 	}) => {

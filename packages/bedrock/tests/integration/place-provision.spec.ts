@@ -64,6 +64,10 @@ function registryFor(http: FakeHttpClient, assetsHttp = createFakeHttpClient()):
 	};
 }
 
+function keyCheckPassing(): FakeHttpClient {
+	return createFakeHttpClient().mockApiError({ statusCode: 400 });
+}
+
 function lobbyConfig(lobby: Record<string, unknown> = {}): Config {
 	return {
 		environments: { production: {} },
@@ -98,7 +102,7 @@ describe("provisioning a config-only place", () => {
 	}) => {
 		expect.assertions(4);
 
-		const http = createFakeHttpClient()
+		const http = keyCheckPassing()
 			.mockResponse({ body: { placeId: Number(NEW_PLACE_ID) }, status: 200 })
 			.mockResponse({ body: validPlaceBody(), status: 200 });
 		const store = fakeStateStore();
@@ -114,10 +118,11 @@ describe("provisioning a config-only place", () => {
 
 		expect(requestLines(http)).toStrictEqual([
 			CREATE_URL,
+			CREATE_URL,
 			`PATCH /cloud/v2/universes/${UNIVERSE_ID}/places/${NEW_PLACE_ID}?updateMask=displayName,description,serverSize`,
 		]);
-		expect(http.requests[0]!.request.body).toStrictEqual({ templatePlaceId: 95206881 });
-		expect(http.requests[1]!.request.body).toStrictEqual({
+		expect(http.requests[1]!.request.body).toStrictEqual({ templatePlaceId: 95206881 });
+		expect(http.requests[2]!.request.body).toStrictEqual({
 			description: "The lobby.",
 			displayName: "Lobby",
 			serverSize: 20,
@@ -143,7 +148,7 @@ describe("provisioning a config-only place", () => {
 	] as const)("should copy the templatePlaceId of %s", async ([, config], { expect }) => {
 		expect.assertions(1);
 
-		const http = createFakeHttpClient()
+		const http = keyCheckPassing()
 			.mockResponse({ body: { placeId: Number(NEW_PLACE_ID) }, status: 200 })
 			.mockResponse({ body: validPlaceBody(), status: 200 });
 
@@ -156,7 +161,7 @@ describe("provisioning a config-only place", () => {
 		});
 		assert(result.success, JSON.stringify(result));
 
-		expect(http.requests[0]!.request.body).toStrictEqual({ templatePlaceId: 4711 });
+		expect(http.requests[1]!.request.body).toStrictEqual({ templatePlaceId: 4711 });
 	});
 
 	it("should remove the copied icon from the new place in the same run when the entry declares none", async ({
@@ -164,7 +169,7 @@ describe("provisioning a config-only place", () => {
 	}) => {
 		expect.assertions(1);
 
-		const http = createFakeHttpClient()
+		const http = keyCheckPassing()
 			.mockResponse({ body: { placeId: Number(NEW_PLACE_ID) }, status: 200 })
 			.mockResponse({ body: validPlaceBody(), status: 200 });
 		const assetsHttp = mockIconUpdate(createFakeHttpClient(), NEW_PLACE_ID);
@@ -188,7 +193,7 @@ describe("provisioning a config-only place", () => {
 	}) => {
 		expect.assertions(2);
 
-		const http = createFakeHttpClient()
+		const http = keyCheckPassing()
 			.mockResponse({ body: { placeId: Number(NEW_PLACE_ID) }, status: 200 })
 			.mockResponse({ body: validPlaceBody(), status: 200 })
 			.mockResponse({ body: validPlaceBody({ displayName: "Lobby 2" }), status: 200 });
@@ -209,7 +214,7 @@ describe("provisioning a config-only place", () => {
 		const second = await deployWith(lobbyConfig({ displayName: "Lobby 2" }));
 		assert(second.success, JSON.stringify(second));
 
-		expect(requestLines(http).slice(2)).toStrictEqual([
+		expect(requestLines(http).slice(3)).toStrictEqual([
 			`PATCH /cloud/v2/universes/${UNIVERSE_ID}/places/${NEW_PLACE_ID}?updateMask=displayName`,
 		]);
 		expect(http.pendingMocks).toBe(0);
@@ -220,7 +225,7 @@ describe("provisioning a config-only place", () => {
 	}) => {
 		expect.assertions(2);
 
-		const http = createFakeHttpClient().mockApiError({ statusCode: 403 });
+		const http = keyCheckPassing().mockApiError({ statusCode: 403 });
 		const store = fakeStateStore();
 
 		const result = await deploy({
@@ -232,7 +237,7 @@ describe("provisioning a config-only place", () => {
 		});
 
 		expect(result.success).toBeFalse();
-		expect(requestLines(http)).toStrictEqual([CREATE_URL]);
+		expect(requestLines(http)).toStrictEqual([CREATE_URL, CREATE_URL]);
 	});
 });
 
@@ -246,7 +251,7 @@ describe("provisioning a place with a filePath", () => {
 	}) => {
 		expect.assertions(2);
 
-		const http = createFakeHttpClient()
+		const http = keyCheckPassing()
 			.mockResponse({ body: { placeId: Number(NEW_PLACE_ID) }, status: 200 })
 			.mockResponse({ body: validPlaceBody(), status: 200 })
 			.mockResponse({ body: { versionNumber: 1 }, status: 200 });
@@ -261,7 +266,7 @@ describe("provisioning a place with a filePath", () => {
 		});
 		assert(result.success, JSON.stringify(result));
 
-		expect(requestLines(http)).toStrictEqual([CREATE_URL, PATCH_URL, PUBLISH_URL]);
+		expect(requestLines(http)).toStrictEqual([CREATE_URL, CREATE_URL, PATCH_URL, PUBLISH_URL]);
 		expect(store.states.get("production")!.resources).toStrictEqual([
 			expect.objectContaining({
 				key: "lobby",
@@ -276,7 +281,7 @@ describe("provisioning a place with a filePath", () => {
 	}) => {
 		expect.assertions(4);
 
-		const http = createFakeHttpClient()
+		const http = keyCheckPassing()
 			.mockResponse({ body: { placeId: Number(NEW_PLACE_ID) }, status: 200 })
 			.mockResponse({ body: validPlaceBody(), status: 200 })
 			.mockApiError({ statusCode: 400 })
@@ -306,7 +311,7 @@ describe("provisioning a place with a filePath", () => {
 		const second = await deployOnce();
 		assert(second.success, JSON.stringify(second));
 
-		expect(requestLines(http).slice(3)).toStrictEqual([PUBLISH_URL]);
+		expect(requestLines(http).slice(4)).toStrictEqual([PUBLISH_URL]);
 		expect(store.states.get("production")!.resources).toStrictEqual([
 			expect.objectContaining({ outputs: { placeId: NEW_PLACE_ID, versionNumber: 1 } }),
 		]);
@@ -317,7 +322,7 @@ describe("provisioning a place with a filePath", () => {
 	}) => {
 		expect.assertions(4);
 
-		const http = createFakeHttpClient()
+		const http = keyCheckPassing()
 			.mockResponse({ body: { placeId: Number(NEW_PLACE_ID) }, status: 200 })
 			.mockResponse({ body: validPlaceBody(), status: 200 })
 			.mockResponse({ body: { versionNumber: 1 }, status: 200 });
@@ -346,9 +351,9 @@ describe("provisioning a place with a filePath", () => {
 		});
 		assert(result.success, JSON.stringify(result));
 
-		expect(requestsAtBuild).toStrictEqual([2]);
+		expect(requestsAtBuild).toStrictEqual([3]);
 		expect(emitted).toStrictEqual([{ placeId: NEW_PLACE_ID, versionNumber: undefined }]);
-		expect(requestLines(http)).toStrictEqual([CREATE_URL, PATCH_URL, PUBLISH_URL]);
+		expect(requestLines(http)).toStrictEqual([CREATE_URL, CREATE_URL, PATCH_URL, PUBLISH_URL]);
 		expect(store.states.get("production")!.resources).toStrictEqual([
 			expect.objectContaining({
 				filePath: "lobby.rbxl",
@@ -362,7 +367,7 @@ describe("provisioning a place with a filePath", () => {
 	}) => {
 		expect.assertions(2);
 
-		const http = createFakeHttpClient()
+		const http = keyCheckPassing()
 			.mockResponse({ body: { placeId: Number(NEW_PLACE_ID) }, status: 200 })
 			.mockResponse({ body: validPlaceBody(), status: 200 })
 			.mockApiError({ statusCode: 400 })
@@ -393,7 +398,7 @@ describe("provisioning a place with a filePath", () => {
 		const second = await deployOnce();
 		assert(second.success, JSON.stringify(second));
 
-		expect(requestLines(http).slice(3)).toStrictEqual([PUBLISH_URL]);
+		expect(requestLines(http).slice(4)).toStrictEqual([PUBLISH_URL]);
 	});
 });
 
@@ -403,7 +408,7 @@ describe("renaming the Key of a provisioned place with a filePath", () => {
 	}) => {
 		expect.assertions(2);
 
-		const http = createFakeHttpClient()
+		const http = keyCheckPassing()
 			.mockResponse({ body: { placeId: Number(NEW_PLACE_ID) }, status: 200 })
 			.mockResponse({ body: validPlaceBody(), status: 200 })
 			.mockResponse({ body: { versionNumber: 1 }, status: 200 });
@@ -438,7 +443,7 @@ describe("renaming the Key of a provisioned place with a filePath", () => {
 		const renamed = await deployOnce({ hub: { ...lobby, movedFrom: "lobby" } });
 		assert(renamed.success, JSON.stringify(renamed));
 
-		expect(requestLines(http)).toStrictEqual([CREATE_URL, PATCH_URL, PUBLISH_URL]);
+		expect(requestLines(http)).toStrictEqual([CREATE_URL, CREATE_URL, PATCH_URL, PUBLISH_URL]);
 		expect(store.states.get("production")!.resources).toStrictEqual([
 			expect.objectContaining({
 				key: "hub",

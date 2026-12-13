@@ -215,6 +215,7 @@ type ExpectedDeployErrorKind =
 	| "buildFailed"
 	| "codegenFailed"
 	| "configLoadFailed"
+	| "createKeyRejected"
 	| "credentialNotSupported"
 	| "incompleteBadgeEntry"
 	| "incompletePassEntry"
