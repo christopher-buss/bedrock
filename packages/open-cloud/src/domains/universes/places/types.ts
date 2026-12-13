@@ -39,7 +39,7 @@ export interface PlaceVersion {
 /**
  * Caller-supplied input for `PlacesClient.create`.
  *
- * @since unreleased
+ * @since 0.5.4
  */
 export interface CreatePlaceParameters {
 	/**
@@ -61,7 +61,7 @@ export interface CreatePlaceParameters {
 /**
  * Successful response from creating a place.
  *
- * @since unreleased
+ * @since 0.5.4
  */
 export interface CreatedPlace {
 	/** Stringified ID Roblox assigned to the new place. */

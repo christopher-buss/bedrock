@@ -11,6 +11,11 @@
     - olive-chairs-compare
     - renovate-pr-972
     - sixty-pianos-scream
+"@bedrock-rbx/actions@0.1.4":
+  dir: packages/actions
+  intents:
+    - orange-geckos-search
+    - renovate-pr-1135
 "@bedrock-rbx/core@0.2.0":
   dir: packages/bedrock
   intents:
@@ -153,6 +158,20 @@
   intents:
     - import-adopts-unmanaged-fields
     - import-reads-chosen-kinds
+"@bedrock-rbx/core@0.5.4":
+  dir: packages/bedrock
+  intents:
+    - check-place-create-key
+    - interrupt-pre-apply-reads
+    - migrate-mantle-group-id
+    - place-create-no-duplicate
+    - provision-config-only-place
+    - provision-universe
+    - publish-provisioned-place
+    - retire-provisioned-place
+    - retire-provisioned-universe
+    - universe-create-no-duplicate
+    - universe-group-id-check
 "@bedrock-rbx/ocale@0.1.5":
   dir: packages/open-cloud
   intents:
@@ -244,6 +263,12 @@
     - calm-cobras-judge
     - lucky-turtles-tickle
     - quick-retry-guided
+"@bedrock-rbx/ocale@0.5.4":
+  dir: packages/open-cloud
+  intents:
+    - ocale-create-place
+    - ocale-create-universe
+    - smooth-foxes-press
 "@bedrock-rbx/state-s3@0.2.0":
   dir: packages/state-s3
   intents:
@@ -292,3 +317,7 @@
   dir: packages/state-s3
   intents:
     - renovate-pr-1121
+"@bedrock-rbx/state-s3@0.5.4":
+  dir: packages/state-s3
+  intents:
+    - renovate-pr-1133

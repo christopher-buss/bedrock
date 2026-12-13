@@ -1,7 +1,7 @@
 /**
  * Caller-supplied input for `UniversesClient.create`.
  *
- * @since unreleased
+ * @since 0.5.4
  */
 export interface CreateUniverseParameters {
 	/**
@@ -28,7 +28,7 @@ export interface CreateUniverseParameters {
 /**
  * Successful response from creating a universe.
  *
- * @since unreleased
+ * @since 0.5.4
  */
 export interface CreatedUniverse {
 	/** Stringified ID of the root place Roblox created with the universe. */

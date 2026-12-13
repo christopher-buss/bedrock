@@ -425,7 +425,7 @@ export class UniversesClient {
 	 * or may not exist, and only the caller can decide how to check.
 	 *
 	 * @experimental
-	 * @since unreleased
+	 * @since 0.5.4
 	 * @param parameters - The owning group and the template place.
 	 * @param options - Optional per-request overrides.
 	 * @returns A {@link Result} wrapping the new universe and root place IDs,

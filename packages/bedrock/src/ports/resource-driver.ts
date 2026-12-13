@@ -13,7 +13,7 @@ import type { RobloxAssetId } from "../types/ids.ts";
 /**
  * What a universe Driver needs to create a universe.
  *
- * @since unreleased
+ * @since 0.5.4
  */
 export interface UniverseCreateInput {
 	/** Group that owns the new universe. Absent: the API key owner owns it. */
@@ -25,7 +25,7 @@ export interface UniverseCreateInput {
 /**
  * The IDs Roblox gave a universe a universe Driver created.
  *
- * @since unreleased
+ * @since 0.5.4
  */
 export interface ProvisionedUniverse {
 	/** ID of the root place Roblox created with the universe. */
@@ -39,7 +39,7 @@ export interface ProvisionedUniverse {
  * `list`, `read`, `readIcon`, `readOwner`, `probeCreate`,
  * `readCreateCapacity`, and `readCreatePrice`.
  *
- * @since unreleased
+ * @since 0.5.4
  */
 export interface ResourceReadContext {
 	/**
@@ -97,7 +97,7 @@ export interface ResourceApplyContext {
 	 * **State** at once, so a later failure or an Interrupt cannot lose the
 	 * new Roblox ID and the next run finishes the resource instead of
 	 * creating it again. A Driver awaits it. Only the place Kind calls it.
-	 * @since unreleased
+	 * @since 0.5.4
 	 */
 	readonly onCreated?: (state: ResourceCurrentState) => Promise<void>;
 	/**
@@ -204,7 +204,7 @@ export interface ResourceDriver<K extends ResourceKind> {
 	 * Create a universe for a universe entry that names no `universeId`. A
 	 * Deploy calls it before any Operation. Other resource kinds leave this
 	 * method absent; a universe Driver without it cannot provision a universe.
-	 * @since unreleased
+	 * @since 0.5.4
 	 */
 	createUniverse?(
 		input: UniverseCreateInput,
@@ -254,7 +254,7 @@ export interface ResourceDriver<K extends ResourceKind> {
 	 * came: Roblox's rejection is the `Err`. A Driver without it skips the
 	 * check.
 	 *
-	 * @since unreleased
+	 * @since 0.5.4
 	 */
 	probeCreate?(context?: ResourceReadContext): Promise<Result<unknown, OpenCloudError>>;
 	/**
@@ -328,7 +328,7 @@ export interface ResourceDriver<K extends ResourceKind> {
 	 * before any Operation when the universe entry declares `groupId`. Other
 	 * resource kinds leave this method absent; a universe Driver without it
 	 * skips the ownership check.
-	 * @since unreleased
+	 * @since 0.5.4
 	 */
 	readOwner?(
 		universeId: string,

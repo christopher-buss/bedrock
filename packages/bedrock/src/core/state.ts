@@ -21,7 +21,7 @@ export interface UnconfirmedPaidCreate {
 	 * `"place"` for a place create whose outcome is unknown: Roblox may have
 	 * made the place. `"universe"` for such a universe create. Absent for a
 	 * paid badge create.
-	 * @since unreleased
+	 * @since 0.5.4
 	 */
 	readonly kind?: "place" | "universe";
 	/** When the paid create was sent, as an ISO 8601 timestamp. */
