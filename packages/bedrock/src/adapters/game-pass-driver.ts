@@ -169,11 +169,14 @@ export function createGamePassDriver(deps: GamePassDriverDeps): ResourceDriver<"
 		async create(desired, context) {
 			return createGamePassAsync(effective, { context, desired });
 		},
-		async list() {
-			return listGamePassesAsync(effective);
+		async list(context) {
+			return listGamePassesAsync(effective, applyRequestOptions(context));
 		},
-		async read(id) {
-			return readGamePassAsync(effective, id);
+		async read(id, context) {
+			return readGamePassAsync(effective, {
+				gamePassId: id,
+				options: applyRequestOptions(context),
+			});
 		},
 		...iconReader(deps.assets, (live) => live.outputs.iconAssetIds?.["en-us"]),
 		async retire(current, context) {
@@ -204,9 +207,12 @@ function toLiveState(pass: GamePass): ResourceLiveState<"gamePass"> {
 
 async function readGamePassAsync(
 	deps: GamePassDriverDeps,
-	gamePassId: RobloxAssetId,
+	{
+		gamePassId,
+		options,
+	}: { readonly gamePassId: RobloxAssetId; readonly options: RequestOptions | undefined },
 ): Promise<Result<ResourceLiveState<"gamePass"> | undefined, OpenCloudError>> {
-	const fetched = await deps.client.get({ gamePassId, universeId: deps.universeId });
+	const fetched = await deps.client.get({ gamePassId, universeId: deps.universeId }, options);
 	if (!fetched.success) {
 		if (fetched.err instanceof ApiError && fetched.err.statusCode === 404) {
 			return { data: undefined, success: true };
@@ -224,14 +230,18 @@ async function readGamePassAsync(
 
 async function listGamePassesAsync(
 	deps: GamePassDriverDeps,
+	options: RequestOptions | undefined,
 ): Promise<Result<ReadonlyMap<RobloxAssetId, ResourceLiveState<"gamePass">>, OpenCloudError>> {
 	const passes = new Map<RobloxAssetId, ResourceLiveState<"gamePass">>();
 	let pageToken: string | undefined;
 	do {
-		const listed = await deps.client.list({
-			universeId: deps.universeId,
-			...(pageToken === undefined ? {} : { pageToken }),
-		});
+		const listed = await deps.client.list(
+			{
+				universeId: deps.universeId,
+				...(pageToken === undefined ? {} : { pageToken }),
+			},
+			options,
+		);
 		if (!listed.success) {
 			return listed;
 		}

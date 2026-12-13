@@ -245,6 +245,30 @@ describe("placeKind", () => {
 				reason: "ENOENT",
 			});
 		});
+
+		it("should carry the template place of a provisioned place into Desired state", async ({
+			expect,
+		}) => {
+			expect.assertions(2);
+
+			const result = await placeKind.normalize(
+				{
+					key: asResourceKey("start-place"),
+					description: undefined,
+					displayName: undefined,
+					filePath: undefined,
+					kind: "place",
+					serverSize: undefined,
+					templatePlaceId: asRobloxAssetId("95206881"),
+				},
+				{ readFile: async () => new Uint8Array() },
+			);
+
+			assert(result.success);
+
+			expect(result.data.templatePlaceId).toBe("95206881");
+			expect(result.data).not.toHaveProperty("placeId");
+		});
 	});
 
 	describe("fieldsEqual", () => {

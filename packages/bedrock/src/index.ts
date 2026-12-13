@@ -218,6 +218,7 @@ export {
 } from "./core/schema.ts";
 export {
 	selectEnvironment,
+	// eslint-disable-next-line ts/no-deprecated -- still exported until a breaking release removes it.
 	type IncompletePlaceEntryError,
 	type IncompleteUniverseEntryError,
 	type SelectEnvironmentError,
@@ -240,6 +241,7 @@ export type { CodegenWriteError, CodegenWriterPort } from "./ports/codegen-write
 export type {
 	ApplySummaryEvent,
 	BadgeCreatesDeferredEvent,
+	CreateKeyCheckInconclusiveEvent,
 	CreateRecoveredEvent,
 	CreateRecoveryUnavailableEvent,
 	CodegenFailedEvent,
@@ -268,8 +270,11 @@ export type {
 } from "./ports/progress-port.ts";
 export type {
 	DriverRegistry,
+	ProvisionedUniverse,
 	ResourceApplyContext,
 	ResourceDriver,
+	ResourceReadContext,
+	UniverseCreateInput,
 } from "./ports/resource-driver.ts";
 export type {
 	StateLockAcquireOptions,
@@ -293,6 +298,8 @@ export {
 	type StateBackendExclusion,
 	type UnsupportedBackendError,
 } from "./shell/build-state-port.ts";
+export type { CreateKeyRejectedError } from "./shell/check-create-key.ts";
+export type { UniverseOwnerMismatchError } from "./shell/check-universe-owner.ts";
 export {
 	defineConfig,
 	type AuthoredConfig,
@@ -333,6 +340,7 @@ export {
 	type StateBackendUnavailable,
 	type StateMoveOutcome,
 } from "./shell/move-state.ts";
+export type { UniverseProvisionFailedError } from "./shell/provision-universe.ts";
 export type { LiveCheckOptions, OutOfBandEditsError } from "./shell/read-live-state.ts";
 export type { CodegenError } from "./shell/run-codegen.ts";
 export {

@@ -12,11 +12,13 @@ t.describe("Resource entry shapes", function()
 			discordSocialLink: (SocialLink | "$none")?,
 			displayName: string?,
 			facebookSocialLink: (SocialLink | "$none")?,
+			groupId: string?,
 			guildedSocialLink: (SocialLink | "$none")?,
 			icon: ({ ["en-us"]: string, [string]: never } | "$none")?,
 			mobileEnabled: boolean?,
 			privateServerPriceRobux: (number | "$none")?,
 			robloxGroupSocialLink: (SocialLink | "$none")?,
+			startPlace: string?,
 			tabletEnabled: boolean?,
 			twitchSocialLink: (SocialLink | "$none")?,
 			twitterSocialLink: (SocialLink | "$none")?,
@@ -53,6 +55,7 @@ t.describe("Resource entry shapes", function()
 			icon: ({ ["en-us"]: string, [string]: never } | "$none")?,
 			redacted: (boolean | bedrock.RedactedPlaceOverride)?,
 			serverSize: number?,
+			templatePlaceId: string?,
 		}
 		t.expectType<<bedrock.PlaceEntry>>():toEqualType<<Expected>>()
 	end)

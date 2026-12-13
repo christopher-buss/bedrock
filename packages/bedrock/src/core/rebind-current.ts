@@ -3,8 +3,11 @@ import type { Result } from "@bedrock-rbx/ocale";
 import type { ResourceKey } from "../types/ids.ts";
 import type { BuildDesiredError } from "./kinds/module.ts";
 import { universeKind } from "./kinds/universe.ts";
+import { assertPlaceRetirements, assertUniverseRetirement } from "./place-retirement-guard.ts";
+import { rebindPlaceIds } from "./rebind-place-ids.ts";
+import { resolvePlaceId } from "./resolve-roblox-id.ts";
 import type { ResourceCurrentState, ResourceKind } from "./resources.ts";
-import { rootPlaceRetirementRefusal } from "./retirement-refusals.ts";
+import { isProvisionedUniverse } from "./retired-place.ts";
 import type { OrphanPolicy } from "./schema.ts";
 import type { BedrockState } from "./state.ts";
 
@@ -40,175 +43,25 @@ export function rebindCurrent(
 		return retirement;
 	}
 
-	const moves = new Map<ResourceCurrentState, ResourceKey>();
-	for (const entry of declarations) {
-		const found =
-			entry.movedFrom === undefined
-				? implicitPlaceSource(entry, { current: prior.resources, declarations })
-				: explicitSource(entry, { current: prior.resources, declarations });
-		if (!found.success) {
-			return found;
-		}
-
-		if (found.data === undefined) {
-			continue;
-		}
-
-		if (moves.has(found.data)) {
-			return rejected(
-				`Previous key '${found.data.key}' is claimed by both '${moves.get(found.data)}' and '${entry.key}'.`,
-			);
-		}
-
-		moves.set(found.data, entry.key);
+	const found = keyMoves(declarations, prior.resources);
+	if (!found.success) {
+		return found;
 	}
 
-	const resources = prior.resources.map((resource) => {
-		return withDeclaredIconRemoval(rekeyed(resource, moves), declarations);
-	});
-	return validateOrphans(declarations, { ...prior, resources, ...rebindMetadata(prior, moves) });
-}
-
-function rekeyed(
-	resource: ResourceCurrentState,
-	moves: ReadonlyMap<ResourceCurrentState, ResourceKey>,
-): ResourceCurrentState {
-	const key = moves.get(resource);
-	return key === undefined ? resource : { ...resource, key };
-}
-
-/**
- * Give a place or universe whose declaration sets its icon to none the
- * `icon: undefined` the state file drops. A removed icon then reads back as
- * a managed removal, not as an unmanaged icon, so the live check reports a
- * live icon on it.
- *
- * @param resource - Saved resource, after Key renames.
- * @param declarations - Full config identities.
- * @returns The resource, with `icon: undefined` when its declaration sets none.
- */
-function withDeclaredIconRemoval(
-	resource: ResourceCurrentState,
-	declarations: ReadonlyArray<Declaration>,
-): ResourceCurrentState {
-	if ((resource.kind !== "place" && resource.kind !== "universe") || "icon" in resource) {
-		return resource;
-	}
-
-	const declared = declarations.find(
-		(entry) => entry.kind === resource.kind && entry.key === resource.key,
-	);
-	return declared !== undefined && "icon" in declared && declared.icon === undefined
-		? { ...resource, icon: undefined }
-		: resource;
-}
-
-function placeRetirementRefusal(
-	place: ResourceCurrentState<"place">,
-	{
+	const moves = found.data;
+	const resources = rebindPlaceIds(
 		declarations,
-		rootPlaceId,
-	}: {
-		readonly declarations: ReadonlyArray<Declaration>;
-		readonly rootPlaceId: string | undefined;
-	},
-): string | undefined {
-	if (rootPlaceId === place.placeId) {
-		return rootPlaceRetirementRefusal(place.key, place.placeId);
-	}
-
-	const adopted = declarations.find((desired) => desired.placeId === place.placeId);
-	return adopted === undefined
-		? undefined
-		: `Cannot retire place '${place.key}' (${place.placeId}): it is still adopted by place '${adopted.key}'.`;
-}
-
-function assertPlaceRetirements(
-	declarations: ReadonlyArray<Declaration>,
-	current: ReadonlyArray<ResourceCurrentState>,
-): Result<undefined, RetirementError> {
-	const universe = current.find((resource) => resource.kind === "universe");
-	for (const entry of declarations) {
-		if (entry.kind !== "place" || entry.retired !== true) {
-			continue;
-		}
-
-		const place = current.find(
-			(resource) => resource.kind === "place" && resource.key === entry.key,
-		);
-		if (place?.kind !== "place") {
-			continue;
-		}
-
-		const message = placeRetirementRefusal(place, {
-			declarations,
-			rootPlaceId: universe?.outputs.rootPlaceId,
-		});
-		if (message !== undefined) {
-			return {
-				err: {
-					key: entry.key,
-					kind: "retirementRejected",
-					message,
-				},
-				success: false,
-			};
-		}
-	}
-
-	return { data: undefined, success: true };
-}
-
-function orphanRefusal(orphans: ReadonlyArray<ResourceCurrentState>): Result<never, OrphanError> {
-	return {
-		err: {
-			kind: "orphanRejected",
-			message: `Unresolved orphans: ${orphans
-				.map((entry) => `${entry.kind}:${entry.key}`)
-				.join(
-					", ",
-				)}. Restore each entry with retired: true to retire it, retired: "untrack" to stop managing it without changing Roblox, or movedFrom on its new entry to preserve its Roblox ID.`,
-			orphans: orphans.map(({ key, kind }) => ({ key, kind })),
-		},
-		success: false,
-	};
-}
-
-function validateOrphans(
-	declarations: ReadonlyArray<Declaration>,
-	baseline: Baseline & { readonly orphanPolicy?: OrphanPolicy | undefined },
-): Result<Rebound, OrphanError | RetirementError> {
-	const orphans = baseline.resources.filter((resource) => {
-		return declarations.every(
-			(entry) => entry.kind !== resource.kind || entry.key !== resource.key,
-		);
-	});
-	if (baseline.orphanPolicy !== "retire" && orphans.length > 0) {
-		return orphanRefusal(orphans);
-	}
-
-	const retirement = assertPlaceRetirements(
-		[
-			...declarations,
-			...orphans.map(({ key, kind }) => {
-				return { key, kind, retired: true as const };
-			}),
-		],
-		baseline.resources,
+		prior.resources.map((resource) => rekeyed(resource, moves)),
 	);
-	return retirement.success ? { data: { ...baseline, orphans }, success: true } : retirement;
-}
-
-function assertRetirements(
-	declarations: ReadonlyArray<Declaration>,
-	current: ReadonlyArray<ResourceCurrentState>,
-): Result<undefined, RetirementError> {
-	const universe = current.find((resource) => resource.kind === "universe");
-	if (universe !== undefined && declarations.every((entry) => entry.kind !== "universe")) {
-		return universeKind.assertRetirable(universe.key);
+	if (typeof resources === "string") {
+		return rejected(resources);
 	}
 
-	return assertPlaceRetirements(declarations, current);
+	return validateOrphans(declarations, {
+		...prior,
+		resources: resources.map((resource) => withDeclaredIconRemoval(resource, declarations)),
+		...rebindMetadata(prior, moves),
+	});
 }
 
 function rejected(message: string): { readonly err: RenameError; readonly success: false } {
@@ -270,16 +123,160 @@ function implicitPlaceSource(
 		return { data: undefined, success: true };
 	}
 
+	const placeId = resolvePlaceId(entry);
+	if (placeId === undefined) {
+		return { data: undefined, success: true };
+	}
+
 	const source = current.find((resource) => {
 		return (
 			resource.kind === "place" &&
-			resource.placeId === entry.placeId &&
+			resolvePlaceId(resource, resource) === placeId &&
 			declarations.every(
 				(desired) => desired.kind !== "place" || desired.key !== resource.key,
 			)
 		);
 	});
 	return { data: source, success: true };
+}
+
+/**
+ * The saved resources each declaration takes over under its own Key: the
+ * one its `movedFrom` names, or an untracked saved place with its ID.
+ *
+ * @param declarations - Full config identities.
+ * @param current - Saved resources.
+ * @returns Each moved resource with its new Key, or a rename conflict.
+ */
+function keyMoves(
+	declarations: ReadonlyArray<Declaration>,
+	current: ReadonlyArray<ResourceCurrentState>,
+): Result<ReadonlyMap<ResourceCurrentState, ResourceKey>, RenameError> {
+	const moves = new Map<ResourceCurrentState, ResourceKey>();
+	for (const entry of declarations) {
+		const found =
+			entry.movedFrom === undefined
+				? implicitPlaceSource(entry, { current, declarations })
+				: explicitSource(entry, { current, declarations });
+		if (!found.success) {
+			return found;
+		}
+
+		if (found.data === undefined) {
+			continue;
+		}
+
+		if (moves.has(found.data)) {
+			return rejected(
+				`Previous key '${found.data.key}' is claimed by both '${moves.get(found.data)}' and '${entry.key}'.`,
+			);
+		}
+
+		moves.set(found.data, entry.key);
+	}
+
+	return { data: moves, success: true };
+}
+
+function rekeyed(
+	resource: ResourceCurrentState,
+	moves: ReadonlyMap<ResourceCurrentState, ResourceKey>,
+): ResourceCurrentState {
+	const key = moves.get(resource);
+	return key === undefined ? resource : { ...resource, key };
+}
+
+/**
+ * Give a place or universe whose declaration sets its icon to none the
+ * `icon: undefined` the state file drops. A removed icon then reads back as
+ * a managed removal, not as an unmanaged icon, so the live check reports a
+ * live icon on it.
+ *
+ * @param resource - Saved resource, after Key renames.
+ * @param declarations - Full config identities.
+ * @returns The resource, with `icon: undefined` when its declaration sets none.
+ */
+function withDeclaredIconRemoval(
+	resource: ResourceCurrentState,
+	declarations: ReadonlyArray<Declaration>,
+): ResourceCurrentState {
+	if ((resource.kind !== "place" && resource.kind !== "universe") || "icon" in resource) {
+		return resource;
+	}
+
+	const declared = declarations.find(
+		(entry) => entry.kind === resource.kind && entry.key === resource.key,
+	);
+	return declared !== undefined && "icon" in declared && declared.icon === undefined
+		? { ...resource, icon: undefined }
+		: resource;
+}
+
+function orphanRefusal(orphans: ReadonlyArray<ResourceCurrentState>): Result<never, OrphanError> {
+	const hasUniverse = orphans.some(({ kind }) => kind === "universe");
+	const others = orphans.length - (hasUniverse ? 1 : 0);
+	const remedies = [
+		...(others === 0
+			? []
+			: [
+					`Restore each ${hasUniverse ? "other " : ""}entry with retired: true to retire it, retired: "untrack" to stop managing it without changing Roblox, or movedFrom on its new entry to preserve its Roblox ID.`,
+				]),
+		...(hasUniverse
+			? ['A universe entry takes no retired field: set orphans: "retire" to retire it.']
+			: []),
+	];
+	return {
+		err: {
+			kind: "orphanRejected",
+			message: `Unresolved orphans: ${orphans
+				.map((entry) => `${entry.kind}:${entry.key}`)
+				.join(", ")}. ${remedies.join(" ")}`,
+			orphans: orphans.map(({ key, kind }) => ({ key, kind })),
+		},
+		success: false,
+	};
+}
+
+function validateOrphans(
+	declarations: ReadonlyArray<Declaration>,
+	baseline: Baseline & { readonly orphanPolicy?: OrphanPolicy | undefined },
+): Result<Rebound, OrphanError | RetirementError> {
+	const orphans = baseline.resources.filter((resource) => {
+		return declarations.every(
+			(entry) => entry.kind !== resource.kind || entry.key !== resource.key,
+		);
+	});
+	if (baseline.orphanPolicy !== "retire" && orphans.length > 0) {
+		return orphanRefusal(orphans);
+	}
+
+	const marked = [
+		...declarations,
+		...orphans.map(({ key, kind }) => {
+			return { key, kind, retired: true as const };
+		}),
+	];
+	const universe = assertUniverseRetirement(marked, baseline.resources);
+	const retirement = universe.success
+		? assertPlaceRetirements(marked, baseline.resources)
+		: universe;
+	return retirement.success ? { data: { ...baseline, orphans }, success: true } : retirement;
+}
+
+function assertRetirements(
+	declarations: ReadonlyArray<Declaration>,
+	current: ReadonlyArray<ResourceCurrentState>,
+): Result<undefined, RetirementError> {
+	const universe = current.find((resource) => resource.kind === "universe");
+	if (
+		universe !== undefined &&
+		!isProvisionedUniverse(universe) &&
+		declarations.every((entry) => entry.kind !== "universe")
+	) {
+		return universeKind.assertRetirable(universe.key);
+	}
+
+	return assertPlaceRetirements(declarations, current);
 }
 
 function rebindMetadata(

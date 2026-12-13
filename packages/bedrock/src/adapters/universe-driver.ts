@@ -9,14 +9,13 @@ import {
 import type { AssetsClient } from "@bedrock-rbx/ocale/assets";
 import type { PlacesClient } from "@bedrock-rbx/ocale/places";
 import type {
-	Universe,
 	UniverseOwner,
 	UniversesClient,
 	UpdateUniverseParameters,
 } from "@bedrock-rbx/ocale/universes";
 
 import { changedUniverseFields } from "../core/kinds/universe.ts";
-import type { ResourceLiveState } from "../core/live-state.ts";
+import { savedUniverseId } from "../core/resolve-roblox-id.ts";
 import {
 	type ResourceCurrentState,
 	SOCIAL_LINK_FIELDS,
@@ -24,17 +23,14 @@ import {
 	type UniverseDesiredState,
 	type UniverseOutputs,
 } from "../core/resources.ts";
-import { UNIVERSE_REMOVAL_UNAVAILABLE } from "../core/retirement-refusals.ts";
 import type { ResourceApplyContext, ResourceDriver } from "../ports/resource-driver.ts";
-import { asRobloxAssetId } from "../types/ids.ts";
-import {
-	readLiveIconOutputsAsync,
-	reconcileAssetIconAsync,
-	recordedImageInputs,
-	setAssetIconAsync,
-} from "./asset-icon.ts";
+import { asRobloxAssetId, type RobloxAssetId } from "../types/ids.ts";
+import { reconcileAssetIconAsync, recordedImageInputs, setAssetIconAsync } from "./asset-icon.ts";
 import { applyRequestOptions } from "./create-request-options.ts";
 import { experienceIconOutputs, liveIconReader } from "./live-icon-outputs.ts";
+import { universeCreator } from "./universe-create.ts";
+import { readUniverseAsync, universeOwnerReader } from "./universe-live-reads.ts";
+import { retireUniverseAsync } from "./universe-retire.ts";
 
 /**
  * Dependencies of `createUniverseDriver`. The driver reconciles the
@@ -72,11 +68,15 @@ interface ResolvedUniverse {
 	readonly rootPlaceId: string;
 }
 
+const NO_UNIVERSE_ID =
+	"The universe names no universeId and State tracks none, so Deploy must provision it before its settings can be applied.";
+
 interface ReconcileInputs {
 	readonly context: ResourceApplyContext | undefined;
 	readonly current: ResourceCurrentState<"universe"> | undefined;
 	readonly deps: UniverseDriverDeps;
 	readonly desired: UniverseDesiredState;
+	readonly universeId: RobloxAssetId;
 }
 
 interface IconReconcileInputs extends ReconcileInputs {
@@ -86,9 +86,9 @@ interface IconReconcileInputs extends ReconcileInputs {
 
 /**
  * Wraps {@link UniversesClient} as a `ResourceDriver<"universe">`. `create`
- * and `update` both delegate to a shared reconcile helper because Open
- * Cloud cannot mint universes; the user supplies an existing `universeId`
- * and bedrock adopts the universe on first apply.
+ * and `update` both delegate to a shared reconcile helper: the universe
+ * already exists when they run, either named by `universeId` and adopted on
+ * first apply, or made by `createUniverse` in the stage before Diff.
  *
  * A `NotFound` error (HTTP 404) from `UniversesClient.update` is repackaged
  * as an adoption-error `ApiError` whose message names the config key and
@@ -108,6 +108,18 @@ interface IconReconcileInputs extends ReconcileInputs {
  * `read` (since unreleased) gets the readable universe settings in Live state
  * shape. A missing universe returns `Ok(undefined)`; other read failures are
  * retained. Unclassified visibility is unreadable and stays absent.
+ *
+ * `readOwner` (since unreleased) gets the group or user that owns the live
+ * universe, for the ownership check a declared `groupId` asks for.
+ *
+ * `retire` (since unreleased) hides a universe bedrock provisioned: it sets
+ * the universe private, removes the experience icon, which needs the assets
+ * client, and renames the root place `[Retired] <Key>`. Open Cloud cannot
+ * delete a universe, so it stays live. An adopted universe is refused.
+ *
+ * `createUniverse` (since unreleased) creates a universe from a template.
+ * `probeCreate` (since unreleased) sends a universe create with no
+ * template, which Roblox rejects without creating a universe.
  *
  * @since 0.1.0
  *
@@ -188,18 +200,19 @@ interface IconReconcileInputs extends ReconcileInputs {
 export function createUniverseDriver(deps: UniverseDriverDeps): ResourceDriver<"universe"> {
 	return {
 		async create(desired, context) {
-			return reconcileUniverseAsync({ context, current: undefined, deps, desired });
+			return reconcileKnownUniverseAsync({ context, current: undefined, deps, desired });
 		},
-		async read(universeId) {
-			return readUniverseAsync(deps, universeId);
+		...universeCreator(deps.universes),
+		async read(universeId, context) {
+			return readUniverseAsync(
+				{ ...deps, options: applyRequestOptions(context) },
+				universeId,
+			);
 		},
 		...liveIconReader<"universe">(deps.icon?.assets),
-		// eslint-disable-next-line ts/require-await -- required async driver contract; this kind refuses retirement without I/O.
-		async retire() {
-			return {
-				err: new OpenCloudError(UNIVERSE_REMOVAL_UNAVAILABLE),
-				success: false,
-			};
+		...universeOwnerReader(deps.universes),
+		async retire(current, context) {
+			return retireUniverseAsync(deps, { current, options: applyRequestOptions(context) });
 		},
 		// eslint-disable-next-line better-max-params/better-max-params -- signature is fixed by the ResourceDriver.setVisibility port contract (universeId, visibility, context).
 		async setVisibility(universeId, visibility, context) {
@@ -210,29 +223,37 @@ export function createUniverseDriver(deps: UniverseDriverDeps): ResourceDriver<"
 		},
 		// eslint-disable-next-line better-max-params/better-max-params -- signature is fixed by the ResourceDriver.update port contract (current, desired, context).
 		async update(current, desired, context) {
-			return reconcileUniverseAsync({ context, current, deps, desired });
+			return reconcileKnownUniverseAsync({ context, current, deps, desired });
 		},
 	};
 }
 
 function toCurrentState(
-	desired: UniverseDesiredState,
+	{ current, desired }: Pick<ReconcileInputs, "current" | "desired">,
 	{ icon, rootPlaceId }: { icon: ExperienceIconOutputs; rootPlaceId: string },
 ): ResourceCurrentState<"universe"> {
+	// A provisioned universe keeps its ID in Outputs only, including after
+	// the config has named it, so State still shows it as provisioned.
+	const provisionedId = current?.outputs.universeId;
+	const { universeId, ...fields } = desired;
 	return {
-		...desired,
-		outputs: { ...icon, rootPlaceId: asRobloxAssetId(rootPlaceId) },
+		...(provisionedId === undefined ? desired : fields),
+		outputs: {
+			...icon,
+			rootPlaceId: asRobloxAssetId(rootPlaceId),
+			...(provisionedId === undefined ? {} : { universeId: provisionedId }),
+		},
 	};
 }
 
 function buildParameters(
-	desired: UniverseDesiredState,
+	{ desired, universeId }: Pick<ReconcileInputs, "desired" | "universeId">,
 	fields: ReadonlySet<string>,
 ): UpdateUniverseParameters {
 	// Assigned into a fresh local rather than folded with a spread: the rule
 	// against spreading a reduce accumulator applies, and mutating a value that
 	// never escapes this function keeps the declared parameter type exact.
-	const parameters: UpdateUniverseParameters = { universeId: desired.universeId };
+	const parameters: UpdateUniverseParameters = { universeId };
 	for (const flag of UNIVERSE_MANAGED_FLAGS) {
 		if (fields.has(flag)) {
 			Object.assign(parameters, { [flag]: desired[flag] });
@@ -252,10 +273,13 @@ function buildParameters(
 	return parameters;
 }
 
-function wrapUpdateError(err: OpenCloudError, desired: UniverseDesiredState): OpenCloudError {
+function wrapUpdateError(
+	err: OpenCloudError,
+	{ desired, universeId }: Pick<ReconcileInputs, "desired" | "universeId">,
+): OpenCloudError {
 	if (err instanceof ApiError && err.statusCode === 404) {
 		return new ApiError(
-			`Universe ${desired.universeId} (key '${desired.key}') was not found; adoption failed`,
+			`Universe ${universeId} (key '${desired.key}') was not found; adoption failed`,
 			{ ...requestContextOf(err), cause: err, statusCode: 404 },
 		);
 	}
@@ -277,25 +301,25 @@ async function resolveUniverseAsync(
 		desired,
 		fields,
 		options,
-	}: {
-		desired: UniverseDesiredState;
+		universeId,
+	}: Pick<ReconcileInputs, "desired" | "universeId"> & {
 		fields: ReadonlySet<string>;
 		options: RequestOptions | undefined;
 	},
 ): Promise<Result<ResolvedUniverse, OpenCloudError>> {
 	const result = await (hasUniverseLevelUpdate(fields)
-		? dependencies.universes.update(buildParameters(desired, fields), options)
-		: dependencies.universes.get({ universeId: desired.universeId }, options));
+		? dependencies.universes.update(buildParameters({ desired, universeId }, fields), options)
+		: dependencies.universes.get({ universeId }, options));
 
 	if (!result.success) {
-		return { err: wrapUpdateError(result.err, desired), success: false };
+		return { err: wrapUpdateError(result.err, { desired, universeId }), success: false };
 	}
 
 	const { rootPlaceId } = result.data;
 	if (rootPlaceId === undefined) {
 		return {
 			err: new UnexpectedResponseError(
-				`Malformed universe response for ${desired.universeId}: rootPlaceId missing`,
+				`Malformed universe response for ${universeId}: rootPlaceId missing`,
 				{ statusCode: 200 },
 			),
 			success: false,
@@ -312,7 +336,7 @@ function recordedIconOutputs(
 		return {};
 	}
 
-	const { rootPlaceId, ...icon } = current.outputs;
+	const { rootPlaceId, universeId, ...icon } = current.outputs;
 	return icon;
 }
 
@@ -347,36 +371,36 @@ async function reconcileIconAsync(
 }
 
 async function reconcileFieldsAsync(
-	{ context, current, deps, desired }: ReconcileInputs,
+	{ context, current, deps, desired, universeId }: ReconcileInputs,
 	fields: ReadonlySet<string>,
 ): Promise<Result<ResourceCurrentState<"universe">, OpenCloudError>> {
 	const options = applyRequestOptions(context);
-	const universeResult = await resolveUniverseAsync(deps, { desired, fields, options });
-	if (!universeResult.success) {
-		return universeResult;
+	const resolved = await resolveUniverseAsync(deps, { desired, fields, options, universeId });
+	if (!resolved.success) {
+		return resolved;
 	}
 
-	const { rootPlaceId } = universeResult.data;
+	const { rootPlaceId } = resolved.data;
 	const displayName = fields.has("displayName") ? desired.displayName : undefined;
-	if (displayName !== undefined) {
-		const result = await deps.places.update(
-			{ displayName, placeId: rootPlaceId, universeId: desired.universeId },
-			options,
-		);
-		if (!result.success) {
-			return { err: result.err, success: false };
-		}
+	const renamed = await (displayName === undefined
+		? { data: undefined, success: true as const }
+		: deps.places.update({ displayName, placeId: rootPlaceId, universeId }, options));
+	if (!renamed.success) {
+		return { err: renamed.err, success: false };
 	}
 
 	const icon = await reconcileIconAsync(
-		{ context, current, deps, desired, fields, options },
-		universeResult.data,
+		{ context, current, deps, desired, fields, options, universeId },
+		resolved.data,
 	);
 	if (!icon.success) {
 		return icon;
 	}
 
-	return { data: toCurrentState(desired, { icon: icon.data, rootPlaceId }), success: true };
+	return {
+		data: toCurrentState({ current, desired }, { icon: icon.data, rootPlaceId }),
+		success: true,
+	};
 }
 
 async function reconcileUniverseAsync(
@@ -386,7 +410,7 @@ async function reconcileUniverseAsync(
 	const visibility = fields.has("visibility") ? inputs.desired.visibility : undefined;
 	if (visibility === "private") {
 		const result = await inputs.deps.universes.deactivate(
-			{ universeId: inputs.desired.universeId },
+			{ universeId: inputs.universeId },
 			applyRequestOptions(inputs.context),
 		);
 		if (!result.success) {
@@ -401,7 +425,7 @@ async function reconcileUniverseAsync(
 
 	if (visibility === "public") {
 		const activated = await inputs.deps.universes.activate(
-			{ universeId: inputs.desired.universeId },
+			{ universeId: inputs.universeId },
 			applyRequestOptions(inputs.context),
 		);
 		if (!activated.success) {
@@ -412,40 +436,22 @@ async function reconcileUniverseAsync(
 	return result;
 }
 
-function universeLiveState(
-	universe: Universe,
-	icon: Pick<ResourceLiveState<"universe">["outputs"], "iconAssetIds">,
-): ResourceLiveState<"universe"> {
-	return {
-		...(universe.visibility === "unspecified" ? {} : { visibility: universe.visibility }),
-		consoleEnabled: universe.consoleEnabled,
-		desktopEnabled: universe.desktopEnabled,
-		displayName: universe.displayName,
-		kind: "universe",
-		mobileEnabled: universe.mobileEnabled,
-		outputs:
-			universe.rootPlaceId === undefined
-				? {}
-				: { ...icon, rootPlaceId: asRobloxAssetId(universe.rootPlaceId) },
-		privateServerPriceRobux: universe.privateServerPriceRobux,
-		tabletEnabled: universe.tabletEnabled,
-		voiceChatEnabled: universe.voiceChatEnabled,
-		vrEnabled: universe.vrEnabled,
-		...Object.fromEntries(SOCIAL_LINK_FIELDS.map((field) => [field, universe[field]])),
-	};
-}
-
-async function readUniverseAsync(
-	deps: UniverseDriverDeps,
-	universeId: string,
-): Promise<Result<ResourceLiveState<"universe"> | undefined, OpenCloudError>> {
-	const result = await deps.universes.get({ universeId });
-	if (!result.success) {
-		return result.err instanceof ApiError && result.err.statusCode === 404
-			? { data: undefined, success: true }
-			: result;
+/**
+ * Reconcile the universe the config names, else the one State tracks. A
+ * universe with neither is not provisioned yet, so it fails without a send.
+ *
+ * @param inputs - The run context, State, and Desired state.
+ * @returns The reconciled State, or the failure.
+ */
+async function reconcileKnownUniverseAsync(
+	inputs: Pick<ReconcileInputs, "context" | "current" | "deps" | "desired">,
+): Promise<Result<ResourceCurrentState<"universe">, OpenCloudError>> {
+	const { current, desired } = inputs;
+	const universeId =
+		desired.universeId ?? (current === undefined ? undefined : savedUniverseId(current));
+	if (universeId === undefined) {
+		return { err: new OpenCloudError(NO_UNIVERSE_ID), success: false };
 	}
 
-	const icon = await readLiveIconOutputsAsync(deps.icon?.assets, result.data.rootPlaceId);
-	return { data: universeLiveState(result.data, icon), success: true };
+	return reconcileUniverseAsync({ ...inputs, universeId });
 }

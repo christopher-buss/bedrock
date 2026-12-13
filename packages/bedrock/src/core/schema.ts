@@ -3,7 +3,7 @@ import type { Result } from "@bedrock-rbx/ocale";
 import type { SocialLink } from "@bedrock-rbx/ocale/universes";
 
 import { ArkErrors, type, type Type } from "arktype";
-import type { Except, SetRequired } from "type-fest";
+import type { Except } from "type-fest";
 
 import { RESOURCE_KEY_PATTERN_SOURCE } from "../types/ids.ts";
 import type { ConfigError, ConfigValidationIssue } from "./config-error.ts";
@@ -16,6 +16,7 @@ import type { StateBackendSchema } from "./plugin.ts";
 import { UNIVERSE_REMOVAL_UNAVAILABLE } from "./retirement-refusals.ts";
 import { collectManagedPricingIssues } from "./validate-managed-pricing.ts";
 import { collectRetiredOverlayIssues } from "./validate-retired-overlays.ts";
+import { collectStartPlaceIssues } from "./validate-start-place.ts";
 import { collectUniverseIdIssues } from "./validate-universe-xor.ts";
 
 /**
@@ -330,7 +331,8 @@ export type DeveloperProductEntry = DeveloperProductEntryFields & ManagedPricing
  *
  * Every field is optional: an entry that omits `filePath` declares a
  * config-only place whose metadata bedrock manages without publishing any
- * file.
+ * file. An Environment whose overlay names no `placeId` provisions the
+ * place: the next deploy creates it from a template place.
  *
  * @since 0.1.0
  */
@@ -379,6 +381,17 @@ export interface PlaceEntry {
 	redacted?: boolean | RedactedPlaceOverride;
 	/** Maximum players per server; positive integer. */
 	serverSize?: number;
+	/**
+	 * Roblox ID of the place a provisioned place is copied from. The API key
+	 * owner must own it, or it must be public. Defaults to Roblox's public
+	 * Baseplate (`95206881`). Read only when bedrock creates the place;
+	 * changing it later has no effect. On the `startPlace` of a provisioned
+	 * universe it is the universe's template, and Roblox rejects a place the
+	 * key owner owns there: use `filePath` to publish your own content.
+	 *
+	 * @since unreleased
+	 */
+	templatePlaceId?: string;
 }
 
 /**
@@ -389,9 +402,9 @@ export interface PlaceEntry {
  * and the optional metadata fields fall through from the root unless
  * overridden per-environment.
  *
- * `placeId` is user-supplied because Open Cloud cannot mint places; the
- * place must already exist in Roblox before Bedrock can publish versions
- * to it.
+ * A `placeId` adopts an existing Roblox place. Without one the place is
+ * provisioned: bedrock creates it from `templatePlaceId` and records the
+ * new ID in State.
  *
  * @since 0.1.0
  */
@@ -418,8 +431,11 @@ export interface ResolvedPlaceEntry {
 	 * @since 0.4.0
 	 */
 	movedFrom?: string;
-	/** Existing Roblox place ID. */
-	placeId: string;
+	/**
+	 * Existing Roblox place ID, or `undefined` for a place bedrock
+	 * provisions.
+	 */
+	placeId?: string | undefined;
 	/**
 	 * Resolved redaction setting after merging the per-environment overlay
 	 * onto the root entry. See {@link PlaceEntry.redacted} for the
@@ -428,22 +444,27 @@ export interface ResolvedPlaceEntry {
 	redacted?: boolean | RedactedPlaceOverride | undefined;
 	/** Maximum players per server; positive integer. */
 	serverSize?: number | undefined;
+	/**
+	 * Template place a provisioned place is copied from. See
+	 * {@link PlaceEntry.templatePlaceId}.
+	 * @since unreleased
+	 */
+	templatePlaceId?: string | undefined;
 }
 
 /**
  * Body of the singleton `universe` block. Bedrock synthesizes the
  * `ResourceKey` (`"main"`) in `flattenConfig`, so user config supplies
- * only the existing `universeId` plus any managed fields they want
- * bedrock to own. Fields omitted here remain unmanaged (the diff treats
- * them as non-drift and the driver omits them from the `updateMask`).
+ * the universe's identity plus any managed fields they want bedrock to
+ * own. Fields omitted here remain unmanaged (the diff treats them as
+ * non-drift and the driver omits them from the `updateMask`).
  *
- * `universeId` is user-supplied because Open Cloud cannot mint universes;
- * the universe must already exist in Roblox before bedrock can reconcile
- * its configuration. Declare `universeId` either here at the root (which
- * applies to every environment) or under each `environments[name].universe`
- * overlay, but never both: the schema rejects a config that sets it in
- * both places, and rejects a `universe` block without a resolvable
- * `universeId`.
+ * A universe that names its `universeId` is adopted. Declare `universeId`
+ * either here at the root (which applies to every environment) or under
+ * each `environments[name].universe` overlay, but never both: the schema
+ * rejects a config that sets it in both places. An environment whose
+ * universe names no `universeId` provisions a new one on its next Deploy,
+ * and must name the place entry that takes its root place in `startPlace`.
  *
  * @since 0.1.0
  */
@@ -472,6 +493,15 @@ export interface UniverseEntry {
 	 * `none` to clear it, or set a `SocialLink` to update it.
 	 */
 	facebookSocialLink?: SocialLinkOrNone;
+	/**
+	 * Roblox group ID that must own the universe. Each Deploy reads the live
+	 * owner and fails before any Operation when the universe belongs to
+	 * another group or to a user. Bedrock never writes it to Roblox, so it is
+	 * not a managed field. Omit to skip the ownership check.
+	 *
+	 * @since unreleased
+	 */
+	groupId?: string;
 	/**
 	 * Guilded social link; omit to leave the server value untouched, write
 	 * `none` to clear it, or set a `SocialLink` to update it.
@@ -502,6 +532,18 @@ export interface UniverseEntry {
 	 */
 	robloxGroupSocialLink?: SocialLinkOrNone;
 	/**
+	 * Key of the place entry that takes the root place of a universe bedrock
+	 * provisions. Required when the universe names no `universeId`; the
+	 * entry must exist in every environment that provisions the universe
+	 * and cannot declare its own `placeId` there. The universe is created
+	 * from that entry's `templatePlaceId`, or Roblox's Baseplate when it
+	 * sets none; Roblox rejects a template the API key owner owns. Only read
+	 * when the universe is created, so it is not a managed field.
+	 *
+	 * @since unreleased
+	 */
+	startPlace?: string;
+	/**
 	 * Whether tablet players can join; omit to leave unmanaged.
 	 */
 	tabletEnabled?: boolean;
@@ -516,10 +558,10 @@ export interface UniverseEntry {
 	 */
 	twitterSocialLink?: SocialLinkOrNone;
 	/**
-	 * Existing Roblox universe ID. Optional in this entry shape because
-	 * authors may declare it here (root-authoritative, single universe) or
-	 * on each `environments[name].universe` overlay (per-environment
-	 * universes), but never both.
+	 * Existing Roblox universe ID to adopt. Authors may declare it here
+	 * (root-authoritative, single universe) or on each
+	 * `environments[name].universe` overlay (per-environment universes), but
+	 * never both. Omit it to have bedrock provision the universe.
 	 */
 	universeId?: string;
 	/** Public/private classification; omit to leave visibility unmanaged. */
@@ -639,8 +681,9 @@ export type ResourceEntry<T> = (RetiredEntry & { [Field in keyof T]?: never }) |
  * derive their field shapes from the matching root entry types so adding
  * a field to a base entry surfaces on the overlay automatically.
  *
- * `placeId` stays required when the matching `places` overlay is present
- * because each environment targets its own Roblox place. `universeId` is
+ * `placeId` on a `places` overlay adopts that environment's own Roblox
+ * place; an overlay without it, or no overlay, provisions the place in
+ * that environment. `universeId` is
  * optional on the `universe` overlay because authors may declare it
  * either at the root (root-authoritative) or per environment, but never
  * both: the schema enforces this XOR at validation time, attributing the
@@ -701,13 +744,13 @@ export interface EnvironmentEntry {
 	 */
 	paymentSource?: "user" | undefined;
 	/**
-	 * Per-environment places overlay. `placeId` is required on every
-	 * declared entry; `filePath` is optional and falls through to the
-	 * matching root `places` entry when omitted.
+	 * Per-environment places overlay. `placeId` adopts an existing place;
+	 * omit it to provision the place in this environment. Other fields
+	 * fall through to the matching root `places` entry when omitted.
 	 */
 	places?: Record<
 		string,
-		ResourceEntry<Overlay<Except<PlaceEntry, "movedFrom"> & { placeId: string }, "placeId">>
+		ResourceEntry<Partial<Except<PlaceEntry, "movedFrom"> & { placeId: string }>>
 	>;
 	/**
 	 * Per-environment developer-product overlay. Every field is optional;
@@ -746,22 +789,19 @@ export interface EnvironmentEntry {
 	state?: StateConfig;
 	/**
 	 * Per-environment universe overlay. Every field is optional, including
-	 * `universeId`: the schema-level XOR rule requires `universeId` here if
-	 * and only if the root `universe` block does not declare one. Other
-	 * fields fall through to the root `universe` block when omitted.
+	 * `universeId`: the schema-level XOR rule forbids `universeId` here when
+	 * the root `universe` block declares one. Other fields fall through to
+	 * the root `universe` block when omitted.
 	 */
 	universe?: Partial<UniverseEntry>;
 }
 
 /**
  * Body of the singleton `universe` block after `selectEnvironment` has
- * merged a per-environment overlay onto the root. Identical to
- * {@link UniverseEntry} except `universeId` is required: the schema-level
- * XOR rule ensures every projected universe carries a resolved
- * `universeId`. Resource drivers consume this shape rather than
- * `UniverseEntry` so the post-merge invariant is visible in the type
- * system. A field the config set to `none` carries `undefined`
- * here, which the driver sends as a clear.
+ * merged a per-environment overlay onto the root. `universeId` is present
+ * for an adopted universe and absent for one bedrock provisions. A field
+ * the config set to `none` carries `undefined` here, which the driver sends
+ * as a clear.
  *
  * @since 0.1.0
  */
@@ -769,10 +809,10 @@ export interface ResolvedUniverseEntry extends ResolveNone<
 	Pick<UniverseEntry, Exclude<keyof UniverseEntry, "universeId">>
 > {
 	/**
-	 * Existing Roblox universe ID, resolved from the root or per-environment
-	 * overlay.
+	 * Roblox universe ID, resolved from the root or per-environment overlay.
+	 * Absent when bedrock provisions the universe.
 	 */
-	universeId: string;
+	universeId?: string | undefined;
 }
 
 /**
@@ -931,15 +971,16 @@ export type UniverseOverlayWithoutId = Partial<WithoutKey<UniverseEntry, "univer
 };
 
 /**
- * Per-environment universe overlay shape that requires `universeId`.
- * Used by {@link ConfigEnvironmentUniverseId}: when the root universe
- * block does not declare `universeId`, every env that declares a
- * `universe` overlay must supply one of its own.
+ * Per-environment universe overlay shape that may carry its own
+ * `universeId`. Used by {@link ConfigEnvironmentUniverseId}: when the root
+ * universe block does not declare `universeId`, an env overlay with one
+ * adopts that universe, and an env overlay without one provisions a new
+ * universe.
  *
  * @since 0.1.0
  */
 export type UniverseOverlayWithId = Partial<WithoutKey<UniverseEntry, "universeId">> & {
-	universeId: string;
+	universeId?: string;
 };
 
 /**
@@ -973,20 +1014,21 @@ export type ConfigRootUniverseId = ConfigBase & {
 
 /**
  * Variant of `Config` where the root `universe` block omits
- * `universeId`. Every env that declares a `universe` overlay must
- * supply its own `universeId`; envs that omit the overlay deploy no
- * universe at all. The root may still carry shared fields (device
- * flags, social links, display name, icon) which `selectEnvironment`
- * merges onto each env's overlay at resolution time.
+ * `universeId`. An env whose merged universe has a `universeId` adopts
+ * it; one without provisions a new universe; an env with neither a root
+ * nor an overlay `universe` block deploys no universe at all. The root may
+ * still carry shared fields (device flags, social links, display name,
+ * icon) which `selectEnvironment` merges onto each env's overlay at
+ * resolution time.
  *
  * @since 0.1.0
  */
 export type ConfigEnvironmentUniverseId = ConfigBase & {
 	/**
 	 * Per-environment overrides keyed by environment name. Required and
-	 * non-empty; environment names match `[A-Za-z0-9_-]{1,64}`. Every
-	 * env that declares a `universe` overlay must include `universeId`
-	 * because the root universe block does not provide one.
+	 * non-empty; environment names match `[A-Za-z0-9_-]{1,64}`. An env
+	 * `universe` overlay may name its own `universeId` because the root
+	 * universe block does not provide one.
 	 */
 	environments: Record<
 		string,
@@ -1046,10 +1088,9 @@ export type Config = ConfigEnvironmentUniverseId | ConfigRootUniverseId;
 /**
  * Project config after `selectEnvironment` has merged a single
  * environment's overlays onto the root. The shape mirrors `Config`
- * except `places` carries `ResolvedPlaceEntry` (`placeId` present, with
- * `filePath` present only for a file-backed place), since the resolver
- * fails before this point if an entry is missing its
- * environment-supplied `placeId`. Downstream consumers
+ * except `places` carries `ResolvedPlaceEntry` (`placeId` present for an
+ * adopted place and absent for a provisioned one, with `filePath` present
+ * only for a file-backed place). Downstream consumers
  * (`flattenConfig`, `buildDefaultRegistry`, the deploy pipeline) accept
  * this shape rather than `Config` so the post-merge invariant is visible
  * in the type system.
@@ -1097,16 +1138,15 @@ export interface ResolvedConfig extends Pick<
 	passes?: Record<string, ResourceEntry<ResolvedGamePassEntry>>;
 	/**
 	 * Keyed-map collection of resolved place entries; `placeId` is present
-	 * on every entry, `filePath` only on the file-backed ones.
+	 * on the adopted ones, `filePath` only on the file-backed ones.
 	 */
 	places?: Record<string, ResourceEntry<ResolvedPlaceEntry>>;
 	/** Keyed-map collection of resolved developer-product entries. */
 	products?: Record<string, ResourceEntry<ResolvedDeveloperProductEntry>>;
 	/**
 	 * Singleton universe block after `selectEnvironment` has resolved the
-	 * XOR between root and per-environment `universeId`. The schema narrow
-	 * rejects any config that would leave `universeId` unresolved, so the
-	 * post-merge invariant promotes `universeId` from optional to required.
+	 * XOR between root and per-environment `universeId`. `universeId` is
+	 * absent when bedrock provisions the universe.
 	 */
 	universe?: ResolvedUniverseEntry;
 }
@@ -1236,18 +1276,6 @@ interface ImportFields {
 	 */
 	importId?: string;
 }
-
-/**
- * Overlay shape used by per-environment entries: every field of `T`
- * becomes optional, except `RequiredKey`, which stays required so the
- * overlay still re-asserts the identity-bearing field of its target
- * resource.
- *
- * @template T - Base entry type whose field shapes the overlay derives from.
- * @template RequiredKey - Identity-bearing key on `T` that the overlay must
- * still declare (for example `"placeId"` or `"universeId"`).
- */
-type Overlay<T, RequiredKey extends keyof T> = SetRequired<Partial<T>, RequiredKey>;
 
 /**
  * Fields shared by every {@link Config} variant. The discriminated
@@ -1614,6 +1642,7 @@ const placeEntry = type({
 	"movedFrom?": type("string").matching(new RegExp(RESOURCE_KEY_PATTERN_SOURCE)),
 	[REDACTED_KEY]: placeRedacted,
 	"serverSize?": POSITIVE_INTEGER,
+	"templatePlaceId?": ROBLOX_ID_DIGITS,
 }).onUndeclaredKey("reject");
 
 const placesCollection = type({
@@ -1637,12 +1666,14 @@ const universeEntry = type({
 	"discordSocialLink?": socialLinkOrNone,
 	"displayName?": TEXT_NOT_NONE,
 	"facebookSocialLink?": socialLinkOrNone,
+	"groupId?": ROBLOX_ID_DIGITS,
 	"guildedSocialLink?": socialLinkOrNone,
 	"icon?": iconMap.or(type.unit(none)),
 	"mobileEnabled?": "boolean",
 	"privateServerPriceRobux?": ROBUX_PRICE_OR_NONE,
 	"retired?": universeRetired,
 	"robloxGroupSocialLink?": socialLinkOrNone,
+	"startPlace?": type("string").matching(new RegExp(RESOURCE_KEY_PATTERN_SOURCE)),
 	"tabletEnabled?": "boolean",
 	"twitchSocialLink?": socialLinkOrNone,
 	"twitterSocialLink?": socialLinkOrNone,
@@ -1815,10 +1846,9 @@ const codegenConfig: Type<CodegenConfig> = type({
 	"typeDeclarations?": OPTIONAL_BOOLEAN,
 }).onUndeclaredKey("reject");
 
-// Overlay schemas mirror the base entry schemas but with every field
-// optional, except the identity-bearing key (`placeId`, `universeId`)
-// which stays required. Game passes have no user-supplied identity, so
-// the overlay is fully partial.
+// Overlay schemas mirror the base entry schemas with every field optional.
+// A places overlay without `placeId` provisions the place; the universe
+// identity rule is checked separately.
 const gamePassOverlay = type({
 	"description?": TEXT_NOT_NONE,
 	"icon?": iconMap,
@@ -1869,9 +1899,10 @@ const placeOverlay = type({
 	"description?": TEXT_NOT_NONE,
 	"displayName?": TEXT_NOT_NONE,
 	"filePath?": "string",
-	"placeId": ROBLOX_ID_DIGITS,
+	"placeId?": ROBLOX_ID_DIGITS,
 	[REDACTED_KEY]: placeRedacted,
 	"serverSize?": POSITIVE_INTEGER,
+	"templatePlaceId?": ROBLOX_ID_DIGITS,
 }).onUndeclaredKey("reject");
 
 const placesOverlayCollection = type({
@@ -2102,6 +2133,7 @@ function buildRootSchema(registry: PluginRegistry): Type<object> {
 			attributeIssues(ctx, collectUniverseIdIssues(value));
 			attributeIssues(ctx, collectManagedPricingIssues(value));
 			attributeIssues(ctx, collectRetiredOverlayIssues(value));
+			attributeIssues(ctx, collectStartPlaceIssues(value));
 
 			// As in the `state` block above: rejecting is what fails the
 			// value, so this narrow reports no verdict of its own.

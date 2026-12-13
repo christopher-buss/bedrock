@@ -1,4 +1,4 @@
-import { PermissionError } from "@bedrock-rbx/ocale";
+import { type OpenCloudError, PermissionError } from "@bedrock-rbx/ocale";
 
 import { safeStringify } from "../core/error-chain.ts";
 import type { DeployError } from "../shell/deploy.ts";
@@ -15,7 +15,15 @@ export type PreflightFailure =
 	| ConfigFailure
 	| Extract<
 			DeployError,
-			{ kind: "liveCheckFailed" | "outOfBandEdits" | "unconfirmedPaidCreates" }
+			{
+				kind:
+					| "createKeyRejected"
+					| "liveCheckFailed"
+					| "outOfBandEdits"
+					| "unconfirmedPaidCreates"
+					| "universeOwnerMismatch"
+					| "universeProvisionFailed";
+			}
 	  >;
 
 /**
@@ -26,9 +34,12 @@ export type PreflightFailure =
 export function isPreflightFailure(err: DeployError): err is PreflightFailure {
 	return (
 		isConfigFailure(err) ||
+		err.kind === "createKeyRejected" ||
 		err.kind === "liveCheckFailed" ||
 		err.kind === "outOfBandEdits" ||
-		err.kind === "unconfirmedPaidCreates"
+		err.kind === "unconfirmedPaidCreates" ||
+		err.kind === "universeOwnerMismatch" ||
+		err.kind === "universeProvisionFailed"
 	);
 }
 
@@ -38,10 +49,16 @@ export function isPreflightFailure(err: DeployError): err is PreflightFailure {
  * @returns A diagnostic line.
  */
 export function preflightErrorMessage(err: PreflightFailure): string {
+	if (err.kind === "createKeyRejected") {
+		return `${keyRefusal(err.resourceKind)}; refusing before any operation: ${permissionDetail(err.cause)}`;
+	}
+
 	if (err.kind === "liveCheckFailed") {
-		const { cause } = err;
-		const detail = cause instanceof PermissionError ? permissionDetail(cause) : cause.message;
-		return `live check failed for ${err.resourceKind}: ${detail}`;
+		return `live check failed for ${err.resourceKind}: ${causeDetail(err.cause)}`;
+	}
+
+	if (err.kind === "universeProvisionFailed") {
+		return `universe create failed; refusing before any operation: ${causeDetail(err.cause)}`;
 	}
 
 	if (err.kind === "outOfBandEdits") {
@@ -60,5 +77,20 @@ export function preflightErrorMessage(err: PreflightFailure): string {
 		return `deploy refused: ${unconfirmedCreatesDetail(err.creates)}`;
 	}
 
+	if (err.kind === "universeOwnerMismatch") {
+		const { declaredGroupId, liveOwner, universeId } = err;
+		return `universe ${universeId} is owned by ${liveOwner.kind} ${liveOwner.id}, but config declares groupId ${declaredGroupId}; refusing before any operation`;
+	}
+
 	return configErrorMessage(err);
+}
+
+function keyRefusal(resourceKind: "place" | "universe"): string {
+	return resourceKind === "place"
+		? "the API key cannot create places"
+		: "the API key cannot create universes: its universe:write grant must cover all experiences, not chosen ones";
+}
+
+function causeDetail(cause: OpenCloudError): string {
+	return cause instanceof PermissionError ? permissionDetail(cause) : cause.message;
 }

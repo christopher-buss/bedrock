@@ -302,9 +302,7 @@ describe(previewDiffAsync, () => {
 		});
 	});
 
-	it("should surface incompletePlaceEntry when a place is missing placeId", async ({
-		expect,
-	}) => {
+	it("should preview a create for a place entry without placeId", async ({ expect }) => {
 		expect.assertions(1);
 
 		const config: Config = {
@@ -322,14 +320,9 @@ describe(previewDiffAsync, () => {
 			statePort: port,
 		});
 
-		assert(!result.success);
+		assert(result.success);
 
-		expect(result.err).toMatchObject({
-			key: "start-place",
-			environment: "production",
-			kind: "incompletePlaceEntry",
-			missingField: "placeId",
-		});
+		expect(result.data.ops).toMatchObject([{ key: "start-place", type: "create" }]);
 	});
 
 	it("should surface stateNotConfigured when no statePort is provided and config has no state", async ({

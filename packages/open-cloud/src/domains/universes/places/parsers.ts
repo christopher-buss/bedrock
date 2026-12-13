@@ -1,10 +1,13 @@
 import type { HttpResponse } from "../../../client/types.ts";
-import { UnexpectedResponseError } from "../../../errors/unexpected-response.ts";
+import type { UnexpectedResponseError } from "../../../errors/unexpected-response.ts";
 import { isRecord } from "../../../internal/utils/is-record.ts";
-import { toJsonDetails } from "../../../internal/utils/to-json-details.ts";
 import type { Result } from "../../../types.ts";
-import type { PlaceVersion } from "./types.ts";
-import type { PlaceVersionWire } from "./wire.ts";
+import { decodeBody, malformed } from "../decode-body.ts";
+import type { CreatedPlace, PlaceVersion } from "./types.ts";
+import type { CreatedPlaceWire, PlaceVersionWire } from "./wire.ts";
+
+const PUBLISH_MALFORMED = "Malformed publish response";
+const CREATE_PLACE_MALFORMED = "Malformed create place response";
 
 /**
  * Parses a successful publish-version response into the public
@@ -22,19 +25,13 @@ export function parsePublishResponse({
 	body,
 	status: statusCode,
 }: HttpResponse): Result<PlaceVersion, UnexpectedResponseError> {
-	const decodeResult = decodeBody(body, statusCode);
+	const decodeResult = decodeBody({ body, message: PUBLISH_MALFORMED, statusCode });
 	if (!decodeResult.success) {
 		return decodeResult;
 	}
 
 	if (!isPlaceVersionWire(decodeResult.data)) {
-		return {
-			err: new UnexpectedResponseError("Malformed publish response", {
-				details: toJsonDetails(body),
-				statusCode,
-			}),
-			success: false,
-		};
+		return malformed({ body, message: PUBLISH_MALFORMED, statusCode });
 	}
 
 	return {
@@ -43,23 +40,31 @@ export function parsePublishResponse({
 	};
 }
 
-function decodeBody(body: unknown, statusCode: number): Result<unknown, UnexpectedResponseError> {
-	if (typeof body !== "string") {
-		return { data: body, success: true };
+/**
+ * Parses a successful create-place response into the public
+ * {@link CreatedPlace} shape, turning the wire integer ID into a string.
+ * Like the publish route on the same host, the body may arrive as a
+ * JSON string under `text/plain`.
+ *
+ * @param response - The full {@link HttpResponse} from the Open Cloud API.
+ * @returns A success result wrapping the parsed {@link CreatedPlace}, or
+ *   an {@link UnexpectedResponseError} when the body is malformed or its
+ *   `placeId` is not a safe integer.
+ */
+export function parseCreatePlaceResponse({
+	body,
+	status: statusCode,
+}: HttpResponse): Result<CreatedPlace, UnexpectedResponseError> {
+	const decodeResult = decodeBody({ body, message: CREATE_PLACE_MALFORMED, statusCode });
+	if (!decodeResult.success) {
+		return decodeResult;
 	}
 
-	try {
-		return { data: JSON.parse(body), success: true };
-	} catch (err) {
-		return {
-			err: new UnexpectedResponseError("Malformed publish response", {
-				cause: err,
-				details: body,
-				statusCode,
-			}),
-			success: false,
-		};
+	if (!isCreatedPlaceWire(decodeResult.data)) {
+		return malformed({ body, message: CREATE_PLACE_MALFORMED, statusCode });
 	}
+
+	return { data: { placeId: String(decodeResult.data.placeId) }, success: true };
 }
 
 function isPlaceVersionWire(value: unknown): value is PlaceVersionWire {
@@ -68,4 +73,8 @@ function isPlaceVersionWire(value: unknown): value is PlaceVersionWire {
 	}
 
 	return typeof value["versionNumber"] === "number";
+}
+
+function isCreatedPlaceWire(value: unknown): value is CreatedPlaceWire {
+	return isRecord(value) && Number.isSafeInteger(value["placeId"]);
 }

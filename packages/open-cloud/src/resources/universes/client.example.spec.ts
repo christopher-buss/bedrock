@@ -25,6 +25,22 @@ it('Example 2', () => {
 
 it('Example 3', () => {
   const httpClient = createFakeHttpClient().mockResponse({
+    body: { rootPlaceId: 4712, universeId: 4711 },
+    status: 200,
+  })
+  const client = new UniversesClient({
+    credential: { apiKey: 'your-key', kind: 'apiKey' },
+    httpClient,
+  })
+  const result = client.create({ groupId: '42', templatePlaceId: '95206881' })
+  return expect(result).resolves.toEqual({
+    data: { rootPlaceId: '4712', universeId: '4711' },
+    success: true,
+  })
+})
+
+it('Example 4', () => {
+  const httpClient = createFakeHttpClient().mockResponse({
     body: {},
     status: 200,
   })

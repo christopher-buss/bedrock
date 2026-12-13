@@ -78,17 +78,18 @@ type ProductsOverlayEntry = NonNullable<EnvironmentEntry["products"]>[string];
 type BadgesOverlayEntry = NonNullable<EnvironmentEntry["badges"]>[string];
 
 describe("EnvironmentEntry overlay shapes", () => {
-	it("should require placeId on a places overlay entry while making other fields optional", () => {
-		const overlay = { placeId: "1234" } as const satisfies PlaceOverlayEntry;
+	it("should accept a places overlay entry with or without placeId", () => {
+		const adopted = { placeId: "1234" } as const satisfies PlaceOverlayEntry;
+		const provisioned = {
+			filePath: "places/staging.rbxl",
+		} as const satisfies PlaceOverlayEntry;
 
-		expectTypeOf(overlay).toExtend<PlaceOverlayEntry>();
+		expectTypeOf(adopted).toExtend<PlaceOverlayEntry>();
+		expectTypeOf(provisioned).toExtend<PlaceOverlayEntry>();
 	});
 
-	it("should reject a places overlay entry that omits placeId", () => {
-		// @ts-expect-error placeId is required on every places overlay entry.
-		const overlay: PlaceOverlayEntry = { filePath: "places/staging.rbxl" };
-
-		expectTypeOf(overlay).toExtend<PlaceOverlayEntry>();
+	it("should accept templatePlaceId on a places overlay entry", () => {
+		expectTypeOf<PlaceOverlayEntry["templatePlaceId"]>().toEqualTypeOf<string | undefined>();
 	});
 
 	it("should accept a universe overlay declaring only universeId", () => {
@@ -317,13 +318,28 @@ describe("UniverseEntry / ResolvedUniverseEntry split", () => {
 		expectTypeOf<UniverseEntry["universeId"]>().toEqualTypeOf<string | undefined>();
 	});
 
-	it("should require universeId on the post-merge ResolvedUniverseEntry as the resolution-boundary invariant", () => {
-		expectTypeOf<ResolvedUniverseEntry["universeId"]>().toEqualTypeOf<string>();
+	it("should leave universeId optional on the post-merge ResolvedUniverseEntry, since a provisioned universe names none", () => {
+		expectTypeOf<ResolvedUniverseEntry["universeId"]>().toEqualTypeOf<string | undefined>();
+	});
+
+	it("should accept startPlace as an optional place Key on UniverseEntry", () => {
+		expectTypeOf<UniverseEntry["startPlace"]>().toEqualTypeOf<string | undefined>();
+
+		// @ts-expect-error startPlace names a place entry by its Key.
+		const invalid: UniverseEntry = { startPlace: 7 };
+
+		expectTypeOf(invalid).toExtend<UniverseEntry>();
 	});
 
 	it("should keep ResolvedUniverseEntry and UniverseEntry apart, since a resolved field may carry undefined", () => {
 		expectTypeOf<ResolvedUniverseEntry>().not.toExtend<UniverseEntry>();
 		expectTypeOf<UniverseEntry>().not.toExtend<ResolvedUniverseEntry>();
+	});
+
+	it("should accept an optional digit-string groupId on both sides of the split", () => {
+		expectTypeOf<UniverseEntry["groupId"]>().toEqualTypeOf<string | undefined>();
+		expectTypeOf<ResolvedUniverseEntry["groupId"]>().toEqualTypeOf<string | undefined>();
+		expectTypeOf<{ groupId: number }>().not.toExtend<UniverseEntry>();
 	});
 
 	it("should leave every non-identity universe field optional on both sides of the split", () => {
@@ -344,14 +360,16 @@ describe("PlaceEntry / ResolvedPlaceEntry split", () => {
 			| "movedFrom"
 			| "redacted"
 			| "serverSize"
+			| "templatePlaceId"
 		>();
+		expectTypeOf<PlaceEntry["templatePlaceId"]>().toEqualTypeOf<string | undefined>();
 		expectTypeOf<PlaceEntry["filePath"]>().toEqualTypeOf<string | undefined>();
 		expectTypeOf<PlaceEntry["displayName"]>().toEqualTypeOf<string | undefined>();
 		expectTypeOf<PlaceEntry["description"]>().toEqualTypeOf<string | undefined>();
 		expectTypeOf<PlaceEntry["serverSize"]>().toEqualTypeOf<number | undefined>();
 	});
 
-	it("should add placeId on ResolvedPlaceEntry as the post-merge invariant alongside the metadata fields", () => {
+	it("should add an optional placeId and templatePlaceId on ResolvedPlaceEntry alongside the metadata fields", () => {
 		expectTypeOf<keyof ResolvedPlaceEntry>().toEqualTypeOf<
 			| "description"
 			| "displayName"
@@ -361,9 +379,10 @@ describe("PlaceEntry / ResolvedPlaceEntry split", () => {
 			| "placeId"
 			| "redacted"
 			| "serverSize"
+			| "templatePlaceId"
 		>();
 		expectTypeOf<ResolvedPlaceEntry["filePath"]>().toEqualTypeOf<string | undefined>();
-		expectTypeOf<ResolvedPlaceEntry["placeId"]>().toEqualTypeOf<string>();
+		expectTypeOf<ResolvedPlaceEntry["placeId"]>().toEqualTypeOf<string | undefined>();
 	});
 
 	it("should keep ResolvedPlaceEntry and PlaceEntry apart, since a resolved field may carry undefined", () => {

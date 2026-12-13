@@ -1,4 +1,5 @@
 import { asResourceKey, type ResourceKey } from "../types/ids.ts";
+import { resolvePlaceId } from "./resolve-roblox-id.ts";
 import type { ResolvedConfig, ResolvedPlaceEntry, ResourceEntry } from "./schema.ts";
 
 /** Place fields the universe also sets on its start place. */
@@ -46,7 +47,8 @@ export function contestedStartPlaceFields(config: ResolvedConfig): ReadonlyArray
 /**
  * Drop the contested fields from the place that is the universe's start
  * place, so the universe value is the one that goes live. Every other place
- * keeps its own value.
+ * keeps its own value. The `startPlace` entry that names no `placeId` takes
+ * the universe's root place, so it is the start place too.
  *
  * @param config - The resolved config of the Environment.
  * @param startPlaceId - Place ID of the universe's live start place.
@@ -58,8 +60,18 @@ export function yieldStartPlaceFields(
 ): { readonly config: ResolvedConfig; readonly skipped: ReadonlyArray<StartPlaceFieldSkip> } {
 	const fields = contestedStartPlaceFields(config);
 	const entries = Object.entries(config.places ?? {});
+	function isStartPlace([key, entry]: readonly [
+		string,
+		ResourceEntry<ResolvedPlaceEntry>,
+	]): boolean {
+		const placeId = resolvePlaceId(entry);
+		return placeId === undefined
+			? key === config.universe?.startPlace
+			: placeId === startPlaceId;
+	}
+
 	const skipped = entries.flatMap(([key, entry]) => {
-		return entry.placeId === startPlaceId
+		return isStartPlace([key, entry])
 			? fields
 					.filter((field) => declares(entry, field))
 					.map((field) => ({ key: asResourceKey(key), field }))
@@ -67,10 +79,7 @@ export function yieldStartPlaceFields(
 	});
 	const places = Object.fromEntries(
 		entries.map(([key, entry]) => {
-			return [
-				key,
-				entry.placeId === startPlaceId ? fields.reduce(withoutField, entry) : entry,
-			];
+			return [key, isStartPlace([key, entry]) ? fields.reduce(withoutField, entry) : entry];
 		}),
 	);
 	return { config: { ...config, places }, skipped };

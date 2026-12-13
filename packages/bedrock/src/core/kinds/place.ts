@@ -6,6 +6,7 @@ import { asRobloxAssetId, asSha256Hex } from "../../types/ids.ts";
 import type { Sha256Hex } from "../../types/ids.ts";
 import type { PlaceDesiredInput } from "../flatten.ts";
 import { copyDeclaredIcon, hashIconLocalesAsync, iconHashesEqual, iconMap } from "../icons.ts";
+import { resolvePlaceId } from "../resolve-roblox-id.ts";
 import { PLACE_MANAGED_METADATA_FIELDS } from "../resources.ts";
 import type { PlaceDesiredState, ResourceCurrentState } from "../resources.ts";
 import { OPTIONAL_POSITIVE_INTEGER } from "../schema.ts";
@@ -22,8 +23,9 @@ const entrySchema = type({
 	"displayName?": OPTIONAL_STRING,
 	"filePath?": OPTIONAL_STRING,
 	"icon?": iconMap.or("undefined"),
-	"placeId": "string.digits",
+	"placeId?": "string.digits | undefined",
 	"serverSize?": OPTIONAL_POSITIVE_INTEGER,
+	"templatePlaceId?": "string.digits | undefined",
 }).onUndeclaredKey("reject");
 
 type PlaceMetadataField = (typeof PLACE_MANAGED_METADATA_FIELDS)[number];
@@ -93,7 +95,9 @@ export function isPlaceIconChanged(
 	// A create has no recorded place ID, so it counts as a moved place.
 	return (
 		"icon" in desired &&
-		(current?.placeId !== desired.placeId || isPlaceIconImageChanged(desired, current))
+		(current === undefined ||
+			resolvePlaceId(current, current) !== resolvePlaceId(desired, current) ||
+			isPlaceIconImageChanged(desired, current))
 	);
 }
 
@@ -125,8 +129,11 @@ function flatten(
 				displayName: entry.displayName,
 				filePath: entry.filePath,
 				kind: "place",
-				placeId: asRobloxAssetId(entry.placeId),
+				...(entry.placeId === undefined ? {} : { placeId: asRobloxAssetId(entry.placeId) }),
 				serverSize: entry.serverSize,
+				...(entry.templatePlaceId === undefined
+					? {}
+					: { templatePlaceId: asRobloxAssetId(entry.templatePlaceId) }),
 				...copyDeclaredIcon(entry),
 			};
 		},
@@ -192,8 +199,11 @@ async function normalizeAsync(
 			fileHash: hashed.data,
 			filePath: input.filePath,
 			kind: "place",
-			placeId: input.placeId,
+			...(input.placeId === undefined ? {} : { placeId: input.placeId }),
 			serverSize: input.serverSize,
+			...(input.templatePlaceId === undefined
+				? {}
+				: { templatePlaceId: input.templatePlaceId }),
 		},
 		success: true,
 	};
@@ -206,7 +216,9 @@ function changedFieldsBetween(
 	return [
 		...(desired.fileHash === current.fileHash ? [] : ["fileHash"]),
 		...(desired.filePath === current.filePath ? [] : ["filePath"]),
-		...(desired.placeId === current.placeId ? [] : ["placeId"]),
+		...(resolvePlaceId(desired, current) === resolvePlaceId(current, current)
+			? []
+			: ["placeId"]),
 		...Object.keys(changedPlaceMetadata(desired, current)),
 		...(isPlaceIconChanged(desired, current) || isPlaceIconForgotten(desired, current)
 			? ["icon"]

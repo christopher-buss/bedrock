@@ -8,7 +8,12 @@ import { EMPTY_PLUGIN_REGISTRY } from "#src/core/plugin-registry";
 import type { Config } from "#src/core/schema";
 import type { DiffPreview, PreviewDiffError } from "#src/shell/preview-diff";
 import { fakeClackPort } from "#tests/helpers/clack";
-import { developerProductCurrent, gamePassCurrent, placeCurrent } from "#tests/helpers/resources";
+import {
+	developerProductCurrent,
+	gamePassCurrent,
+	placeCurrent,
+	universeCurrent,
+} from "#tests/helpers/resources";
 
 type LoadProjectFunc = NonNullable<ProgDeps["loadProject"]>;
 type PreviewDiffFunc = NonNullable<ProgDeps["previewDiff"]>;
@@ -225,6 +230,70 @@ describe("cli diff dispatch", () => {
 		await expect(harness.exitPromise).resolves.toBe(0);
 		expect(harness.clack.logMessage).toHaveBeenCalledWith(
 			expect.stringContaining("- gamePass:vip-pass VIP Pass (id 9876543210) retire"),
+		);
+	});
+
+	it("should say a provisioned place retire leaves the place live on Roblox", async ({
+		expect,
+	}) => {
+		expect.assertions(3);
+
+		const { placeId: _adopted, ...provisionedFields } = placeCurrent();
+		const current = {
+			...provisionedFields,
+			outputs: { placeId: asRobloxAssetId("4711"), versionNumber: 1 },
+		};
+		const untracked = {
+			...current,
+			key: asResourceKey("old"),
+			outputs: { placeId: asRobloxAssetId("42"), versionNumber: 1 },
+		};
+		const harness = buildHarness([
+			{
+				data: {
+					...emptyPreview("production"),
+					ops: [
+						{ key: current.key, current, type: "retire" },
+						{ key: untracked.key, current: untracked, type: "untrack" },
+					],
+				},
+				success: true,
+			},
+		]);
+		dispatch(harness.prog, ["diff", "--env", "production"]);
+
+		await expect(harness.exitPromise).resolves.toBe(0);
+		expect(harness.clack.logMessage).toHaveBeenCalledWith(
+			"- place:start-place start-place (id 4711) retire; the place stays live on Roblox: Open Cloud cannot delete it",
+		);
+		expect(harness.clack.logMessage).toHaveBeenCalledWith("- place:old old (id 42) untrack");
+	});
+
+	it("should say a provisioned universe retire leaves the universe live on Roblox", async ({
+		expect,
+	}) => {
+		expect.assertions(2);
+
+		const { universeId: _named, ...fields } = universeCurrent();
+		const current = {
+			...fields,
+			displayName: undefined,
+			outputs: { rootPlaceId: asRobloxAssetId("4711"), universeId: asRobloxAssetId("900") },
+		};
+		const harness = buildHarness([
+			{
+				data: {
+					...emptyPreview("production"),
+					ops: [{ key: current.key, current, type: "retire" }],
+				},
+				success: true,
+			},
+		]);
+		dispatch(harness.prog, ["diff", "--env", "production"]);
+
+		await expect(harness.exitPromise).resolves.toBe(0);
+		expect(harness.clack.logMessage).toHaveBeenCalledWith(
+			"- universe:main main (id 900) retire; the universe stays live on Roblox: Open Cloud cannot delete it",
 		);
 	});
 });

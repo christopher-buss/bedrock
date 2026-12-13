@@ -36,12 +36,15 @@ import type { Operation } from "../core/operations.ts";
 import { placesNeedingApiKey } from "../core/places-needing-api-key.ts";
 import { EMPTY_PLUGIN_REGISTRY, type PluginRegistry } from "../core/plugin-registry.ts";
 import { prepareReconcile } from "../core/prepare-reconcile.ts";
+import { withoutProvisionedFiles, withoutTrackedProvisions } from "../core/provisioned-place.ts";
+import { savedUniverseId } from "../core/resolve-roblox-id.ts";
 import { resolveStateConfig, type StateNotConfiguredError } from "../core/resolve-state-config.ts";
 import type {
 	ResourceCurrentState,
 	ResourceDesiredState,
 	ResourceRealDisplay,
 } from "../core/resources.ts";
+import { isProvisionedUniverse } from "../core/retired-place.ts";
 import type { Config, ResolvedConfig } from "../core/schema.ts";
 import {
 	type IncompleteBadgeEntryError,
@@ -59,6 +62,7 @@ import type {
 	StateVersion,
 	UnconfirmedPaidCreate,
 } from "../core/state.ts";
+import { holdsPlace, settledUniverseMarkers } from "../core/unconfirmed-paid-creates.ts";
 import type { CodegenWriterPort } from "../ports/codegen-writer.ts";
 import type { BadgeCreatesDeferredEvent, ProgressPort } from "../ports/progress-port.ts";
 import type { DriverRegistry, ResourceDriver } from "../ports/resource-driver.ts";
@@ -67,7 +71,11 @@ import type { StatePort } from "../ports/state-port.ts";
 import type { ResourceKey, Sha256Hex } from "../types/ids.ts";
 import type { AggregateApplyError } from "./apply-ops.ts";
 import { withPaymentSource } from "./badge-payment-source.ts";
-import { buildDefaultRegistry, type RegistryConfigError } from "./build-default-registry.ts";
+import {
+	buildDefaultRegistry,
+	buildUniverseDriver,
+	type RegistryConfigError,
+} from "./build-default-registry.ts";
 import { buildDesired, type BuildDesiredError } from "./build-desired.ts";
 import {
 	buildStateBackend,
@@ -77,11 +85,18 @@ import {
 	type UnsupportedBackendError,
 } from "./build-state-port.ts";
 import { type CapacityPlan, checkCapacityAsync, type SpendPlan } from "./check-capacity.ts";
+import { checkPlaceKeyAsync, type CreateKeyRejectedError } from "./check-create-key.ts";
+import {
+	checkUniverseOwnerAsync,
+	type UniverseOwnerMismatchError,
+} from "./check-universe-owner.ts";
 import { importIntoStatePortAsync } from "./import-live.ts";
 import { prepareLiveDeployAsync } from "./live-deploy.ts";
 import { type LoadConfigOptions, type LoadedProject, loadProjectAsync } from "./load-config.ts";
 import { type BadgeSpend, paidBadgeCreates, type PayingBadgeDriver } from "./paid-badge-creates.ts";
+import { provisionUniverseAsync, type UniverseProvisionFailedError } from "./provision-universe.ts";
 import { createEnvironmentStateReader } from "./read-environment-state.ts";
+import { guardReads, guardRegistry } from "./read-guard.ts";
 import type {
 	LiveCheck,
 	LiveCheckError,
@@ -93,9 +108,22 @@ import { applyAndPersistAsync, type ReconcilePass } from "./reconcile-pass.ts";
 import { recoverCreates } from "./recover-creates.ts";
 import { reportDeclarationsAsync } from "./report-declarations.ts";
 import { type CodegenError, runCodegenAsync } from "./run-codegen.ts";
+import { type RunInterrupt, watchRunInterrupt } from "./run-interrupt.ts";
 import { runVisibilityStageAsync } from "./run-visibility-stage.ts";
 import { serialBadgeCreates } from "./serial-badge-creates.ts";
 import { yieldStartPlaceAsync } from "./yield-start-place.ts";
+
+/** The result of a run an **Interrupt** stopped before Apply. */
+const INTERRUPTED = { err: { kind: "interrupted" }, success: false } as const;
+
+/**
+ * Failures an **Interrupt** before Apply does not replace, as each names what
+ * the operator must do next.
+ */
+const KEPT_ON_INTERRUPT: ReadonlySet<DeployError["kind"]> = new Set([
+	"stateWriteFailed",
+	"unconfirmedPaidCreates",
+]);
 
 /**
  * Build step a fused deploy invokes between its provision and publish stages,
@@ -242,8 +270,10 @@ export interface DeployedState extends BedrockState {
  */
 export type DeployError = (
 	| BadgeQuotaExceededError
+	| CreateKeyRejectedError
 	| IncompleteBadgeEntryError
 	| IncompletePassEntryError
+	// eslint-disable-next-line ts/no-deprecated -- kept in the public union until a breaking release removes it.
 	| IncompletePlaceEntryError
 	| IncompleteProductEntryError
 	| IncompleteUniverseEntryError
@@ -253,13 +283,17 @@ export type DeployError = (
 	| PluginStateBackendError
 	| RegistryConfigError
 	| StateNotConfiguredError
+	| UniverseOwnerMismatchError
+	| UniverseProvisionFailedError
 	| UnknownEnvironmentError
 	| UnsupportedBackendError
 	| {
 			/**
-			 * An **Interrupt** came during the provision stage of a fused
-			 * Deploy. The provision stage wrote **State**; the build and
-			 * publish did not run.
+			 * An **Interrupt** came before Apply: the run applied no
+			 * Operation and wrote **State** only for a universe it created.
+			 * Or it came during the provision stage of a fused Deploy: the
+			 * provision stage wrote **State**; the build and publish did not
+			 * run.
 			 *
 			 * @since 0.5.0
 			 */
@@ -444,11 +478,13 @@ interface DeployOptionsBase extends LiveCheckOptions {
 	 */
 	readonly readFile?: (path: string) => Promise<Uint8Array>;
 	/**
-	 * Aborts to start an **Interrupt**. No new Operation starts. Requests in
-	 * flight get 5 s to finish, then they are aborted. The run then writes
-	 * **State** with what finished and releases the lock. A paid badge create
-	 * that was aborted becomes an **Unconfirmed paid create**. The run never
-	 * adds process signal handlers; a caller wires its own.
+	 * Aborts to start an **Interrupt**, at any point after the run takes the
+	 * lock. No new Operation or read starts. Requests in flight get 5 s to
+	 * finish, then they are aborted. The run then writes **State** with what
+	 * finished and releases the lock. An Interrupt before Apply writes no State
+	 * the run did not already change and returns `interrupted`. A paid badge
+	 * create that was aborted becomes an **Unconfirmed paid create**. The run
+	 * never adds process signal handlers; a caller wires its own.
 	 *
 	 * @since 0.5.0
 	 */
@@ -535,11 +571,13 @@ interface ProvisionOptionsBase extends LiveCheckOptions {
 	 */
 	readonly readFile?: (path: string) => Promise<Uint8Array>;
 	/**
-	 * Aborts to start an **Interrupt**. No new Operation starts. Requests in
-	 * flight get 5 s to finish, then they are aborted. The run then writes
-	 * **State** with what finished and releases the lock. A paid badge create
-	 * that was aborted becomes an **Unconfirmed paid create**. The run never
-	 * adds process signal handlers; a caller wires its own.
+	 * Aborts to start an **Interrupt**, at any point after the run takes the
+	 * lock. No new Operation or read starts. Requests in flight get 5 s to
+	 * finish, then they are aborted. The run then writes **State** with what
+	 * finished and releases the lock. An Interrupt before Apply writes no State
+	 * the run did not already change and returns `interrupted`. A paid badge
+	 * create that was aborted becomes an **Unconfirmed paid create**. The run
+	 * never adds process signal handlers; a caller wires its own.
 	 *
 	 * @since 0.5.0
 	 */
@@ -614,9 +652,11 @@ interface PublishOptionsBase extends LiveCheckOptions {
 	 */
 	readonly readFile?: (path: string) => Promise<Uint8Array>;
 	/**
-	 * Aborts to start an **Interrupt**. No new Operation starts. Requests in
-	 * flight get 5 s to finish, then they are aborted. The run then writes
-	 * **State** with what finished and releases the lock. The run never
+	 * Aborts to start an **Interrupt**, at any point after the run takes the
+	 * lock. No new Operation or read starts. Requests in flight get 5 s to
+	 * finish, then they are aborted. The run then writes **State** with what
+	 * finished and releases the lock. An Interrupt before Apply writes no State
+	 * the run did not already change and returns `interrupted`. The run never
 	 * adds process signal handlers; a caller wires its own.
 	 *
 	 * @since 0.5.0
@@ -653,6 +693,8 @@ interface RunDependenciesBase extends LiveCheckOptions {
 	readonly config: ResolvedConfig;
 	/** Keys whose **Unconfirmed paid create** the user clears. */
 	readonly confirmNoBadge?: ReadonlyArray<string> | undefined;
+	/** The run's **Interrupt** watch, from the moment it holds the lock. */
+	readonly interrupt?: RunInterrupt | undefined;
 	/** Aborts to end the grace period of the **Interrupt** at once. */
 	readonly interruptGraceEnd?: AbortSignal | undefined;
 	readonly lockingDisabled: boolean;
@@ -686,8 +728,35 @@ interface ResolvedDependencies extends ResolvedDependenciesBase {
 	readonly progress: ProgressPort;
 }
 
+/**
+ * Driven dependencies picked from environment and config once the effective
+ * config resolves.
+ */
+interface DrivenDependencies extends LiveCheckOptions {
+	readonly allowSpend: boolean | undefined;
+	readonly codegen: CodegenBundle | undefined;
+	readonly confirmNoBadge: ReadonlyArray<string> | undefined;
+	readonly interruptGraceEnd: AbortSignal | undefined;
+	readonly lockingDisabled: boolean;
+	readonly registry: Result<DriverRegistry, MissingCredentialError | RegistryConfigError>;
+	/** Builds the Drivers again for a config that names a new universe ID. */
+	readonly registryFor: (
+		config: ResolvedConfig,
+	) => Result<DriverRegistry, MissingCredentialError | RegistryConfigError>;
+	readonly signal: AbortSignal | undefined;
+	readonly stateLockPort: StateLockPort | undefined;
+	readonly statePort: StatePort;
+	/**
+	 * Builds the universe Driver that creates a universe the config names no
+	 * ID for.
+	 */
+	readonly universeDriver: () => Result<ResourceDriver<"universe">, MissingCredentialError>;
+}
+
 interface PendingDependenciesBase extends RunDependenciesBase {
 	readonly registry: Result<DriverRegistry, MissingCredentialError | RegistryConfigError>;
+	readonly registryFor: DrivenDependencies["registryFor"];
+	readonly universeDriver: DrivenDependencies["universeDriver"];
 }
 
 type PendingDependencies = PendingDependenciesBase & { readonly progress: ProgressPort };
@@ -768,22 +837,6 @@ interface AssetStageInputs {
 	readonly storedHash: Sha256Hex | undefined;
 	readonly unconfirmed: ReadonlyArray<UnconfirmedPaidCreate>;
 	readonly version: StateVersion | undefined;
-}
-
-/**
- * Driven dependencies picked from environment and config once the effective
- * config resolves.
- */
-interface DrivenDependencies extends LiveCheckOptions {
-	readonly allowSpend: boolean | undefined;
-	readonly codegen: CodegenBundle | undefined;
-	readonly confirmNoBadge: ReadonlyArray<string> | undefined;
-	readonly interruptGraceEnd: AbortSignal | undefined;
-	readonly lockingDisabled: boolean;
-	readonly registry: Result<DriverRegistry, MissingCredentialError | RegistryConfigError>;
-	readonly signal: AbortSignal | undefined;
-	readonly stateLockPort: StateLockPort | undefined;
-	readonly statePort: StatePort;
 }
 
 /**
@@ -1136,6 +1189,20 @@ function pickRegistry(
 	});
 }
 
+function pickUniverseDriver(
+	inputs: DrivenInputs,
+): Result<ResourceDriver<"universe">, MissingCredentialError> {
+	if (inputs.options.registry !== undefined) {
+		return { data: inputs.options.registry.universe, success: true };
+	}
+
+	return buildUniverseDriver({
+		credential: inputs.options.credential,
+		getEnv: getEnvironmentOf(inputs.options),
+		readFile: inputs.readFile,
+	});
+}
+
 function pickCodegen(options: DeployOptions, config: ResolvedConfig): CodegenBundle | undefined {
 	if (!isCodegenEnabled(config.codegen)) {
 		return undefined;
@@ -1179,7 +1246,9 @@ function pickDrivenDependencies(inputs: DrivenInputs): Result<DrivenDependencies
 			interruptGraceEnd: options.interruptGraceEnd,
 			live: options.live,
 			registry,
+			registryFor: (provisioned) => pickRegistry({ ...inputs, config: provisioned }),
 			signal: options.signal,
+			universeDriver: () => pickUniverseDriver(inputs),
 		},
 		success: true,
 	};
@@ -1234,12 +1303,18 @@ function emitTerminalEvent({ environment, progress, result }: EmitTerminalEventI
 
 async function resolveDesiredStateAsync(
 	dependencies: ResolvedDependencies,
-	include?: (input: ResourceDesiredInput) => boolean,
+	{
+		include,
+		resources = flattenConfig(dependencies.config),
+	}: {
+		readonly include?: ((input: ResourceDesiredInput) => boolean) | undefined;
+		readonly resources?: ReadonlyArray<ResourceDesiredInput>;
+	} = {},
 ): Promise<Result<ReadonlyArray<ResourceDesiredState | RetiredInput>, DeployError>> {
 	const desired = await buildDesired({
 		include,
 		readFile: dependencies.readFile,
-		resources: flattenConfig(dependencies.config),
+		resources,
 	});
 	if (!desired.success) {
 		return { err: { cause: desired.err, kind: "buildDesiredFailed" }, success: false };
@@ -1334,7 +1409,7 @@ function prepareInputs(
 				prior: rebound.data.realDisplay,
 			}),
 			storedHash: prior.state?.codegenHash,
-			unconfirmed: prior.state?.unconfirmedPaidCreates ?? [],
+			unconfirmed: settledUniverseMarkers(dependencies.config, prior.state),
 			version: prior.version,
 		},
 		success: true,
@@ -1354,7 +1429,14 @@ async function loadReconcileInputsAsync({
 		stage === undefined
 			? undefined
 			: (input: ResourceDesiredInput) => needsArtifact(input) === (stage === "artifacts");
-	const desired = await resolveDesiredStateAsync(dependencies, include);
+	// The asset stage creates a provisioned place before the build step, from
+	// its template and without its file; the publish stage publishes the file.
+	const resources = flattenConfig(dependencies.config);
+	const isAssetStage = stage === "assets";
+	const desired = await resolveDesiredStateAsync(dependencies, {
+		include,
+		resources: isAssetStage ? withoutProvisionedFiles(resources) : resources,
+	});
 	if (!desired.success) {
 		return desired;
 	}
@@ -1364,7 +1446,61 @@ async function loadReconcileInputsAsync({
 		return { err: { cause: prior.err, kind: "stateReadFailed" }, success: false };
 	}
 
-	return prepareInputs(dependencies, { desired: desired.data, prior: prior.data, stage });
+	return prepareInputs(dependencies, {
+		desired: isAssetStage
+			? withoutTrackedProvisions(desired.data, {
+					prior: prior.data.state?.resources ?? [],
+					resources,
+				})
+			: desired.data,
+		prior: prior.data,
+		stage,
+	});
+}
+
+/**
+ * Check the API key before the first place create, so a key that may not
+ * create places fails the run before any Operation. A config whose places
+ * all name a `placeId` creates none, so it skips the Diff. Publish creates
+ * no place, so it sends no check. The Diff covers the deploy and provision
+ * stages, since either may create a place. A Diff that cannot be planned
+ * sends no check: the stage reports that failure.
+ *
+ * @param environment - The Environment being deployed.
+ * @param deps - The resolved dependencies, including the place Driver.
+ * @returns Success, or the refusal.
+ */
+async function checkDeployPlaceKeyAsync(
+	environment: string,
+	deps: ResolvedDependencies,
+): Promise<Result<undefined, DeployError>> {
+	const provisioned = flattenConfig(deps.config).some((input) => {
+		return input.kind === "place" && !("retired" in input) && input.placeId === undefined;
+	});
+	if (!provisioned) {
+		return { data: undefined, success: true };
+	}
+
+	// Whether a place is created depends on State, not on file contents, and
+	// a place file may not be built yet: hash empty bytes instead of reading.
+	const loaded = await loadReconcileInputsAsync({
+		dependencies: {
+			...deps,
+			// eslint-disable-next-line ts/require-await -- the reader contract is async; this one returns no bytes without I/O.
+			readFile: async () => new Uint8Array(),
+		},
+		environment,
+	});
+	if (!loaded.success) {
+		return { data: undefined, success: true };
+	}
+
+	return checkPlaceKeyAsync({
+		environment,
+		ops: loaded.data.ops,
+		place: deps.registry.place,
+		progress: deps.progress,
+	});
 }
 
 /**
@@ -1715,6 +1851,13 @@ async function runVisibleReconcileAsync({
 	readonly deferred: ReadonlyArray<DeferredCreate>;
 	readonly result: Result<BedrockState, DeployError>;
 }> {
+	// Apply starts here: an Interrupt that came before it ends the run before
+	// any Operation or State write of Apply.
+	if (deps.interrupt?.stoppedBeforeApply() === true) {
+		return { deferred: [], result: INTERRUPTED };
+	}
+
+	deps.interrupt?.beginApply();
 	const { deferred = [], ...result } = await runVisibilityStageAsync({
 		config: deps.config,
 		environment,
@@ -1895,6 +2038,11 @@ async function runCheckedAsync({
 		return result;
 	}
 
+	const keyChecked = await checkDeployPlaceKeyAsync(environment, deps);
+	if (!keyChecked.success) {
+		return keyChecked;
+	}
+
 	const capacity = await checkDeployCapacityAsync(environment, deps);
 	if (!capacity.success) {
 		return capacity;
@@ -2005,7 +2153,7 @@ function skipUnconfirmed(
 		return { data: new Set(), success: true };
 	}
 
-	if (!allowsDeferredCreates(deps.config.environments, environment)) {
+	if (!allowsDeferredCreates(deps.config.environments, environment) || holdsPlace(unconfirmed)) {
 		return { err: { creates: unconfirmed, kind: "unconfirmedPaidCreates" }, success: false };
 	}
 
@@ -2055,47 +2203,189 @@ async function runLiveAsync(
 	return runCheckedAsync({ deps: resolved, environment, runner });
 }
 
-async function runWithRegistryAsync({
-	deps,
-	environment,
-	runner,
-}: HeldRunContext): Promise<Result<DeployedState, DeployError>> {
-	if (deps.registry.success) {
-		const registry = deps.registry.data;
-		const yielded = await yieldStartPlaceAsync({
-			config: deps.config,
-			environment,
-			universe: registry.universe,
-		});
-		if (!yielded.success) {
-			return yielded;
-		}
-
-		for (const event of yielded.data.skipped) {
-			deps.progress.emit(event);
-		}
-
-		return runLiveAsync(
-			{ deps: { ...deps, config: yielded.data.config }, environment, runner },
-			registry,
-		);
+/**
+ * Check the universe owner, let the universe win on its start place, then
+ * run the live Deploy with the built Drivers.
+ *
+ * @param context - The run's dependencies, Environment, and pipeline.
+ * @param registry - The Drivers built for the run.
+ * @returns The persisted State, or the first failure.
+ */
+async function runRegisteredAsync(
+	{ deps, environment, runner }: HeldRunContext,
+	registry: DriverRegistry,
+): Promise<Result<DeployedState, DeployError>> {
+	const owned = await checkUniverseOwnerAsync({
+		config: deps.config,
+		universe: registry.universe,
+	});
+	if (!owned.success) {
+		return owned;
 	}
 
-	// A missing registry field cannot hide a saved universe's removal. This
-	// terminal path reads once under the same hold as reconciliation; it never
-	// hands a cached snapshot to a later stage.
+	const yielded = await yieldStartPlaceAsync({
+		config: deps.config,
+		environment,
+		universe: registry.universe,
+	});
+	if (!yielded.success) {
+		return yielded;
+	}
+
+	for (const event of yielded.data.skipped) {
+		deps.progress.emit(event);
+	}
+
+	return runLiveAsync(
+		{ deps: { ...deps, config: yielded.data.config }, environment, runner },
+		registry,
+	);
+}
+
+/**
+ * Give a universe entry that names no `universeId` its universe, creating
+ * it when State tracks none, and build the Drivers for that universe.
+ *
+ * @param context - The run's dependencies and Environment.
+ * @returns The dependencies for the universe, or why the run stopped.
+ */
+async function provisionUniverseStageAsync({
+	deps,
+	environment,
+}: HeldRunContext): Promise<Result<PendingDependencies, DeployError>> {
+	const provisioned = await provisionUniverseAsync({
+		config: deps.config,
+		driver: deps.universeDriver,
+		environment,
+		progress: deps.progress,
+		signal: deps.interrupt?.requests,
+		statePort: deps.statePort,
+		stop: deps.signal,
+	});
+	if (!provisioned.success) {
+		return provisioned;
+	}
+
+	const config = provisioned.data;
+	return { data: { ...deps, config, registry: deps.registryFor(config) }, success: true };
+}
+
+/**
+ * Drivers for a config that names no universe, read from the universe State
+ * tracks. A missing registry field cannot hide a saved universe's removal:
+ * an adopted universe is refused, and a provisioned one gets Drivers that
+ * reach it, so its retirement can run. This path reads once under the same
+ * hold as reconciliation; it never hands a cached snapshot to a later stage.
+ *
+ * @param deps - The run's dependencies, whose registry failed.
+ * @param environment - The Environment the run deploys.
+ * @returns The Drivers, or why the run stopped.
+ */
+async function savedUniverseRegistryAsync(
+	deps: PendingDependencies,
+	environment: string,
+): Promise<Result<DriverRegistry, DeployError>> {
 	const prior = await deps.statePort.read(environment);
 	if (!prior.success) {
 		return { err: { cause: prior.err, kind: "stateReadFailed" }, success: false };
 	}
 
-	const universe = prior.data.state?.resources.find((resource) => resource.kind === "universe");
-	if (universe !== undefined) {
+	const universe = prior.data.state?.resources.find(
+		(resource): resource is ResourceCurrentState<"universe"> => resource.kind === "universe",
+	);
+	if (universe === undefined) {
+		return deps.registry;
+	}
+
+	if (!isProvisionedUniverse(universe)) {
 		const refused = universeKind.assertRetirable(universe.key);
 		return { err: { cause: refused.err, kind: "buildDesiredFailed" }, success: false };
 	}
 
-	return deps.registry;
+	return deps.registryFor({
+		...deps.config,
+		universe: { universeId: savedUniverseId(universe) },
+	});
+}
+
+async function runWithRegistryAsync(
+	context: HeldRunContext,
+): Promise<Result<DeployedState, DeployError>> {
+	const ready = await provisionUniverseStageAsync(context);
+	if (!ready.success) {
+		return ready;
+	}
+
+	const { environment, runner } = context;
+	const deps = ready.data;
+	const registry = deps.registry.success
+		? deps.registry
+		: await savedUniverseRegistryAsync(deps, environment);
+	return registry.success
+		? runRegisteredAsync({ deps, environment, runner }, registry.data)
+		: registry;
+}
+
+function withGuard<T, E>(built: Result<T, E>, guard: (data: T) => T): Result<T, E> {
+	return built.success ? { data: guard(built.data), success: true } : built;
+}
+
+/**
+ * Give the run's reads and checks the request signal of its **Interrupt**
+ * watch, and keep them from starting once an Interrupt came before Apply.
+ *
+ * @param deps - The run's dependencies.
+ * @param interrupt - The run's Interrupt watch, if it has a signal.
+ * @returns The dependencies whose Drivers read under the watch.
+ */
+function guardedDependencies(
+	deps: PendingDependencies,
+	interrupt: RunInterrupt | undefined,
+): PendingDependencies {
+	return {
+		...deps,
+		interrupt,
+		registryFor: (config) => {
+			return withGuard(deps.registryFor(config), (registry) => {
+				return guardRegistry(registry, interrupt);
+			});
+		},
+		universeDriver: () => {
+			return withGuard(deps.universeDriver(), (driver) => guardReads(driver, interrupt));
+		},
+	};
+}
+
+/**
+ * Run the pipeline under its **Interrupt** watch, which starts once the run
+ * holds the lock. A failure after an Interrupt that came before Apply ends
+ * the run with `interrupted`, unless it names what the operator must do
+ * next: a State write that failed, or an **Unconfirmed paid create**.
+ *
+ * @param context - The run's dependencies, Environment, and pipeline.
+ * @returns What the pipeline returned, or `interrupted`.
+ */
+async function runWatchedAsync(
+	context: HeldRunContext,
+): Promise<Result<DeployedState, DeployError>> {
+	const { deps } = context;
+	const interrupt = watchRunInterrupt(deps.signal, deps.interruptGraceEnd);
+	try {
+		const result = await runWithRegistryAsync({
+			...context,
+			deps: guardedDependencies(deps, interrupt),
+		});
+		if (
+			interrupt?.stoppedBeforeApply() !== true ||
+			(!result.success && KEPT_ON_INTERRUPT.has(result.err.kind))
+		) {
+			return result;
+		}
+
+		return INTERRUPTED;
+	} finally {
+		interrupt?.dispose();
+	}
 }
 
 /**
@@ -2133,7 +2423,7 @@ async function runAndReleaseAsync(
 	let result: Result<DeployedState, DeployError>;
 	let releaseError: StateLockError | undefined;
 	try {
-		result = await runWithRegistryAsync({ deps, environment, runner });
+		result = await runWatchedAsync({ deps, environment, runner });
 	} finally {
 		releaseError = await releaseHoldAsync(hold);
 		if (releaseError !== undefined) {
@@ -2187,7 +2477,7 @@ async function runHeldAsync({
 	}
 
 	if (deps.stateLockPort === undefined) {
-		return runWithRegistryAsync({ deps, environment, runner });
+		return runWatchedAsync({ deps, environment, runner });
 	}
 
 	const hold = await deps.stateLockPort.acquire(environment, {

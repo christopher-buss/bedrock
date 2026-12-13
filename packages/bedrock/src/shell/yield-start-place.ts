@@ -19,7 +19,8 @@ export interface YieldedStartPlace {
  * Let the universe win on its start place. When the universe and a place
  * both declare a field the universe sets on its start place, read the live
  * start place and drop that field from the place it names. A config without
- * such a field, or a universe Driver that cannot read, reads nothing.
+ * such a field, a universe with no ID yet (bedrock has not provisioned it),
+ * or a universe Driver that cannot read, reads nothing.
  *
  * @param inputs - The resolved config, Environment, and universe Driver.
  * @returns The config the run deploys and the fields it skipped, or why the
@@ -34,12 +35,12 @@ export async function yieldStartPlaceAsync({
 	readonly environment: string;
 	readonly universe: ResourceDriver<"universe"> | undefined;
 }): Promise<Result<YieldedStartPlace, LiveCheckError>> {
-	const { universe } = config;
-	if (universe === undefined || contestedStartPlaceFields(config).length === 0) {
+	const universeId = config.universe?.universeId;
+	if (universeId === undefined || contestedStartPlaceFields(config).length === 0) {
 		return { data: { config, skipped: [] }, success: true };
 	}
 
-	const live = await driver?.read?.(asRobloxAssetId(universe.universeId));
+	const live = await driver?.read?.(asRobloxAssetId(universeId));
 	if (live?.success === false) {
 		return {
 			err: { cause: live.err, kind: "liveCheckFailed", resourceKind: "universe" },

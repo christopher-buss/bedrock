@@ -31,12 +31,14 @@ interface ExpectedPlaceDesiredState {
 	readonly iconFileHashes?: Record<"en-us", Sha256Hex>;
 	readonly kind: "place";
 	readonly movedFrom?: string;
-	readonly placeId: RobloxAssetId;
+	readonly placeId?: RobloxAssetId;
 	readonly serverSize: number | undefined;
+	readonly templatePlaceId?: RobloxAssetId;
 }
 
 interface ExpectedPlaceOutputs {
 	readonly iconAssetIds?: Record<"en-us", RobloxAssetId>;
+	readonly placeId?: RobloxAssetId;
 	readonly versionNumber: number | undefined;
 }
 
@@ -69,7 +71,7 @@ interface ExpectedUniverseDesiredState {
 	readonly tabletEnabled: boolean | undefined;
 	readonly twitchSocialLink?: SocialLink | undefined;
 	readonly twitterSocialLink?: SocialLink | undefined;
-	readonly universeId: RobloxAssetId;
+	readonly universeId?: RobloxAssetId;
 	readonly visibility?: "private" | "public";
 	readonly voiceChatEnabled: boolean | undefined;
 	readonly vrEnabled: boolean | undefined;
@@ -80,6 +82,7 @@ interface ExpectedUniverseOutputs {
 	readonly iconAssetIds?: Record<"en-us", RobloxAssetId>;
 	readonly iconStartPlaceId?: RobloxAssetId;
 	readonly rootPlaceId: RobloxAssetId;
+	readonly universeId?: RobloxAssetId;
 }
 
 describe("PlaceDesiredState", () => {
@@ -101,7 +104,7 @@ describe("UniverseDesiredState", () => {
 });
 
 describe("UniverseOutputs", () => {
-	it("should carry a readonly rootPlaceId and the experience icon outputs", () => {
+	it("should carry a readonly rootPlaceId, the experience icon outputs, and a provisioned universe ID", () => {
 		expectTypeOf<UniverseOutputs>().toEqualTypeOf<ExpectedUniverseOutputs>();
 	});
 });

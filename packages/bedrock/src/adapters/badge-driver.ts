@@ -22,6 +22,7 @@ import type { BadgeDesiredState, ResourceCurrentState } from "../core/resources.
 import { retiredResourceName } from "../core/retired-resource-name.ts";
 import type { ResourceApplyContext, ResourceDriver } from "../ports/resource-driver.ts";
 import { asRobloxAssetId, type RobloxAssetId } from "../types/ids.ts";
+import { capacityReaders } from "./badge-capacity-readers.ts";
 import { applyRequestOptions, createRequestOptions } from "./create-request-options.ts";
 import { iconReader } from "./download-icon.ts";
 import { createRetirementClock } from "./retirement-clock.ts";
@@ -166,11 +167,11 @@ export function createBadgeDriver(deps: BadgeDriverDeps): ResourceDriver<"badge"
 		async create(desired, context) {
 			return createBadgeAsync(effective, { context, desired, readPaymentSource });
 		},
-		async list() {
-			return listBadgesAsync(deps);
+		async list(context) {
+			return listBadgesAsync(deps, applyRequestOptions(context));
 		},
-		async read(id) {
-			return readBadgeAsync(deps, id);
+		async read(id, context) {
+			return readBadgeAsync(deps, { id, options: applyRequestOptions(context) });
 		},
 		...iconReader(deps.assets, (live) => live.outputs.iconImageId),
 		...capacityReaders(deps),
@@ -180,19 +181,6 @@ export function createBadgeDriver(deps: BadgeDriverDeps): ResourceDriver<"badge"
 		// eslint-disable-next-line better-max-params/better-max-params -- signature is fixed by the ResourceDriver.update port contract (current, desired, context).
 		async update(current, desired, context) {
 			return updateBadgeAsync(effective, { context, current, desired });
-		},
-	};
-}
-
-function capacityReaders(
-	deps: BadgeDriverDeps,
-): Required<Pick<ResourceDriver<"badge">, "readCreateCapacity" | "readCreatePrice">> {
-	return {
-		async readCreateCapacity() {
-			return deps.client.getFreeQuota({ universeId: deps.universeId });
-		},
-		async readCreatePrice() {
-			return deps.client.getCreationPrice();
 		},
 	};
 }
@@ -213,9 +201,9 @@ function toLiveState(badge: BadgeDetails): ResourceLiveState<"badge"> {
 
 async function readBadgeAsync(
 	deps: BadgeDriverDeps,
-	id: RobloxAssetId,
+	{ id, options }: { readonly id: RobloxAssetId; readonly options: RequestOptions | undefined },
 ): Promise<Result<ResourceLiveState<"badge"> | undefined, OpenCloudError>> {
-	const badge = await deps.client.get({ badgeId: id });
+	const badge = await deps.client.get({ badgeId: id }, options);
 	if (!badge.success) {
 		return badge.err instanceof ApiError && badge.err.statusCode === 404
 			? { data: undefined, success: true }
@@ -234,9 +222,10 @@ async function readBadgeAsync(
 
 async function listBadgesAsync(
 	deps: BadgeDriverDeps,
+	options: RequestOptions | undefined,
 ): Promise<Result<ReadonlyMap<RobloxAssetId, ResourceLiveState<"badge">>, OpenCloudError>> {
 	const badges = new Map<RobloxAssetId, ResourceLiveState<"badge">>();
-	const listed = await deps.client.list({ pageSize: 100, universeId: deps.universeId });
+	const listed = await deps.client.list({ pageSize: 100, universeId: deps.universeId }, options);
 	if (!listed.success) {
 		return listed;
 	}

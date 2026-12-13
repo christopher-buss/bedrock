@@ -87,9 +87,9 @@ export interface GamePassDesiredState {
  * Desired state for a place: one of the levels a universe serves, backed by
  * an `.rbxl` or `.rbxlx` file, or by config alone.
  *
- * `placeId` sits on desired state (rather than on outputs like
- * {@link GamePassOutputs.assetId}) because Roblox Open Cloud cannot mint
- * places; the user supplies the existing place ID per entry. `filePath` and
+ * `placeId` sits on desired state for an adopted place, whose entry names
+ * the existing place ID. A provisioned place has no desired `placeId`; its
+ * ID is an output, like {@link GamePassOutputs.assetId}. `filePath` and
  * `fileHash` describe the local file the driver publishes; `buildDesired`
  * computes `fileHash` from the file bytes so `diff` can detect drift without
  * re-uploading unchanged content. Both are `undefined` for a config-only
@@ -197,15 +197,22 @@ export interface PlaceDesiredState {
 	/** Transient previous key to adopt before diffing; never persisted. */
 	readonly movedFrom?: string;
 	/**
-	 * Existing Roblox place ID; Open Cloud cannot create places, so this is an
-	 * input, not an output.
+	 * Existing Roblox place ID the config adopts. Absent for a provisioned
+	 * place, whose ID Roblox assigns on create and State records in
+	 * {@link PlaceOutputs.placeId}.
 	 */
-	readonly placeId: RobloxAssetId;
+	readonly placeId?: RobloxAssetId;
 	/**
 	 * Maximum players per server; positive integer. `undefined` leaves the
 	 * server value untouched.
 	 */
 	readonly serverSize: number | undefined;
+	/**
+	 * Template place a provisioned place is copied from on create; absent
+	 * copies Roblox's Baseplate. Never compared for drift.
+	 * @since unreleased
+	 */
+	readonly templatePlaceId?: RobloxAssetId;
 }
 
 /**
@@ -217,10 +224,8 @@ export interface PlaceDesiredState {
 export const PLACE_MANAGED_METADATA_FIELDS = ["displayName", "description", "serverSize"] as const;
 
 /**
- * Roblox-returned value produced by publishing a place version. The publish
- * endpoint does not return an asset ID (the `placeId` is supplied by the
- * caller); `versionNumber` is the only Roblox-assigned field the response
- * carries.
+ * Roblox-assigned values of a place: the ID of a place bedrock provisioned,
+ * the version number of its last publish, and its icon images.
  *
  * @since 0.1.0
  */
@@ -232,6 +237,12 @@ export interface PlaceOutputs {
 	 */
 	readonly iconAssetIds?: Record<"en-us", RobloxAssetId>;
 	/**
+	 * Roblox ID of a place bedrock provisioned. Absent for an adopted place,
+	 * whose config names the ID.
+	 * @since unreleased
+	 */
+	readonly placeId?: RobloxAssetId;
+	/**
 	 * Auto-incrementing version number assigned by Roblox on every publish.
 	 * `undefined` for a config-only place bedrock has never published.
 	 */
@@ -241,9 +252,10 @@ export interface PlaceOutputs {
 /**
  * Desired state for the singleton universe a config manages.
  *
- * The universe is adopted rather than provisioned: the user supplies an
- * existing `universeId` (Open Cloud cannot mint universes) and bedrock
- * reconciles the declared managed fields against it.
+ * The universe is adopted when the config names its `universeId`, and
+ * provisioned when it does not: bedrock then creates the universe and
+ * records its ID in {@link UniverseOutputs}. Either way bedrock reconciles
+ * the declared managed fields against it.
  *
  * Most managed fields use `T | undefined` to mean "unmanaged": the diff
  * treats `undefined` as absent and the driver omits the field from the
@@ -370,8 +382,11 @@ export interface UniverseDesiredState {
 	 * JSDoc.
 	 */
 	readonly twitterSocialLink?: SocialLink | undefined;
-	/** User-supplied Roblox universe ID; the universe must already exist. */
-	readonly universeId: RobloxAssetId;
+	/**
+	 * Roblox universe ID the config names. Absent when the config names
+	 * none, as for a universe bedrock provisions.
+	 */
+	readonly universeId?: RobloxAssetId;
 	/** Public/private classification. Omission leaves visibility unmanaged. */
 	readonly visibility?: "private" | "public";
 	/**
@@ -648,6 +663,12 @@ export interface UniverseOutputs {
 	readonly iconStartPlaceId?: RobloxAssetId;
 	/** Server-assigned root place ID for the universe. */
 	readonly rootPlaceId: RobloxAssetId;
+	/**
+	 * Roblox ID of a universe bedrock provisioned. Absent for an adopted
+	 * universe, whose config names the ID.
+	 * @since unreleased
+	 */
+	readonly universeId?: RobloxAssetId;
 }
 
 /**

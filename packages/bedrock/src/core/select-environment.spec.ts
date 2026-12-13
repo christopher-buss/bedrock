@@ -366,10 +366,10 @@ describe(selectEnvironment, () => {
 		});
 	});
 
-	it("should return Err(incompletePlaceEntry) when a root place has no overlay supplying placeId", ({
+	it("should resolve a root place with no overlay as a provisioned place without placeId", ({
 		expect,
 	}) => {
-		expect.assertions(4);
+		expect.assertions(1);
 
 		const config: Config = {
 			environments: { production: {} },
@@ -379,36 +379,25 @@ describe(selectEnvironment, () => {
 
 		const result = selectEnvironment(config, "production");
 
-		assert(!result.success);
-		assert(result.err.kind === "incompletePlaceEntry");
+		assert(result.success);
 
-		expect(result.err.kind).toBe("incompletePlaceEntry");
-		expect(result.err.environment).toBe("production");
-		expect(result.err.key).toBe("start-place");
-		expect(result.err.missingField).toBe("placeId");
+		expect(result.data.places).toStrictEqual({ "start-place": START_PLACE });
 	});
 
-	it("should return Err(incompletePlaceEntry) for the first incomplete place when several root entries lack overlays", ({
-		expect,
-	}) => {
-		expect.assertions(2);
+	it("should let a places overlay override the root templatePlaceId", ({ expect }) => {
+		expect.assertions(1);
 
 		const config: Config = {
-			environments: { production: {} },
-			places: {
-				alpha: { filePath: "places/alpha.rbxl" },
-				beta: { filePath: "places/beta.rbxl" },
-			},
+			environments: { production: { places: { lobby: { templatePlaceId: "222" } } } },
+			places: { lobby: { templatePlaceId: "111" } },
 			state: ROOT_STATE,
 		};
 
 		const result = selectEnvironment(config, "production");
 
-		assert(!result.success);
-		assert(result.err.kind === "incompletePlaceEntry");
+		assert(result.success);
 
-		expect(result.err.key).toBe("alpha");
-		expect(result.err.missingField).toBe("placeId");
+		expect(result.data.places).toStrictEqual({ lobby: { templatePlaceId: "222" } });
 	});
 
 	it("should accept a root place when the requested environment overlays it with a placeId", ({
@@ -432,24 +421,77 @@ describe(selectEnvironment, () => {
 		expect(result.data.places!["start-place"]!.filePath).toBe("places/start.rbxl");
 	});
 
-	it("should return Err(incompleteUniverseEntry) when neither root nor env overlay supplies universeId", ({
+	it("should resolve a universe without universeId whose startPlace names a place entry", ({
 		expect,
 	}) => {
-		expect.assertions(3);
+		expect.assertions(1);
 
 		const config: Config = {
-			environments: { production: { universe: { voiceChatEnabled: true } } },
+			environments: {
+				production: {
+					places: { lobby: {} },
+					universe: { startPlace: "lobby", voiceChatEnabled: true },
+				},
+			},
 			state: ROOT_STATE,
 		};
 
 		const result = selectEnvironment(config, "production");
 
-		assert(!result.success);
-		assert(result.err.kind === "incompleteUniverseEntry");
+		assert(result.success);
 
-		expect(result.err.kind).toBe("incompleteUniverseEntry");
-		expect(result.err.missingField).toBe("universeId");
-		expect(result.err.environment).toBe("production");
+		expect(result.data.universe).toStrictEqual({ startPlace: "lobby", voiceChatEnabled: true });
+	});
+
+	it.for([
+		["names no startPlace", { voiceChatEnabled: true }, {}],
+		["names a startPlace with no place entry", { startPlace: "lobby" }, {}],
+		["names a retired startPlace", { startPlace: "lobby" }, { lobby: { retired: true } }],
+	] as const)(
+		"should fail a universe without universeId that %s",
+		([, universe, places], { expect }) => {
+			expect.assertions(1);
+
+			const config = {
+				environments: { production: {} },
+				places,
+				state: ROOT_STATE,
+				universe,
+			} as Config;
+
+			expect(selectEnvironment(config, "production")).toStrictEqual({
+				err: {
+					environment: "production",
+					kind: "incompleteUniverseEntry",
+					missingField: "startPlace",
+				},
+				success: false,
+			});
+		},
+	);
+
+	it("should resolve the adopted Environment of a config whose other Environment provisions without startPlace", ({
+		expect,
+	}) => {
+		expect.assertions(1);
+
+		const config = {
+			environments: {
+				production: { universe: { universeId: "9999999999" } },
+				staging: {},
+			},
+			state: ROOT_STATE,
+			universe: { desktopEnabled: true },
+		} as Config;
+
+		const result = selectEnvironment(config, "production");
+
+		assert(result.success);
+
+		expect(result.data.universe).toStrictEqual({
+			desktopEnabled: true,
+			universeId: "9999999999",
+		});
 	});
 
 	it("should prefix universe.displayName with the default template when an environment declares a label", ({
@@ -1264,10 +1306,10 @@ describe(selectMergedEnvironment, () => {
 		expect(result.err.key).toBe("ghost");
 	});
 
-	it("should return Err(incompletePlaceEntry) for a root place that no overlay completes, matching selectEnvironment", ({
+	it("should merge a root place that no overlay completes without placeId, matching selectEnvironment", ({
 		expect,
 	}) => {
-		expect.assertions(3);
+		expect.assertions(1);
 
 		const config: Config = {
 			environments: { production: {} },
@@ -1276,12 +1318,11 @@ describe(selectMergedEnvironment, () => {
 
 		const mergedResult = selectMergedEnvironment(config, "production");
 
-		assert(!mergedResult.success);
-		assert(mergedResult.err.kind === "incompletePlaceEntry");
+		assert(mergedResult.success);
 
-		expect(mergedResult.err.kind).toBe("incompletePlaceEntry");
-		expect(mergedResult.err.key).toBe("ghost-place");
-		expect(mergedResult.err.missingField).toBe("placeId");
+		expect(mergedResult.data.merged.places).toStrictEqual({
+			"ghost-place": { filePath: "places/ghost.rbxl" },
+		});
 	});
 });
 

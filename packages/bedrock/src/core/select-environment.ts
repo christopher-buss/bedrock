@@ -49,12 +49,14 @@ export interface UnknownEnvironmentError {
 /**
  * Failure surfaced when a merged place entry is missing `placeId`: a root
  * place declared without a matching per-environment overlay to supply it.
- * Open Cloud cannot mint places, so the ID is the one field no layer can
- * default. Surfacing it at the resolution boundary attributes the missing
+ * Before places could be provisioned, the ID was the one field no layer
+ * could default. Surfacing it at the resolution boundary attributes the missing
  * field to the offending entry's key instead of letting the deploy fail
  * later against a place it cannot address. `filePath` is not required: an
  * entry without one is a config-only place.
  *
+ * @deprecated No longer returned: a place entry without `placeId` is
+ *   provisioned.
  * @since 0.1.0
  */
 export interface IncompletePlaceEntryError {
@@ -69,11 +71,11 @@ export interface IncompletePlaceEntryError {
 }
 
 /**
- * Failure surfaced when a merged `universe` block lacks `universeId`.
- * The schema-level XOR rule normally prevents this by requiring
- * `universeId` either at the root or on every per-environment overlay;
- * this error remains as a typed safety net for callers that bypass
- * `validateConfig` and hand a `Config` to `selectEnvironment` directly.
+ * Failure surfaced when the merged `universe` block of the selected
+ * Environment names no `universeId`, so bedrock provisions it, and its
+ * `startPlace` names no place entry that Environment deploys. Validation
+ * checks this only for the Environment a run selects, so a config whose
+ * other Environments adopt their universe still deploys them.
  *
  * @since 0.1.0
  */
@@ -82,8 +84,11 @@ export interface IncompleteUniverseEntryError {
 	readonly environment: string;
 	/** Literal discriminator for narrowing. */
 	readonly kind: "incompleteUniverseEntry";
-	/** Field that the merged entry lacks. V1 only surfaces `"universeId"`. */
-	readonly missingField: "universeId";
+	/**
+	 * Field that the merged entry lacks. Only `"startPlace"` is returned:
+	 * a universe without `universeId` is provisioned.
+	 */
+	readonly missingField: "startPlace" | "universeId";
 }
 
 /**
@@ -153,6 +158,7 @@ export interface IncompleteProductEntryError {
 export type SelectEnvironmentError =
 	| IncompleteBadgeEntryError
 	| IncompletePassEntryError
+	// eslint-disable-next-line ts/no-deprecated -- kept in the public union until a breaking release removes it.
 	| IncompletePlaceEntryError
 	| IncompleteProductEntryError
 	| IncompleteUniverseEntryError
@@ -672,33 +678,32 @@ function resolveProducts(
 }
 
 function resolveUniverse(
-	{ universe }: MergedConfig,
+	{ places, universe }: MergedConfig,
 	environment: string,
 ): Result<ResolvedUniverseEntry | undefined, IncompleteUniverseEntryError> {
 	if (universe === undefined) {
 		return { data: undefined, success: true };
 	}
 
-	const { universeId } = universe;
-	if (universeId === undefined) {
+	// `universeId` stays optional: a universe without one is provisioned,
+	// and its `startPlace` names the place entry that takes its root place.
+	const { startPlace, universeId } = universe;
+	const start = startPlace === undefined ? undefined : places?.[startPlace];
+	if (universeId === undefined && (start === undefined || "retired" in start)) {
 		return {
-			err: { environment, kind: "incompleteUniverseEntry", missingField: "universeId" },
+			err: { environment, kind: "incompleteUniverseEntry", missingField: "startPlace" },
 			success: false,
 		};
 	}
 
-	return { data: resolveNone({ ...universe, universeId }), success: true };
+	return { data: resolveNone(universe), success: true };
 }
 
-function resolvePlaces(
-	{ places }: MergedConfig,
-	environment: string,
-): Result<
-	Record<string, ResourceEntry<ResolvedPlaceEntry>> | undefined,
-	IncompletePlaceEntryError
-> {
+function resolvePlaces({
+	places,
+}: MergedConfig): Record<string, ResourceEntry<ResolvedPlaceEntry>> | undefined {
 	if (places === undefined) {
-		return { data: undefined, success: true };
+		return undefined;
 	}
 
 	const resolved: Record<string, ResourceEntry<ResolvedPlaceEntry>> = {};
@@ -708,24 +713,17 @@ function resolvePlaces(
 			continue;
 		}
 
-		const { icon, placeId, ...rest } = entry;
-		if (placeId === undefined) {
-			return {
-				err: { key, environment, kind: "incompletePlaceEntry", missingField: "placeId" },
-				success: false,
-			};
-		}
-
 		// `filePath` stays optional: an entry without one is a config-only
-		// place bedrock reconciles by metadata alone.
+		// place bedrock reconciles by metadata alone. `placeId` stays optional
+		// too: an entry without one is a place bedrock provisions.
+		const { icon, ...rest } = entry;
 		resolved[key] = {
 			...rest,
 			...("icon" in entry ? { icon: icon === none ? undefined : icon } : {}),
-			placeId,
 		};
 	}
 
-	return { data: resolved, success: true };
+	return resolved;
 }
 
 function resolveOtherCollections(
@@ -737,11 +735,7 @@ function resolveOtherCollections(
 		return passes;
 	}
 
-	const places = resolvePlaces(merged, environment);
-	if (!places.success) {
-		return places;
-	}
-
+	const places = resolvePlaces(merged);
 	const products = resolveProducts(merged, environment);
 	if (!products.success) {
 		return products;
@@ -755,7 +749,7 @@ function resolveOtherCollections(
 	return {
 		data: {
 			...(passes.data === undefined ? {} : { passes: passes.data }),
-			...(places.data === undefined ? {} : { places: places.data }),
+			...(places === undefined ? {} : { places }),
 			...(products.data === undefined ? {} : { products: products.data }),
 			...(universe.data === undefined ? {} : { universe: universe.data }),
 		},

@@ -1,7 +1,7 @@
 import { assert, describe, it } from "vitest";
 
 import { UnexpectedResponseError } from "../../../errors/unexpected-response.ts";
-import { parsePublishResponse } from "./parsers.ts";
+import { parseCreatePlaceResponse, parsePublishResponse } from "./parsers.ts";
 
 describe(parsePublishResponse, () => {
 	it("should return success with the parsed versionNumber for an object body", ({ expect }) => {
@@ -162,5 +162,61 @@ describe(parsePublishResponse, () => {
 		assert(!result.success);
 
 		expect(result.err.statusCode).toBe(201);
+	});
+});
+
+describe(parseCreatePlaceResponse, () => {
+	it("should return the new place ID as a string", ({ expect }) => {
+		expect.assertions(1);
+
+		const result = parseCreatePlaceResponse({
+			body: { placeId: 84877747716870 },
+			headers: { "content-type": "application/json" },
+			status: 200,
+		});
+
+		expect(result).toStrictEqual({ data: { placeId: "84877747716870" }, success: true });
+	});
+
+	it("should accept a stringified JSON body served under text/plain", ({ expect }) => {
+		expect.assertions(1);
+
+		const result = parseCreatePlaceResponse({
+			body: '{"placeId":7}',
+			headers: { "content-type": "text/plain" },
+			status: 200,
+		});
+
+		expect(result).toStrictEqual({ data: { placeId: "7" }, success: true });
+	});
+
+	it.for([
+		["a missing placeId", {}],
+		["a string placeId", { placeId: "7" }],
+		["a fractional placeId", { placeId: 1.5 }],
+		["a non-object body", 7],
+	] as const)("should return an UnexpectedResponseError for %s", ([, body], { expect }) => {
+		expect.assertions(3);
+
+		const result = parseCreatePlaceResponse({ body, headers: {}, status: 200 });
+
+		assert(!result.success);
+
+		expect(result.err).toBeInstanceOf(UnexpectedResponseError);
+		expect(result.err.message).toBe("Malformed create place response");
+		expect(result.err.statusCode).toBe(200);
+	});
+
+	it("should name the create place route when the string body is not valid JSON", ({
+		expect,
+	}) => {
+		expect.assertions(2);
+
+		const result = parseCreatePlaceResponse({ body: "nope", headers: {}, status: 200 });
+
+		assert(!result.success);
+
+		expect(result.err.message).toBe("Malformed create place response");
+		expect(result.err.details).toBe("nope");
 	});
 });

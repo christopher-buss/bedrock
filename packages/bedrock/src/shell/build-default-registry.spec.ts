@@ -13,7 +13,8 @@ import {
 import type { ResourceLiveState } from "../core/live-state.ts";
 import type { ResolvedConfig } from "../core/schema.ts";
 import type { DriverRegistry } from "../ports/resource-driver.ts";
-import { buildDefaultRegistry } from "./build-default-registry.ts";
+import { asRobloxAssetId } from "../types/ids.ts";
+import { buildDefaultRegistry, buildUniverseDriver } from "./build-default-registry.ts";
 
 const STATE_CONFIG = { backend: "gist" as const, gistId: "abc123" };
 
@@ -271,5 +272,77 @@ describe(buildDefaultRegistry, () => {
 				{ kind: "none" },
 			]);
 		});
+	});
+});
+
+describe(buildUniverseDriver, () => {
+	it("should return Err(missingCredential) when BEDROCK_API_KEY is unset", ({ expect }) => {
+		expect.assertions(1);
+
+		const result = buildUniverseDriver({
+			getEnv: environmentFrom({}),
+			readFile: neverReadFileAsync,
+		});
+
+		expect(result).toStrictEqual({
+			err: { kind: "missingCredential", purpose: "registry", variable: "BEDROCK_API_KEY" },
+			success: false,
+		});
+	});
+
+	it("should create a universe with BEDROCK_API_KEY through the httpClient", async ({
+		expect,
+	}) => {
+		expect.assertions(2);
+
+		const httpClient = createFakeHttpClient().mockResponse({
+			body: { rootPlaceId: 901, universeId: 900 },
+			status: 200,
+		});
+		const result = buildUniverseDriver({
+			getEnv: environmentFrom({ BEDROCK_API_KEY: "rbx-test" }),
+			httpClient,
+			readFile: neverReadFileAsync,
+		});
+		assert(result.success);
+
+		const created = await result.data.createUniverse!({
+			templatePlaceId: asRobloxAssetId("95206881"),
+		});
+
+		expect(created).toStrictEqual({
+			data: { rootPlaceId: "901", universeId: "900" },
+			success: true,
+		});
+		expect(httpClient.requests[0]!.config.credential).toStrictEqual({
+			apiKey: "rbx-test",
+			kind: "apiKey",
+		});
+	});
+
+	it("should upload the experience icon from its file through the assets client", async ({
+		expect,
+	}) => {
+		expect.assertions(2);
+
+		const reads: Array<string> = [];
+		const httpClient = createFakeHttpClient()
+			.mockResponse({ body: validUniverseBody(), status: 200 })
+			.mockApiError({ statusCode: 400 });
+		const result = buildUniverseDriver({
+			credential: { apiKey: "rbx-test", kind: "apiKey" },
+			getEnv: environmentFrom({}),
+			httpClient,
+			readFile: async (path) => {
+				reads.push(path);
+				return rbxlReadFileAsync();
+			},
+		});
+		assert(result.success);
+
+		await result.data.create(universeDesired({ icon: { "en-us": "icon.png" } }));
+
+		expect(reads).toStrictEqual(["icon.png"]);
+		expect(httpClient.requests[1]!.request.url).toBe("/assets/v1/assets");
 	});
 });

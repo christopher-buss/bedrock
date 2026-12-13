@@ -15,6 +15,7 @@ import {
 	type LiveSnapshot,
 	refreshLiveState,
 } from "../index.ts";
+import { savedUniverseId } from "./resolve-roblox-id.ts";
 
 describe(refreshLiveState, () => {
 	it("should return new State with Live values while retaining file fields, keys and bookkeeping", ({
@@ -126,7 +127,10 @@ describe(refreshLiveState, () => {
 			]),
 			place: new Map([[place.placeId, { kind: "place", outputs: {}, serverSize: 20 }]]),
 			universe: new Map([
-				[universe.universeId, { kind: "universe", outputs: {}, voiceChatEnabled: false }],
+				[
+					savedUniverseId(universe),
+					{ kind: "universe", outputs: {}, voiceChatEnabled: false },
+				],
 			]),
 		};
 

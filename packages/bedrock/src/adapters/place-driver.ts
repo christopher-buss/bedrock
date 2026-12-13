@@ -1,4 +1,5 @@
-import { ApiError, OpenCloudError, type RequestOptions, type Result } from "@bedrock-rbx/ocale";
+import type { OpenCloudError } from "@bedrock-rbx/ocale";
+import { ApiError, type RequestOptions, type Result } from "@bedrock-rbx/ocale";
 import type { AssetsClient } from "@bedrock-rbx/ocale/assets";
 import type { PlacesClient } from "@bedrock-rbx/ocale/places";
 import type { UniverseOwner, UniversesClient } from "@bedrock-rbx/ocale/universes";
@@ -9,21 +10,21 @@ import {
 	isPlaceIconForgotten,
 	isPlaceIconImageChanged,
 } from "../core/kinds/place.ts";
-import type { ResourceLiveState } from "../core/live-state.ts";
 import { withRedactedIcon } from "../core/redacted-icon.ts";
+import { resolvePlaceId, savedPlaceId } from "../core/resolve-roblox-id.ts";
 import type { PlaceDesiredState, PlaceOutputs, ResourceCurrentState } from "../core/resources.ts";
-import { retiredResourceName } from "../core/retired-resource-name.ts";
-import { rootPlaceRetirementRefusal } from "../core/retirement-refusals.ts";
-import type { ResourceApplyContext, ResourceDriver } from "../ports/resource-driver.ts";
-import { asRobloxAssetId, type RobloxAssetId } from "../types/ids.ts";
-import {
-	readLiveIconOutputsAsync,
-	reconcileAssetIconAsync,
-	recordedImageInputs,
-	setAssetIconAsync,
-} from "./asset-icon.ts";
+import type {
+	ResourceApplyContext,
+	ResourceDriver,
+	ResourceReadContext,
+} from "../ports/resource-driver.ts";
+import type { RobloxAssetId } from "../types/ids.ts";
+import { reconcileAssetIconAsync, recordedImageInputs, setAssetIconAsync } from "./asset-icon.ts";
 import { applyRequestOptions } from "./create-request-options.ts";
 import { liveIconReader, placeIconOutputs } from "./live-icon-outputs.ts";
+import { createPlaceAsync } from "./place-create.ts";
+import { listPlacesAsync, type PlaceLiveReadDeps, readPlaceAsync } from "./place-live-reads.ts";
+import { retirePlaceAsync } from "./place-retire.ts";
 
 /**
  * Dependencies of `createPlaceDriver`. `universeId` is captured at
@@ -90,13 +91,16 @@ interface PublishInputs {
 	readonly current: ResourceCurrentState<"place"> | undefined;
 	readonly desired: PlaceDesiredState;
 	readonly options: RequestOptions | undefined;
+	/** Roblox ID of the place every call addresses. */
+	readonly placeId: RobloxAssetId;
 }
 
 /**
  * Wraps {@link PlacesClient} as a `ResourceDriver<"place">`. `create` and
- * `update` are both thin wrappers over a shared publish helper because the
- * upstream Open Cloud call is identical either way: there is no "create
- * place" endpoint (the place is user-supplied input), only "publish version".
+ * `update` share one publish helper. A `create` for a place that names no
+ * `placeId` first creates the place by copying its `templatePlaceId`
+ * (Roblox's Baseplate when absent) and records the new ID in
+ * `outputs.placeId`; an adopted place is published to the ID it names.
  *
  * Format is detected from the file extension (`.rbxl` → binary,
  * `.rbxlx` → XML); any other extension returns an `ApiError`-backed failure
@@ -112,8 +116,15 @@ interface PublishInputs {
  * `read` (since unreleased) returns display name, description and server size.
  * `list` (since unreleased) pages through the universe's places, then reads
  * each one, because the list carries no server size.
+ * `probeCreate` (since unreleased) sends a create with no template, which
+ * Roblox rejects without creating a place.
  * File paths, hashes and published versions are unreadable and stay absent.
  * A missing place returns `Ok(undefined)`; other read failures are retained.
+ *
+ * `retire` refuses the root place, then clears the description and sets
+ * `serverSize` to 1. An adopted place takes a timestamped deprecated name. A
+ * provisioned place is renamed `[Retired] <Key>` and loses its icon, which
+ * needs the assets client; Open Cloud cannot delete it, so it stays live.
  *
  * @since 0.1.0
  *
@@ -188,133 +199,67 @@ interface PublishInputs {
 export function createPlaceDriver(deps: PlaceDriverDeps): ResourceDriver<"place"> {
 	return {
 		async create(desired, context) {
-			return publishPlaceAsync(deps, publishInputs(undefined, desired, context));
-		},
-		async list() {
-			return listPlacesAsync(deps);
+			return createPlaceAsync(deps, {
+				context,
+				desired,
+				publish: async (inputs) => {
+					return publishPlaceAsync(deps, publishInputs({ context, ...inputs }));
+				},
+			});
 		},
 		...liveIconReader<"place">(deps.icon?.assets),
-		async read(placeId) {
-			return readPlaceAsync(deps, placeId);
-		},
+		...placeReads(deps),
 		async retire(current, context) {
-			return retirePlaceAsync(deps, { context, current });
+			return retirePlaceAsync(deps, { current, options: applyRequestOptions(context) });
 		},
 		// eslint-disable-next-line better-max-params/better-max-params -- signature is fixed by the ResourceDriver.update port contract (current, desired, context).
 		async update(current, desired, context) {
-			return publishPlaceAsync(deps, publishInputs(current, desired, context));
+			const placeId = desired.placeId ?? savedPlaceId(current);
+			return publishPlaceAsync(deps, publishInputs({ context, current, desired, placeId }));
 		},
 	};
 }
 
-// eslint-disable-next-line better-max-params/better-max-params -- mirrors the ResourceDriver.update port contract (current, desired, context).
-function publishInputs(
-	current: ResourceCurrentState<"place"> | undefined,
-	desired: PlaceDesiredState,
-	context: ResourceApplyContext | undefined,
-): PublishInputs {
+function liveReadDeps(
+	{ client, icon, universeId }: PlaceDriverDeps,
+	context: ResourceReadContext | undefined,
+): PlaceLiveReadDeps {
+	return { assets: icon?.assets, client, options: applyRequestOptions(context), universeId };
+}
+
+function placeReads(
+	deps: PlaceDriverDeps,
+): Required<Pick<ResourceDriver<"place">, "list" | "probeCreate" | "read">> {
+	return {
+		async list(context) {
+			return listPlacesAsync(liveReadDeps(deps, context));
+		},
+		probeCreate: async (context) => {
+			return deps.client.create(
+				{ universeId: deps.universeId },
+				applyRequestOptions(context),
+			);
+		},
+		async read(placeId, context) {
+			return readPlaceAsync(liveReadDeps(deps, context), placeId);
+		},
+	};
+}
+
+function publishInputs({
+	context,
+	current,
+	desired,
+	placeId,
+}: Pick<PublishInputs, "context" | "current" | "desired" | "placeId">): PublishInputs {
 	return {
 		artifact: context?.artifact,
 		context,
 		current,
 		desired,
 		options: applyRequestOptions(context),
+		placeId,
 	};
-}
-
-async function readPlaceAsync(
-	deps: PlaceDriverDeps,
-	placeId: string,
-): Promise<Result<ResourceLiveState<"place"> | undefined, OpenCloudError>> {
-	const result = await deps.client.get({ placeId, universeId: deps.universeId });
-	if (!result.success) {
-		return result.err instanceof ApiError && result.err.statusCode === 404
-			? { data: undefined, success: true }
-			: result;
-	}
-
-	return {
-		data: {
-			description: result.data.description,
-			displayName: result.data.displayName,
-			kind: "place",
-			outputs: await readLiveIconOutputsAsync(deps.icon?.assets, placeId),
-			serverSize: result.data.serverSize,
-		},
-		success: true,
-	};
-}
-
-async function listPlacesAsync(
-	deps: PlaceDriverDeps,
-): Promise<Result<ReadonlyMap<RobloxAssetId, ResourceLiveState<"place">>, OpenCloudError>> {
-	const ids: Array<RobloxAssetId> = [];
-	let pageToken: string | undefined;
-	do {
-		const listed = await deps.client.list({
-			universeId: deps.universeId,
-			...(pageToken === undefined ? {} : { pageToken }),
-		});
-		if (!listed.success) {
-			return listed;
-		}
-
-		ids.push(...listed.data.items.map(({ id }) => asRobloxAssetId(id)));
-		pageToken = listed.data.nextPageToken;
-	} while (pageToken !== undefined);
-
-	const places = new Map<RobloxAssetId, ResourceLiveState<"place">>();
-	for (const id of ids) {
-		const read = await readPlaceAsync(deps, id);
-		if (!read.success) {
-			return read;
-		}
-
-		if (read.data !== undefined) {
-			places.set(id, read.data);
-		}
-	}
-
-	return { data: places, success: true };
-}
-
-async function retirePlaceAsync(
-	dependencies: PlaceDriverDeps,
-	{
-		context,
-		current,
-	}: {
-		readonly context: ResourceApplyContext | undefined;
-		readonly current: ResourceCurrentState<"place">;
-	},
-): Promise<Result<undefined, OpenCloudError>> {
-	const options = applyRequestOptions(context);
-	const place = await dependencies.client.get(
-		{ placeId: current.placeId, universeId: dependencies.universeId },
-		options,
-	);
-	if (!place.success) {
-		return place;
-	}
-
-	if (place.data.root) {
-		return {
-			err: new OpenCloudError(rootPlaceRetirementRefusal(current.key, current.placeId)),
-			success: false,
-		};
-	}
-
-	const updated = await dependencies.client.update(
-		{
-			description: "",
-			displayName: retiredResourceName(new Date()),
-			placeId: current.placeId,
-			serverSize: 1,
-			universeId: dependencies.universeId,
-		},
-		options,
-	);
-	return updated.success ? { data: undefined, success: true } : updated;
 }
 
 function detectFormat(filePath: string): "rbxl" | "rbxlx" | undefined {
@@ -333,14 +278,14 @@ async function publishVersionAsync(
 	dependencies: PlaceDriverDeps,
 	{
 		artifact,
-		desired,
 		filePath,
 		options,
+		placeId,
 	}: {
 		readonly artifact: Uint8Array | undefined;
-		readonly desired: PlaceDesiredState;
 		readonly filePath: string;
 		readonly options: RequestOptions | undefined;
+		readonly placeId: RobloxAssetId;
 	},
 ): Promise<Result<PlaceOutputs, OpenCloudError>> {
 	const format = detectFormat(filePath);
@@ -361,7 +306,7 @@ async function publishVersionAsync(
 			// so the ocale wire type rejects SharedArrayBuffer at the call site.
 			body: Uint8Array.from(body),
 			format,
-			placeId: desired.placeId,
+			placeId,
 			universeId: dependencies.universeId,
 		},
 		options,
@@ -382,7 +327,7 @@ function isMetadataOnlyUpdate(inputs: PublishInputs): boolean {
 		current !== undefined &&
 		current.fileHash === desired.fileHash &&
 		current.filePath === desired.filePath &&
-		current.placeId === desired.placeId &&
+		resolvePlaceId(current, current) === resolvePlaceId(desired, current) &&
 		(Object.keys(changedPlaceMetadata(desired, current)).length > 0 ||
 			isIconChangedOrRestored(inputs) ||
 			isPlaceIconForgotten(desired, current))
@@ -403,13 +348,13 @@ async function resolveOutputsAsync(
 	dependencies: PlaceDriverDeps,
 	inputs: PublishInputs,
 ): Promise<Result<PlaceOutputs, OpenCloudError>> {
-	const { artifact, current, desired, options } = inputs;
+	const { artifact, current, desired, options, placeId } = inputs;
 	const { filePath } = desired;
 	if (filePath === undefined || (artifact === undefined && isMetadataOnlyUpdate(inputs))) {
 		return { data: current?.outputs ?? { versionNumber: undefined }, success: true };
 	}
 
-	return publishVersionAsync(dependencies, { artifact, desired, filePath, options });
+	return publishVersionAsync(dependencies, { artifact, filePath, options, placeId });
 }
 
 async function readOwnerAsync(
@@ -422,7 +367,7 @@ async function readOwnerAsync(
 
 async function reconcilePlaceIconAsync(
 	{ icon, readFile, universeId }: PlaceDriverDeps,
-	{ context, current, desired, options }: PublishInputs,
+	{ context, current, desired, options, placeId }: PublishInputs,
 ): Promise<Result<Pick<PlaceOutputs, "iconAssetIds">, OpenCloudError>> {
 	const recorded = current?.outputs.iconAssetIds;
 	const isImageChanged = isPlaceIconImageChanged(desired, current);
@@ -444,7 +389,7 @@ async function reconcilePlaceIconAsync(
 					onPendingModeration: context?.onIconPendingModeration,
 					options,
 					owner: async () => readOwnerAsync(universes, { options, universeId }),
-					placeId: desired.placeId,
+					placeId,
 				},
 			);
 		},
@@ -452,11 +397,31 @@ async function reconcilePlaceIconAsync(
 	});
 }
 
+/**
+ * The Current state to record after a create or update. A provisioned place
+ * keeps its ID in Outputs; the template is read only by the create, so State
+ * never records it.
+ *
+ * @param inputs - The desired state and the place ID the calls addressed.
+ * @param outputs - Published outputs merged with the reconciled icon.
+ * @returns The Current state of the place.
+ */
+function trackedPlace(
+	{ desired, placeId }: Pick<PublishInputs, "desired" | "placeId">,
+	{ placeId: _recorded, ...outputs }: PlaceOutputs,
+): ResourceCurrentState<"place"> {
+	const { templatePlaceId: _template, ...tracked } = desired;
+	return {
+		...tracked,
+		outputs: { ...outputs, ...(desired.placeId === undefined ? { placeId } : {}) },
+	};
+}
+
 async function publishPlaceAsync(
 	dependencies: PlaceDriverDeps,
 	inputs: PublishInputs,
 ): Promise<Result<ResourceCurrentState<"place">, OpenCloudError>> {
-	const { current, desired, options } = inputs;
+	const { current, desired, options, placeId } = inputs;
 	const outputs = await resolveOutputsAsync(dependencies, inputs);
 	if (!outputs.success) {
 		return outputs;
@@ -465,7 +430,7 @@ async function publishPlaceAsync(
 	const metadata = changedPlaceMetadata(desired, current);
 	if (Object.keys(metadata).length > 0) {
 		const metadataResult = await dependencies.client.update(
-			{ ...metadata, placeId: desired.placeId, universeId: dependencies.universeId },
+			{ ...metadata, placeId, universeId: dependencies.universeId },
 			options,
 		);
 		if (!metadataResult.success) {
@@ -479,5 +444,5 @@ async function publishPlaceAsync(
 	}
 
 	const { iconAssetIds: _recorded, ...published } = outputs.data;
-	return { data: { ...desired, outputs: { ...published, ...icon.data } }, success: true };
+	return { data: trackedPlace(inputs, { ...published, ...icon.data }), success: true };
 }

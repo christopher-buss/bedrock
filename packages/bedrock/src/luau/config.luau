@@ -74,7 +74,8 @@ export type RedactedPlaceOverride = {
 	icon: { ["en-us"]: string, [string]: never }?,
 }
 
--- Body of a root `places` entry. The environment supplies placeId.
+-- Body of a root `places` entry. An environment overlay may supply placeId;
+-- without one the place is provisioned from templatePlaceId.
 -- "$none" removes the place icon.
 export type PlaceEntry = {
 	movedFrom: string?,
@@ -85,6 +86,7 @@ export type PlaceEntry = {
 	icon: ({ ["en-us"]: string, [string]: never } | "$none")?,
 	redacted: (boolean | RedactedPlaceOverride)?,
 	serverSize: number?,
+	templatePlaceId: string?,
 }
 
 -- Display title and destination of a universe social link.
@@ -100,14 +102,19 @@ export type UniverseEntry = {
 	discordSocialLink: (SocialLink | "$none")?,
 	displayName: string?,
 	facebookSocialLink: (SocialLink | "$none")?,
+	-- Roblox group that must own the universe; checked, never written.
+	groupId: string?,
 	guildedSocialLink: (SocialLink | "$none")?,
 	icon: ({ ["en-us"]: string, [string]: never } | "$none")?,
 	mobileEnabled: boolean?,
 	privateServerPriceRobux: (number | "$none")?,
 	robloxGroupSocialLink: (SocialLink | "$none")?,
+	-- Place entry Key that takes the root place of a provisioned universe.
+	startPlace: string?,
 	tabletEnabled: boolean?,
 	twitchSocialLink: (SocialLink | "$none")?,
 	twitterSocialLink: (SocialLink | "$none")?,
+	-- Existing universe to adopt; omit it to provision one.
 	universeId: string?,
 	voiceChatEnabled: boolean?,
 	visibility: ("public" | "private")?,
@@ -184,16 +191,18 @@ export type BadgeOverlay = {
 	redacted: (boolean | RedactedBadgeOverride)?,
 }
 
--- A place overlay keeps the environment-specific identity required.
+-- A place overlay adopts the environment's place with placeId, or
+-- provisions it when placeId is absent.
 export type PlaceOverlay = {
 	[string]: never,
-	placeId: string,
+	placeId: string?,
 	description: string?,
 	displayName: string?,
 	filePath: string?,
 	icon: ({ ["en-us"]: string, [string]: never } | "$none")?,
 	redacted: (boolean | RedactedPlaceOverride)?,
 	serverSize: number?,
+	templatePlaceId: string?,
 }
 
 -- Shared redaction values projected onto each applicable resource kind.
@@ -396,12 +405,9 @@ type function CheckedConfig(actual: type, expected: type, authored: type, builti
 						if overlay:is("table") then
 							local identity = overlay:readproperty(types.singleton("universeId"))
 							local hasIdentity = identity ~= nil and not identity:issubtypeof(types.singleton(nil))
+							-- An overlay without an identity provisions its universe.
 							if rootAuthority and hasIdentity then
 								return path .. ".universe.universeId is already declared at the root"
-							elseif not rootAuthority then
-								if not hasIdentity or (identity and types.singleton(nil):issubtypeof(identity)) then
-									return path .. ".universe.universeId is required without a root identity"
-								end
 							end
 						end
 					end

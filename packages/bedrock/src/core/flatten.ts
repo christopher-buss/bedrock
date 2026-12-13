@@ -103,13 +103,21 @@ export interface PlaceDesiredInput {
 	readonly kind: "place";
 	/** Previous key to adopt before reconciliation. */
 	readonly movedFrom?: string;
-	/** Existing Roblox place ID, validated and branded at flatten time. */
-	readonly placeId: RobloxAssetId;
+	/**
+	 * Existing Roblox place ID, validated and branded at flatten time.
+	 * Absent for a place bedrock provisions.
+	 */
+	readonly placeId?: RobloxAssetId;
 	/**
 	 * Maximum players per server; `undefined` leaves the server value
 	 * untouched.
 	 */
 	readonly serverSize: number | undefined;
+	/**
+	 * Template place a provisioned place is copied from on create.
+	 * @since unreleased
+	 */
+	readonly templatePlaceId?: RobloxAssetId;
 }
 
 /**
@@ -220,8 +228,11 @@ export interface UniverseDesiredInput {
 	 * `UniverseDesiredState`.
 	 */
 	readonly twitterSocialLink?: SocialLink | undefined;
-	/** Existing Roblox universe ID, validated and branded at flatten time. */
-	readonly universeId: RobloxAssetId;
+	/**
+	 * Roblox universe ID the config names, validated and branded at flatten
+	 * time. Absent when bedrock provisions the universe.
+	 */
+	readonly universeId?: RobloxAssetId;
 	/** Public/private classification; absent when unmanaged. */
 	readonly visibility?: "private" | "public";
 	/**

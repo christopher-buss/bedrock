@@ -280,7 +280,8 @@ describe(renderDeployError, () => {
 		},
 		{
 			err: { kind: "interrupted" },
-			expected: "interrupted after the provision stage: the build and publish did not run",
+			expected:
+				"interrupted: nothing started after the Interrupt, and State keeps what finished before it",
 		},
 		{
 			err: { kind: "missingBuildStep" },

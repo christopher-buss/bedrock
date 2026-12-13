@@ -2,6 +2,7 @@ import { asRobloxAssetId, type RobloxAssetId } from "../types/ids.ts";
 import type { EditFields } from "./config-editor/edit-config.ts";
 import { environmentPrefix, withoutPrefix } from "./environment-prefix.ts";
 import type { LiveSnapshot, ResourceLiveState } from "./live-state.ts";
+import { resolvePlaceId } from "./resolve-roblox-id.ts";
 import type { Config } from "./schema.ts";
 
 /**
@@ -82,29 +83,7 @@ export function declaredPlaceIds(
 ): ReadonlyArray<readonly [RobloxAssetId, string]> {
 	const overlay = config.environments[environment]?.places ?? {};
 	return Object.entries(overlay).flatMap(([key, entry]) => {
-		return "placeId" in entry ? [[asRobloxAssetId(entry.placeId), key] as const] : [];
-	});
-}
-
-/**
- * The first other Environment a place selection does not link in. A place
- * entry needs a `placeId` in every Environment, so no deploy can create it.
- *
- * @param config - Config listing every Environment.
- * @param selection - Source Environment and the selected links.
- * @returns The Environment, or `undefined` when every one is linked.
- */
-export function unlinkedEnvironment(
-	config: Config,
-	{
-		environment,
-		links,
-	}: {
-		readonly environment: string;
-		readonly links: Readonly<Record<string, RobloxAssetId>> | undefined;
-	},
-): string | undefined {
-	return Object.keys(config.environments).find((other) => {
-		return other !== environment && links?.[other] === undefined;
+		const placeId = resolvePlaceId(entry);
+		return placeId === undefined ? [] : [[asRobloxAssetId(placeId), key] as const];
 	});
 }

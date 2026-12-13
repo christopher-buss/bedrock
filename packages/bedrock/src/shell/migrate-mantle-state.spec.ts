@@ -758,6 +758,31 @@ describe(migrateMantleState, () => {
 		expect(result.data.config.universe!.universeId).toBe("6031475575");
 	});
 
+	it("should carry the mantle groupId into the universe config but not into State", async ({
+		expect,
+	}) => {
+		expect.assertions(4);
+
+		const result = await migrateMantleState({
+			configFormat: "typescript",
+			readFile: fakeReadFile(SINGLE_ENV_YAML.replace("groupId: ~", "groupId: 12345")),
+			stateFilePath: ".mantle-state.yml",
+		});
+
+		assert(result.success);
+
+		const state = result.data.statesByEnvironment["production"];
+		assert(state !== undefined);
+
+		const [resource] = state.resources;
+		assert(resource !== undefined);
+
+		expect(result.data.config.universe!.groupId).toBe("12345");
+		expect(result.data.configFileContent).toContain('groupId: "12345"');
+		expect(result.data.warnings).toStrictEqual([]);
+		expect(resource).not.toHaveProperty("groupId");
+	});
+
 	it("should return primaryEnvironmentRequired with an empty available list when no environments are declared", async ({
 		expect,
 	}) => {

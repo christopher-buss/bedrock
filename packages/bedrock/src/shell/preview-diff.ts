@@ -26,6 +26,7 @@ import type { DriverRegistry } from "../ports/resource-driver.ts";
 import type { StateLockError, StateLockHolding, StateLockPort } from "../ports/state-lock-port.ts";
 import type { StatePort } from "../ports/state-port.ts";
 import type { ResourceKey } from "../types/ids.ts";
+import { bindStateStartPlaceAsync } from "./bind-start-place.ts";
 import type { RegistryConfigError } from "./build-default-registry.ts";
 import type { PluginStateBackendError, UnsupportedBackendError } from "./build-state-port.ts";
 import { type FreeBadgeQuota, freeBadgeQuotaOf } from "./check-capacity.ts";
@@ -118,6 +119,7 @@ export interface PreviewDiffOptions extends LiveCheckOptions, PreviewSpendOption
 export type PreviewDiffError =
 	| IncompleteBadgeEntryError
 	| IncompletePassEntryError
+	// eslint-disable-next-line ts/no-deprecated -- kept in the public union until a breaking release removes it.
 	| IncompletePlaceEntryError
 	| IncompleteProductEntryError
 	| IncompleteUniverseEntryError
@@ -411,17 +413,44 @@ async function finishPreviewAsync({
 	};
 }
 
+/**
+ * Read the saved State and its live readers, with the start place bound to
+ * the universe's root place as the Deploy binds it before its Diff.
+ *
+ * @param environment - The Environment the preview compares.
+ * @param dependencies - The resolved preview dependencies.
+ * @returns The baseline the preview diffs, or why it could not be read.
+ */
+async function readBoundBaselineAsync(
+	environment: string,
+	dependencies: ResolvedDependencies,
+): Promise<Result<PreviewBaseline, PreviewDiffError>> {
+	const prior = await readPreviewLiveRegistryAsync(environment, dependencies.liveRegistry);
+	if (!prior.success) {
+		return prior;
+	}
+
+	const bound = await bindStateStartPlaceAsync({
+		config: prior.data.config,
+		environment,
+		state: prior.data.state,
+		universe: () => ({ data: prior.data.registry?.universe, success: true }),
+	});
+	return bound.success ? { data: { ...prior.data, state: bound.data }, success: true } : bound;
+}
+
 async function runPreviewAsync(
 	environment: string,
 	dependencies: ResolvedDependencies,
 ): Promise<Result<DiffPreview, PreviewDiffError>> {
-	const prior = await readPreviewLiveRegistryAsync(environment, dependencies.liveRegistry);
+	const prior = await readBoundBaselineAsync(environment, dependencies);
 	if (!prior.success) {
 		return prior;
 	}
 
 	const desired = await buildPreviewDesiredAsync({
 		...dependencies,
+		config: prior.data.config,
 		environment,
 		universe: prior.data.registry?.universe,
 	});

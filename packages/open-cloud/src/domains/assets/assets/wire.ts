@@ -23,7 +23,7 @@ export interface AssetOperationStatus {
 	readonly message: string | undefined;
 }
 
-/** A parsed `AssetsUploadApi.Operation`. */
+/** A parsed `Operation`. */
 export interface AssetOperation {
 	/** Whether the operation has finished. An absent flag reads as `false`. */
 	readonly done: boolean;

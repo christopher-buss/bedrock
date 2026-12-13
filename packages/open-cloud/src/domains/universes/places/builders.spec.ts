@@ -1,7 +1,7 @@
 import { assert, describe, it } from "vitest";
 
 import { ValidationError } from "../../../errors/validation.ts";
-import { buildPublishRequest } from "./builders.ts";
+import { buildCreatePlaceRequest, buildPublishRequest } from "./builders.ts";
 import { RBXL_SIGNATURE, RBXLX_SIGNATURE } from "./signatures.ts";
 import type { PublishParameters } from "./types.ts";
 
@@ -174,5 +174,61 @@ describe(buildPublishRequest, () => {
 				"content-type": "application/xml",
 			});
 		});
+	});
+});
+
+describe(buildCreatePlaceRequest, () => {
+	it("should post the template place ID as a JSON integer to the universe's places", ({
+		expect,
+	}) => {
+		expect.assertions(1);
+
+		const result = buildCreatePlaceRequest({ templatePlaceId: "95206881", universeId: "123" });
+
+		expect(result).toStrictEqual({
+			data: {
+				body: { templatePlaceId: 95206881 },
+				headers: { "content-type": "application/json" },
+				method: "POST",
+				url: "/universes/v1/user/universes/123/places",
+			},
+			success: true,
+		});
+	});
+
+	it("should send anyLatestVersion when the caller sets it", ({ expect }) => {
+		expect.assertions(1);
+
+		const result = buildCreatePlaceRequest({
+			anyLatestVersion: false,
+			templatePlaceId: "456",
+			universeId: "123",
+		});
+
+		assert(result.success);
+
+		expect(result.data.body).toStrictEqual({ anyLatestVersion: false, templatePlaceId: 456 });
+	});
+
+	it("should send an empty body when no template place ID is given", ({ expect }) => {
+		expect.assertions(1);
+
+		const result = buildCreatePlaceRequest({ universeId: "123" });
+
+		assert(result.success);
+
+		expect(result.data.body).toStrictEqual({});
+	});
+
+	it("should reject a template place ID that is not a positive integer", ({ expect }) => {
+		expect.assertions(3);
+
+		const result = buildCreatePlaceRequest({ templatePlaceId: "abc", universeId: "123" });
+
+		assert(!result.success);
+
+		expect(result.err).toBeInstanceOf(ValidationError);
+		expect(result.err.code).toBe("invalid_place_id");
+		expect(result.err.message).toContain('templatePlaceId entry "abc"');
 	});
 });

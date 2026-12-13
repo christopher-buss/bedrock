@@ -11,6 +11,7 @@ import {
 	withVerbosity,
 } from "../cli/render.ts";
 import { resolveStateConfig } from "../core/resolve-state-config.ts";
+import { retiredStaysLiveNote } from "../core/retired-place.ts";
 import {
 	type Config,
 	isGistStateConfig,
@@ -315,8 +316,10 @@ function renderResourceOpSucceeded(
 	}
 
 	if (event.opType === "retire") {
+		const note =
+			event.staysLive === true ? `; ${retiredStaysLiveNote(event.resourceKind)}` : "";
 		clack.logSuccess(
-			`${event.resourceKind}.${event.key} ${event.name} (id ${event.robloxId}) retired`,
+			`${event.resourceKind}.${event.key} ${event.name} (id ${event.robloxId}) retired${note}`,
 		);
 		return;
 	}

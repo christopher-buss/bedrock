@@ -106,6 +106,52 @@ describe(createClackProgressAdapter, () => {
 		);
 	});
 
+	it.for([
+		[
+			"the failure Roblox answered",
+			{ cause: new OpenCloudError("HTTP 500") },
+			"Warning: could not check that the API key may create places (HTTP 500); creating them anyway.",
+		],
+		[
+			"that Roblox accepted it",
+			{},
+			"Warning: could not check that the API key may create places (Roblox accepted the check); creating them anyway.",
+		],
+	] as const)(
+		"should render an inconclusive key check as one line naming %s",
+		([, reply, line], { expect }) => {
+			expect.assertions(1);
+
+			const clack = fakeClackPort();
+			createClackProgressAdapter({ clack }).emit({
+				...reply,
+				environment: "production",
+				kind: "createKeyCheckInconclusive",
+				resourceKind: "place",
+			});
+
+			expect(clack.logMessage).toHaveBeenCalledExactlyOnceWith(line);
+		},
+	);
+
+	it("should render an inconclusive universe key check as one line naming universes", ({
+		expect,
+	}) => {
+		expect.assertions(1);
+
+		const clack = fakeClackPort();
+		createClackProgressAdapter({ clack }).emit({
+			cause: new OpenCloudError("HTTP 500"),
+			environment: "production",
+			kind: "createKeyCheckInconclusive",
+			resourceKind: "universe",
+		});
+
+		expect(clack.logMessage).toHaveBeenCalledExactlyOnceWith(
+			"Warning: could not check that the API key may create universes (HTTP 500); creating it anyway.",
+		);
+	});
+
 	it("should render an icon pending moderation as one line naming the resource and image", ({
 		expect,
 	}) => {

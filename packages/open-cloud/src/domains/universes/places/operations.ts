@@ -25,3 +25,23 @@ export const PUBLISH_OPERATION_LIMIT: OperationLimit = Object.freeze({
 export const PUBLISH_REQUIRED_SCOPES: ReadonlyArray<string> = Object.freeze([
 	"universe-places:write",
 ]);
+
+const CREATE_PLACE_PER_MINUTE = 300;
+
+/**
+ * Per-second request ceiling for creating a place, from
+ * `x-roblox-rate-limits` on the `Places_CreatePlaceUserAuth` operation in
+ * the vendored OpenAPI schema (300 requests per minute).
+ */
+export const CREATE_PLACE_OPERATION_LIMIT: OperationLimit = Object.freeze({
+	maxPerSecond: CREATE_PLACE_PER_MINUTE / SECONDS_PER_MINUTE,
+	operationKey: "places.create",
+});
+
+/**
+ * Scopes required to create a place, sourced from `x-roblox-scopes` on the
+ * `Places_CreatePlaceUserAuth` operation in the vendored OpenAPI schema.
+ */
+export const CREATE_PLACE_REQUIRED_SCOPES: ReadonlyArray<string> = Object.freeze([
+	"universe.place:write",
+]);

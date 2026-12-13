@@ -6,6 +6,7 @@ import { type } from "arktype";
 import { asRobloxAssetId } from "../../types/ids.ts";
 import type { UniverseDesiredInput } from "../flatten.ts";
 import { copyDeclaredIcon, hashIconLocalesAsync, iconHashesEqual, iconMap } from "../icons.ts";
+import { resolveUniverseId } from "../resolve-roblox-id.ts";
 import {
 	copyDeclaredSocialLinks,
 	type ResourceCurrentState,
@@ -33,15 +34,17 @@ const entrySchema = type({
 	"discordSocialLink?": socialLinkOrUndefined,
 	"displayName?": "string | undefined",
 	"facebookSocialLink?": socialLinkOrUndefined,
+	"groupId?": "string.digits | undefined",
 	"guildedSocialLink?": socialLinkOrUndefined,
 	"icon?": iconMap.or("undefined"),
 	"mobileEnabled?": OPTIONAL_BOOLEAN,
 	"privateServerPriceRobux?": "number.integer >= 0 | undefined",
 	"robloxGroupSocialLink?": socialLinkOrUndefined,
+	"startPlace?": "string | undefined",
 	"tabletEnabled?": OPTIONAL_BOOLEAN,
 	"twitchSocialLink?": socialLinkOrUndefined,
 	"twitterSocialLink?": socialLinkOrUndefined,
-	"universeId": "string.digits",
+	"universeId?": "string.digits | undefined",
 	"visibility?": "'public' | 'private'",
 	"voiceChatEnabled?": OPTIONAL_BOOLEAN,
 	"vrEnabled?": OPTIONAL_BOOLEAN,
@@ -110,10 +113,13 @@ function changedFieldsBetween(
 ): ReadonlyArray<string> {
 	return [
 		...(desired.visibility === undefined ||
-		(desired.universeId === current.universeId && desired.visibility === current.visibility)
+		(resolveUniverseId(desired, current) === resolveUniverseId(current, current) &&
+			desired.visibility === current.visibility)
 			? []
 			: ["visibility"]),
-		...(desired.universeId === current.universeId ? [] : ["universeId"]),
+		...(resolveUniverseId(desired, current) === resolveUniverseId(current, current)
+			? []
+			: ["universeId"]),
 		...UNIVERSE_MANAGED_FLAGS.filter((flag) => {
 			const isDesiredEnabled = desired[flag];
 			return isDesiredEnabled !== undefined && isDesiredEnabled !== current[flag];
@@ -158,7 +164,9 @@ function flatten(config: ResolvedConfig): ReadonlyArray<UniverseDesiredInput> {
 		kind: "universe",
 		mobileEnabled: entry.mobileEnabled,
 		tabletEnabled: entry.tabletEnabled,
-		universeId: asRobloxAssetId(entry.universeId),
+		...(entry.universeId === undefined
+			? {}
+			: { universeId: asRobloxAssetId(entry.universeId) }),
 		voiceChatEnabled: entry.voiceChatEnabled,
 		vrEnabled: entry.vrEnabled,
 		...copyDeclaredSocialLinks(entry),
@@ -182,7 +190,7 @@ function buildBaseDesired(input: UniverseDesiredInput): UniverseDesiredState {
 		kind: "universe",
 		mobileEnabled: input.mobileEnabled,
 		tabletEnabled: input.tabletEnabled,
-		universeId: input.universeId,
+		...(input.universeId === undefined ? {} : { universeId: input.universeId }),
 		voiceChatEnabled: input.voiceChatEnabled,
 		vrEnabled: input.vrEnabled,
 		...copyDeclaredSocialLinks(input),
