@@ -16,6 +16,8 @@ import type { BedrockState, UnconfirmedPaidCreate } from "./state.ts";
 import {
 	blockingUnconfirmed,
 	holdsPlace,
+	settledUniverseMarkers,
+	universeMarker,
 	withoutClearedMarkers,
 	withoutHeldCreates,
 	withoutImported,
@@ -30,6 +32,8 @@ function marker(key: string): UnconfirmedPaidCreate {
 function placeMarker(key: string): UnconfirmedPaidCreate {
 	return { ...marker(key), kind: "place" };
 }
+
+const UNIVERSE_MARKER: UnconfirmedPaidCreate = { ...marker("main"), kind: "universe" };
 
 function stateWith(markers?: ReadonlyArray<UnconfirmedPaidCreate>): BedrockState {
 	return {
@@ -60,6 +64,16 @@ describe(withoutClearedMarkers, () => {
 
 		expect(
 			withoutClearedMarkers(state, { config: LOBBY_PLACES, confirmNoBadge: ["lobby"] }),
+		).toStrictEqual(state);
+	});
+
+	it("should keep the universe marker when its Key is confirmed as a badge", ({ expect }) => {
+		expect.assertions(1);
+
+		const state = stateWith([UNIVERSE_MARKER]);
+
+		expect(
+			withoutClearedMarkers(state, { config: {}, confirmNoBadge: ["main"] }),
 		).toStrictEqual(state);
 	});
 
@@ -108,6 +122,20 @@ describe(blockingUnconfirmed, () => {
 		expect.assertions(1);
 
 		expect(blockingUnconfirmed(CONFIG, state)).toStrictEqual([]);
+	});
+
+	it("should never keep the universe marker, even for a badge of its Key", ({ expect }) => {
+		expect.assertions(1);
+
+		expect(
+			blockingUnconfirmed(
+				fromPartial<Pick<ResolvedConfig, "badges" | "places">>({
+					badges: { main: {} },
+					places: { main: {} },
+				}),
+				{ unconfirmedPaidCreates: [UNIVERSE_MARKER] },
+			),
+		).toStrictEqual([]);
 	});
 
 	it("should keep a place marker only for a declared place", ({ expect }) => {
@@ -196,5 +224,52 @@ describe(withoutHeldCreates, () => {
 			free,
 			pass,
 		]);
+	});
+});
+
+describe(universeMarker, () => {
+	it("should find the universe marker among the markers of State", ({ expect }) => {
+		expect.assertions(2);
+
+		expect(universeMarker(stateWith([marker("a-badge"), UNIVERSE_MARKER]))).toStrictEqual(
+			UNIVERSE_MARKER,
+		);
+		expect(universeMarker(stateWith([marker("main"), placeMarker("main")]))).toBeUndefined();
+	});
+
+	it("should find nothing in a State with no markers", ({ expect }) => {
+		expect.assertions(2);
+
+		expect(universeMarker(stateWith())).toBeUndefined();
+		expect(universeMarker(undefined)).toBeUndefined();
+	});
+});
+
+describe(settledUniverseMarkers, () => {
+	it("should drop only the universe marker once the config names a universe ID", ({ expect }) => {
+		expect.assertions(1);
+
+		expect(
+			settledUniverseMarkers(
+				{ universe: { universeId: "900" } },
+				{ unconfirmedPaidCreates: [marker("main"), UNIVERSE_MARKER, placeMarker("main")] },
+			),
+		).toStrictEqual([marker("main"), placeMarker("main")]);
+	});
+
+	it("should keep the universe marker while the config names no universe ID", ({ expect }) => {
+		expect.assertions(3);
+
+		const markers = [UNIVERSE_MARKER, placeMarker("main")];
+
+		expect(settledUniverseMarkers({}, { unconfirmedPaidCreates: markers })).toStrictEqual(
+			markers,
+		);
+		expect(
+			settledUniverseMarkers({ universe: {} }, { unconfirmedPaidCreates: markers }),
+		).toStrictEqual(markers);
+		expect(
+			settledUniverseMarkers({ universe: { universeId: "900" } }, undefined),
+		).toStrictEqual([]);
 	});
 });

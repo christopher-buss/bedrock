@@ -119,6 +119,25 @@ describe(createUniverseDriver, () => {
 		});
 	});
 
+	describe("probeCreate", () => {
+		it("should send a universe create with no template and return Roblox's reply", async ({
+			expect,
+		}) => {
+			expect.assertions(3);
+
+			const { driver, http } = makeDriver();
+			http.mockApiError({ statusCode: 400 });
+			assert(driver.probeCreate !== undefined);
+
+			const result = await driver.probeCreate();
+			assert(!result.success);
+
+			expect(result.err).toBeInstanceOf(ApiError);
+			expect(http.requests[0]!.request.url).toBe("/universes/v1/universes/create");
+			expect(http.requests[0]!.request.body).toStrictEqual({});
+		});
+	});
+
 	describe("a provisioned universe, whose config names no universeId", () => {
 		function provisionedDesired() {
 			const { universeId: _universeId, ...desired } = universeDesired({

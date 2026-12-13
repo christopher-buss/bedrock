@@ -50,7 +50,7 @@ export function isPreflightFailure(err: DeployError): err is PreflightFailure {
  */
 export function preflightErrorMessage(err: PreflightFailure): string {
 	if (err.kind === "createKeyRejected") {
-		return `the API key cannot create places; refusing before any operation: ${permissionDetail(err.cause)}`;
+		return `${keyRefusal(err.resourceKind)}; refusing before any operation: ${permissionDetail(err.cause)}`;
 	}
 
 	if (err.kind === "liveCheckFailed") {
@@ -83,6 +83,12 @@ export function preflightErrorMessage(err: PreflightFailure): string {
 	}
 
 	return configErrorMessage(err);
+}
+
+function keyRefusal(resourceKind: "place" | "universe"): string {
+	return resourceKind === "place"
+		? "the API key cannot create places"
+		: "the API key cannot create universes: its universe:write grant must cover all experiences, not chosen ones";
 }
 
 function causeDetail(cause: OpenCloudError): string {

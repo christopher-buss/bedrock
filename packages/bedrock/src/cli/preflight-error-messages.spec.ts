@@ -60,6 +60,24 @@ describe(preflightErrorMessage, () => {
 		);
 	});
 
+	it("should say the API key may not create universes and that its universe:write grant must cover all experiences", ({
+		expect,
+	}) => {
+		expect.assertions(1);
+
+		const cause = new PermissionError("HTTP 403", {
+			operationKey: "universes.create",
+			requiredScopes: ["universe:write"],
+			statusCode: 403,
+		});
+
+		expect(
+			preflightErrorMessage({ cause, kind: "createKeyRejected", resourceKind: "universe" }),
+		).toBe(
+			"the API key cannot create universes: its universe:write grant must cover all experiences, not chosen ones; refusing before any operation: HTTP 403 on universes.create: missing required scope 'universe:write'. Grant it on the API key at https://create.roblox.com/credentials",
+		);
+	});
+
 	it.for([
 		[
 			new PermissionError("HTTP 403", {

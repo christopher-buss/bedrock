@@ -560,6 +560,12 @@ describe(parseStateFile, () => {
 					kind: "place",
 					sentAt: "2026-11-13T10:00:00.000Z",
 				},
+				{
+					key: asResourceKey("main"),
+					name: "main",
+					kind: "universe",
+					sentAt: "2026-11-13T10:00:00.000Z",
+				},
 			],
 			version: 1,
 		};

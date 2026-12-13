@@ -4,13 +4,22 @@ import { savedUniverseId } from "../core/resolve-roblox-id.ts";
 import { type ResourceCurrentState, UNIVERSE_SINGLETON_KEY } from "../core/resources.ts";
 import type { ResolvedConfig } from "../core/schema.ts";
 import { startPlaceStub, unboundStartPlaceKey } from "../core/start-place-binding.ts";
-import type { BedrockState, StateError, StateRecord } from "../core/state.ts";
+import type {
+	BedrockState,
+	StateError,
+	StateRecord,
+	UnconfirmedPaidCreate,
+} from "../core/state.ts";
 import { DEFAULT_TEMPLATE_PLACE_ID } from "../core/template-place.ts";
+import { universeMarker } from "../core/unconfirmed-paid-creates.ts";
+import { isUnknownCreateOutcome } from "../core/unknown-create-outcome.ts";
+import type { ProgressPort } from "../ports/progress-port.ts";
 import type { ProvisionedUniverse, ResourceDriver } from "../ports/resource-driver.ts";
 import type { StatePort } from "../ports/state-port.ts";
 import { asResourceKey, asRobloxAssetId, type RobloxAssetId } from "../types/ids.ts";
 import { bindStartPlaceAsync } from "./bind-start-place.ts";
 import type { MissingCredentialError } from "./build-state-port.ts";
+import { checkCreateKeyAsync, type CreateKeyRejectedError } from "./check-create-key.ts";
 import type { LiveCheckError } from "./read-live-state.ts";
 
 /**
@@ -40,6 +49,7 @@ export interface UniverseProvisionFailedError {
 
 /** Why the universe provision stage stopped the run. */
 export type ProvisionUniverseError =
+	| CreateKeyRejectedError
 	| LiveCheckError
 	| MissingCredentialError
 	| UniverseProvisionFailedError
@@ -49,16 +59,25 @@ export type ProvisionUniverseError =
 			readonly kind: "stateWriteFailed";
 			readonly unrecorded: ReadonlyArray<ResourceCurrentState>;
 			readonly unsavedState: BedrockState;
+	  }
+	| {
+			readonly creates: ReadonlyArray<UnconfirmedPaidCreate>;
+			readonly kind: "unconfirmedPaidCreates";
 	  };
 
 /** Inputs of {@link provisionUniverseAsync}. */
 export interface ProvisionUniverseInputs {
 	/** The resolved config of the Environment. */
 	readonly config: ResolvedConfig;
-	/** Builds the universe Driver, called only when a universe is created. */
+	/**
+	 * Builds the universe Driver, called only when a universe is created or
+	 * read for its root place.
+	 */
 	readonly driver: () => Result<ResourceDriver<"universe">, MissingCredentialError>;
 	/** The Environment the run deploys. */
 	readonly environment: string;
+	/** Reports a key check that neither proves nor disproves the scope. */
+	readonly progress: ProgressPort;
 	/** The Interrupt request signal, passed to the create request. */
 	readonly signal?: AbortSignal | undefined;
 	/** Reads and writes the Environment's State. */
@@ -66,15 +85,30 @@ export interface ProvisionUniverseInputs {
 }
 
 /**
+ * A universe create that ended without a known result: Roblox may have made
+ * the universe.
+ */
+interface UnknownOutcome {
+	readonly kind: "unknownOutcome";
+	/** When the create was sent, as an ISO 8601 timestamp. */
+	readonly sentAt: string;
+}
+
+/** A universe Driver that can create universes. */
+type UniverseCreator = Required<Pick<ResourceDriver<"universe">, "createUniverse">>;
+
+/**
  * Give a universe entry that names no `universeId` the ID of its universe,
  * creating the universe when State tracks none. State that tracks places but
  * no universe refuses the create, since those places belong to a universe
- * bedrock does not know. State is written at once with the new universe,
- * and with its root place as the `startPlace` entry's Output, so a later
- * run never creates the universe again. A start
- * place entry that names no `placeId` and that State does not track yet is
- * bound to the root place of a universe that already exists, so the Diff
- * never creates it.
+ * bedrock does not know. The create is preceded by a check that the API key
+ * may create universes. State is written at once with the new universe, and
+ * with its root place as the `startPlace` entry's Output, so a later run
+ * never creates the universe again. A create that ends without a known
+ * result is never retried: State holds the universe, and every run stops
+ * until the config names its ID. A start place entry that names no
+ * `placeId` and that State does not track yet is bound to the root place of
+ * a universe that already exists, so the Diff never creates it.
  *
  * @param inputs - The config, Environment, State, and universe Driver.
  * @returns The config with the universe ID filled in, or why the stage
@@ -97,8 +131,7 @@ export async function provisionUniverseAsync(
 		return { err: { cause: prior.err, kind: "stateReadFailed" }, success: false };
 	}
 
-	const resources = prior.data.state?.resources ?? [];
-	const tracked = resources.find(
+	const tracked = prior.data.state?.resources.find(
 		(resource): resource is ResourceCurrentState<"universe"> => resource.kind === "universe",
 	);
 	if (tracked === undefined) {
@@ -107,11 +140,52 @@ export async function provisionUniverseAsync(
 			: bindAndRecordAsync(inputs, prior.data);
 	}
 
-	const named =
-		universe.universeId === undefined
-			? withUniverseId(config, savedUniverseId(tracked))
-			: config;
-	return bindAndRecordAsync({ ...inputs, config: named }, prior.data);
+	if (universe.universeId !== undefined) {
+		return bindAndRecordAsync(inputs, prior.data);
+	}
+
+	const moved = movedAdoptedId(prior.data, tracked);
+	return bindAndRecordAsync(
+		{ ...inputs, config: withUniverseId(config, savedUniverseId(tracked)) },
+		{ isChanged: moved !== prior.data, prior: moved },
+	);
+}
+
+/**
+ * Move the `universeId` of an adopted universe into its Outputs once the
+ * config names none, so the universe stays managed as if a deploy had
+ * created it. A universe whose Outputs hold the ID is left as it is.
+ *
+ * @param prior - The State read.
+ * @param tracked - The universe State tracks.
+ * @returns The State with the ID moved, or the State read when nothing moves.
+ */
+function movedAdoptedId(
+	prior: StateRecord,
+	tracked: ResourceCurrentState<"universe">,
+): StateRecord {
+	const { universeId, ...rest } = tracked;
+	if (
+		universeId === undefined ||
+		prior.state === undefined ||
+		tracked.outputs.universeId !== undefined
+	) {
+		return prior;
+	}
+
+	const moved: ResourceCurrentState<"universe"> = {
+		...rest,
+		outputs: { ...tracked.outputs, universeId },
+	};
+	return {
+		...prior,
+		state: {
+			...prior.state,
+			resources: prior.state.resources.map((resource) => {
+				return resource === tracked ? moved : resource;
+			}),
+		},
+	};
 }
 
 async function recordAsync(
@@ -139,21 +213,36 @@ async function recordAsync(
 			};
 }
 
+/**
+ * Bind the start place to the universe's root place, and write State when
+ * the bind or an earlier change to the State read needs it.
+ *
+ * @param inputs - The stage inputs, with the universe ID filled in.
+ * @param read - The State to write from, and whether it already differs
+ *   from the State read.
+ * @returns The config, or why the stage stopped.
+ */
 async function bindAndRecordAsync(
 	inputs: ProvisionUniverseInputs,
-	prior: StateRecord,
+	read: StateRecord | { readonly isChanged: boolean; readonly prior: StateRecord },
 ): Promise<Result<ResolvedConfig, ProvisionUniverseError>> {
+	const { isChanged, prior } = "prior" in read ? read : { isChanged: false, prior: read };
 	const { config } = inputs;
 	const bound = await bindStartPlaceAsync({
 		config,
 		resources: prior.state?.resources ?? [],
 		universe: inputs.driver,
 	});
-	if (!bound.success || bound.data === undefined) {
-		return bound.success ? { data: config, success: true } : bound;
+	if (!bound.success) {
+		return bound;
 	}
 
-	const written = await recordAsync(inputs, { prior, recorded: [bound.data] });
+	if (!isChanged && bound.data === undefined) {
+		return { data: config, success: true };
+	}
+
+	const recorded = bound.data === undefined ? [] : [bound.data];
+	const written = await recordAsync(inputs, { prior, recorded });
 	return written.success ? { data: config, success: true } : written;
 }
 
@@ -180,15 +269,23 @@ function templatePlaceId(config: ResolvedConfig): RobloxAssetId {
 	return template === undefined ? DEFAULT_TEMPLATE_PLACE_ID : asRobloxAssetId(template);
 }
 
-async function createUniverseAsync(
+/**
+ * Build the universe Driver and check that the API key may create a
+ * universe with it.
+ *
+ * @param inputs - The stage inputs.
+ * @returns The Driver's create, or why the stage stops before it.
+ */
+async function checkedCreatorAsync(
 	inputs: ProvisionUniverseInputs,
-): Promise<Result<ProvisionedUniverse, ProvisionUniverseError>> {
+): Promise<Result<UniverseCreator, ProvisionUniverseError>> {
 	const driver = inputs.driver();
 	if (!driver.success) {
 		return driver;
 	}
 
-	if (driver.data.createUniverse === undefined) {
+	const createUniverse = driver.data.createUniverse?.bind(driver.data);
+	if (createUniverse === undefined) {
 		return {
 			err: {
 				cause: new OpenCloudError("The universe Driver cannot create universes"),
@@ -198,17 +295,75 @@ async function createUniverseAsync(
 		};
 	}
 
+	const checked = await checkCreateKeyAsync({
+		driver: driver.data,
+		environment: inputs.environment,
+		progress: inputs.progress,
+		resourceKind: "universe",
+	});
+	return checked.success ? { data: { createUniverse }, success: true } : checked;
+}
+
+async function createUniverseAsync(
+	inputs: ProvisionUniverseInputs,
+): Promise<Result<ProvisionedUniverse, ProvisionUniverseError | UnknownOutcome>> {
+	const creator = await checkedCreatorAsync(inputs);
+	if (!creator.success) {
+		return creator;
+	}
+
 	const groupId = inputs.config.universe?.groupId;
-	const created = await driver.data.createUniverse(
+	const sentAt = new Date();
+	const created = await creator.data.createUniverse(
 		{
 			...(groupId === undefined ? {} : { groupId }),
 			templatePlaceId: templatePlaceId(inputs.config),
 		},
 		inputs.signal === undefined ? {} : { signal: inputs.signal },
 	);
-	return created.success
-		? created
-		: { err: { cause: created.err, kind: "universeProvisionFailed" }, success: false };
+	if (created.success) {
+		return created;
+	}
+
+	return {
+		err: isUnknownCreateOutcome(created.err)
+			? { kind: "unknownOutcome", sentAt: sentAt.toISOString() }
+			: { cause: created.err, kind: "universeProvisionFailed" },
+		success: false,
+	};
+}
+
+/**
+ * Record in State that a universe create ended without a known result, so
+ * no later run creates a universe again, and stop the run.
+ *
+ * @param inputs - The stage inputs.
+ * @param outcome - The State read before the create, and when it was sent.
+ * @returns The stop that names the held universe, or the State write
+ *   failure.
+ */
+async function holdAsync(
+	inputs: ProvisionUniverseInputs,
+	{ prior, sentAt }: { readonly prior: StateRecord; readonly sentAt: string },
+): Promise<Result<never, ProvisionUniverseError>> {
+	const held: UnconfirmedPaidCreate = {
+		key: UNIVERSE_SINGLETON_KEY,
+		name: UNIVERSE_SINGLETON_KEY,
+		kind: "universe",
+		sentAt,
+	};
+	const base = prior.state ?? { environment: inputs.environment, resources: [], version: 1 };
+	const state: BedrockState = {
+		...base,
+		unconfirmedPaidCreates: [...(base.unconfirmedPaidCreates ?? []), held],
+	};
+	const written = await inputs.statePort.write(state, prior.version);
+	return {
+		err: written.success
+			? { creates: [held], kind: "unconfirmedPaidCreates" }
+			: { cause: written.err, kind: "stateWriteFailed", unrecorded: [], unsavedState: state },
+		success: false,
+	};
 }
 
 function universeStub(created: ProvisionedUniverse): ResourceCurrentState<"universe"> {
@@ -226,10 +381,23 @@ function universeStub(created: ProvisionedUniverse): ResourceCurrentState<"unive
 	};
 }
 
+/**
+ * Create the universe State does not track, unless State holds it or
+ * tracks places with no universe, and record it at once.
+ *
+ * @param inputs - The stage inputs.
+ * @param prior - The State read.
+ * @returns The config with the new universe's ID, or why the stage stopped.
+ */
 async function createAndRecordAsync(
 	inputs: ProvisionUniverseInputs,
 	prior: StateRecord,
 ): Promise<Result<ResolvedConfig, ProvisionUniverseError>> {
+	const held = universeMarker(prior.state);
+	if (held !== undefined) {
+		return { err: { creates: [held], kind: "unconfirmedPaidCreates" }, success: false };
+	}
+
 	const places = (prior.state?.resources ?? []).filter(({ kind }) => kind === "place");
 	if (places.length > 0) {
 		return { err: orphanedPlacesError(places), success: false };
@@ -237,7 +405,9 @@ async function createAndRecordAsync(
 
 	const created = await createUniverseAsync(inputs);
 	if (!created.success) {
-		return created;
+		return created.err.kind === "unknownOutcome"
+			? holdAsync(inputs, { prior, sentAt: created.err.sentAt })
+			: { err: created.err, success: false };
 	}
 
 	const key = inputs.config.universe?.startPlace;

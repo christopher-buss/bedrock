@@ -1,19 +1,21 @@
 import type { ResourceKey } from "../types/ids.ts";
 import type { ResourceCurrentState, ResourceKind } from "./resources.ts";
 
-/** What a place declaration says about its identity. */
+/** What a place or universe declaration says about its identity. */
 interface PlaceIdDeclaration {
 	readonly key: ResourceKey;
 	readonly kind: ResourceKind;
 	readonly placeId?: string | undefined;
 	readonly retired?: "untrack" | true;
+	readonly universeId?: string | undefined;
 }
 
 /**
  * Settle each saved place against the `placeId` its declaration names. A
  * place whose declaration dropped its ID keeps being managed, its ID moved
  * into Outputs. A provisioned place whose declaration now names the tracked
- * ID is unchanged. One whose declaration names another ID is refused.
+ * ID is unchanged. One whose declaration names another ID is refused, and
+ * so is a provisioned universe whose declaration names another `universeId`.
  *
  * @param declarations - Full config identities.
  * @param resources - Saved resources, after Key renames.
@@ -25,6 +27,7 @@ export function rebindPlaceIds(
 ): ReadonlyArray<ResourceCurrentState> | string {
 	return (
 		provisionedIdConflict(declarations, resources) ??
+		provisionedUniverseConflict(declarations, resources) ??
 		resources.map((resource) => withPlaceIdInOutputs(resource, declarations))
 	);
 }
@@ -69,6 +72,29 @@ function provisionedIdConflict(
 	}
 
 	return undefined;
+}
+
+/**
+ * Why a provisioned universe cannot take the `universeId` its declaration
+ * now names: State tracks the universe a deploy created, and a different ID
+ * would silently abandon it. Naming the tracked ID is fine.
+ *
+ * @param declarations - Full config identities.
+ * @param resources - Saved resources.
+ * @returns The refusal, or `undefined` when no declaration names another ID.
+ */
+function provisionedUniverseConflict(
+	declarations: ReadonlyArray<PlaceIdDeclaration>,
+	resources: ReadonlyArray<ResourceCurrentState>,
+): string | undefined {
+	const universe = resources.find((resource) => resource.kind === "universe");
+	const provisioned = universe?.outputs.universeId;
+	const declared = declarations.find((entry) => entry.kind === "universe")?.universeId;
+	if (provisioned === undefined || declared === undefined || declared === provisioned) {
+		return undefined;
+	}
+
+	return `The universe tracks universe ${provisioned}, which a deploy created, but config now names universeId ${declared}. Remove the universeId to keep managing universe ${provisioned}. To manage universe ${declared}, import universe ${declared} by naming its universeId in an Environment whose State tracks no universe.`;
 }
 
 /**

@@ -1,13 +1,20 @@
-import { OpenCloudError, type Result } from "@bedrock-rbx/ocale";
+import {
+	ApiError,
+	OpenCloudError,
+	PermissionError,
+	RequestAbortedError,
+	type Result,
+} from "@bedrock-rbx/ocale";
 import { fromAny } from "@total-typescript/shoehorn";
 
-import { assert, describe, it } from "vitest";
+import { assert, describe, it, vi } from "vitest";
 
 import { gamePassCurrent, placeCurrent, universeCurrent } from "#tests/helpers/resources";
 import { fakeStateStore } from "#tests/helpers/state-store";
 import { type ResourceCurrentState, UNIVERSE_SINGLETON_KEY } from "../core/resources.ts";
 import type { ResolvedConfig } from "../core/schema.ts";
-import type { BedrockState } from "../core/state.ts";
+import type { BedrockState, UnconfirmedPaidCreate } from "../core/state.ts";
+import type { ProgressEvent, ProgressPort } from "../ports/progress-port.ts";
 import type {
 	ProvisionedUniverse,
 	ResourceApplyContext,
@@ -18,6 +25,27 @@ import { asResourceKey, asRobloxAssetId } from "../types/ids.ts";
 import { provisionUniverseAsync } from "./provision-universe.ts";
 
 const ENVIRONMENT = "production";
+const SILENT: ProgressPort = { emit() {} };
+const SENT_AT = "2026-12-12T10:00:00.000Z";
+const UNIVERSE_HOLD: UnconfirmedPaidCreate = {
+	key: UNIVERSE_SINGLETON_KEY,
+	name: UNIVERSE_SINGLETON_KEY,
+	kind: "universe",
+	sentAt: SENT_AT,
+};
+
+/**
+ * Stop the clock at {@link SENT_AT} until the test ends.
+ *
+ * @param onTestFinished - Registers the clock's restore.
+ */
+function freezeClock(onTestFinished: (restore: () => void) => void): void {
+	vi.useFakeTimers({ now: new Date(SENT_AT), toFake: ["Date"] });
+	onTestFinished(() => {
+		vi.useRealTimers();
+	});
+}
+
 const CREATED: ProvisionedUniverse = {
 	rootPlaceId: asRobloxAssetId("901"),
 	universeId: asRobloxAssetId("900"),
@@ -116,6 +144,7 @@ describe(provisionUniverseAsync, () => {
 				config,
 				driver: neverDriver,
 				environment: ENVIRONMENT,
+				progress: SILENT,
 				statePort: store.port,
 			});
 
@@ -126,22 +155,139 @@ describe(provisionUniverseAsync, () => {
 	it("should take the universe ID State records without creating a universe", async ({
 		expect,
 	}) => {
-		expect.assertions(1);
+		expect.assertions(2);
 
 		const { universeId: _universeId, ...tracked } = universeCurrent({ outputs: CREATED });
 		const store = fakeStateStore({
-			initial: { [ENVIRONMENT]: stateWith(gamePassCurrent(), tracked) },
+			initial: { [ENVIRONMENT]: stateWith(gamePassCurrent(), startPlaceStub(), tracked) },
 		});
 
 		const result = await provisionUniverseAsync({
 			config: provisionConfig(),
 			driver: neverDriver,
 			environment: ENVIRONMENT,
+			progress: SILENT,
 			statePort: store.port,
 		});
 		assert(result.success);
 
 		expect(result.data.universe).toStrictEqual({ startPlace: "start", universeId: "900" });
+		expect(store.writes).toBeEmpty();
+	});
+
+	it("should move the ID of an adopted universe into Outputs in State once the config names none", async ({
+		expect,
+	}) => {
+		expect.assertions(3);
+
+		const adopted = universeCurrent({
+			outputs: { rootPlaceId: CREATED.rootPlaceId },
+			universeId: CREATED.universeId,
+		});
+		const { universeId: _universeId, ...moved } = adopted;
+		const pass = gamePassCurrent();
+		const store = fakeStateStore({
+			initial: { [ENVIRONMENT]: stateWith(pass, startPlaceStub(), adopted) },
+		});
+
+		const result = await provisionUniverseAsync({
+			config: provisionConfig(),
+			driver: neverDriver,
+			environment: ENVIRONMENT,
+			progress: SILENT,
+			statePort: store.port,
+		});
+		assert(result.success);
+
+		expect(result.data.universe).toStrictEqual({ startPlace: "start", universeId: "900" });
+		expect(store.states.get(ENVIRONMENT)).toStrictEqual(
+			stateWith(pass, startPlaceStub(), { ...moved, outputs: CREATED }),
+		);
+		expect(store.writes[0]!.expected).toStrictEqual(
+			expect.objectContaining({ kind: "present" }),
+		);
+	});
+
+	it("should move the adopted universe ID and bind the start place in one State write", async ({
+		expect,
+	}) => {
+		expect.assertions(2);
+
+		const adopted = universeCurrent({
+			outputs: { rootPlaceId: CREATED.rootPlaceId },
+			universeId: CREATED.universeId,
+		});
+		const { universeId: _universeId, ...moved } = adopted;
+		const store = fakeStateStore({ initial: { [ENVIRONMENT]: stateWith(adopted) } });
+
+		await provisionUniverseAsync({
+			config: provisionConfig(),
+			driver: neverDriver,
+			environment: ENVIRONMENT,
+			progress: SILENT,
+			statePort: store.port,
+		});
+
+		expect(store.writes).toHaveLength(1);
+		expect(store.states.get(ENVIRONMENT)).toStrictEqual(
+			stateWith(startPlaceStub(), { ...moved, outputs: CREATED }),
+		);
+	});
+
+	it("should write no State for a provisioned universe whose current state repeats its ID", async ({
+		expect,
+	}) => {
+		expect.assertions(2);
+
+		const deployed = universeCurrent({ outputs: CREATED, universeId: CREATED.universeId });
+		const store = fakeStateStore({
+			initial: { [ENVIRONMENT]: stateWith(startPlaceStub(), deployed) },
+		});
+
+		const result = await provisionUniverseAsync({
+			config: provisionConfig(),
+			driver: neverDriver,
+			environment: ENVIRONMENT,
+			progress: SILENT,
+			statePort: store.port,
+		});
+		assert(result.success);
+
+		expect(result.data.universe).toStrictEqual({ startPlace: "start", universeId: "900" });
+		expect(store.writes).toBeEmpty();
+	});
+
+	it("should name the unsaved move when State cannot record it", async ({ expect }) => {
+		expect.assertions(1);
+
+		const adopted = universeCurrent({
+			outputs: { rootPlaceId: CREATED.rootPlaceId },
+			universeId: CREATED.universeId,
+		});
+		const { universeId: _universeId, ...moved } = adopted;
+		const refusal = { file: "f", kind: "stateConflict", reason: "moved" } as const;
+		const store = fakeStateStore({
+			initial: { [ENVIRONMENT]: stateWith(startPlaceStub(), adopted) },
+			refuseWrite: { [ENVIRONMENT]: refusal },
+		});
+
+		const result = await provisionUniverseAsync({
+			config: provisionConfig(),
+			driver: neverDriver,
+			environment: ENVIRONMENT,
+			progress: SILENT,
+			statePort: store.port,
+		});
+
+		expect(result).toStrictEqual({
+			err: {
+				cause: refusal,
+				kind: "stateWriteFailed",
+				unrecorded: [],
+				unsavedState: stateWith(startPlaceStub(), { ...moved, outputs: CREATED }),
+			},
+			success: false,
+		});
 	});
 
 	it("should stop when State cannot be read", async ({ expect }) => {
@@ -154,6 +300,7 @@ describe(provisionUniverseAsync, () => {
 			config: provisionConfig(),
 			driver: neverDriver,
 			environment: ENVIRONMENT,
+			progress: SILENT,
 			statePort: store.port,
 		});
 
@@ -176,6 +323,7 @@ describe(provisionUniverseAsync, () => {
 			config: provisionConfig(),
 			driver: () => ({ err: missing, success: false }),
 			environment: ENVIRONMENT,
+			progress: SILENT,
 			statePort: fakeStateStore().port,
 		});
 
@@ -192,6 +340,7 @@ describe(provisionUniverseAsync, () => {
 			config: provisionConfig(),
 			driver: () => ({ data: driver, success: true }),
 			environment: ENVIRONMENT,
+			progress: SILENT,
 			statePort: store.port,
 		});
 		assert(!result.success);
@@ -212,6 +361,7 @@ describe(provisionUniverseAsync, () => {
 			config: provisionConfig(),
 			driver: () => ({ data: driver, success: true }),
 			environment: ENVIRONMENT,
+			progress: SILENT,
 			statePort: store.port,
 		});
 
@@ -220,6 +370,172 @@ describe(provisionUniverseAsync, () => {
 			success: false,
 		});
 		expect(store.writes).toBeEmpty();
+	});
+
+	it("should refuse before the universe create when Roblox refuses the key check", async ({
+		expect,
+	}) => {
+		expect.assertions(3);
+
+		const refusal = new PermissionError("HTTP 403", {
+			operationKey: "universes.create",
+			requiredScopes: ["universe:write"],
+			statusCode: 403,
+		});
+		const { calls, driver } = fakeDriver();
+		const store = fakeStateStore();
+
+		const result = await provisionUniverseAsync({
+			config: provisionConfig(),
+			driver: () => {
+				return {
+					data: {
+						...driver,
+						probeCreate: async () => ({ err: refusal, success: false }),
+					},
+					success: true,
+				};
+			},
+			environment: ENVIRONMENT,
+			progress: SILENT,
+			statePort: store.port,
+		});
+
+		expect(result).toStrictEqual({
+			err: { cause: refusal, kind: "createKeyRejected", resourceKind: "universe" },
+			success: false,
+		});
+		expect(calls).toBeEmpty();
+		expect(store.writes).toBeEmpty();
+	});
+
+	it("should warn and create the universe when the key check gets another reply", async ({
+		expect,
+	}) => {
+		expect.assertions(2);
+
+		const cause = new ApiError("HTTP 500", { statusCode: 500 });
+		const { calls, driver } = fakeDriver();
+		const events: Array<ProgressEvent> = [];
+
+		await provisionUniverseAsync({
+			config: provisionConfig(),
+			driver: () => {
+				return {
+					data: { ...driver, probeCreate: async () => ({ err: cause, success: false }) },
+					success: true,
+				};
+			},
+			environment: ENVIRONMENT,
+			progress: {
+				emit(event) {
+					events.push(event);
+				},
+			},
+			statePort: fakeStateStore().port,
+		});
+
+		expect(events).toStrictEqual([
+			{
+				cause,
+				environment: ENVIRONMENT,
+				kind: "createKeyCheckInconclusive",
+				resourceKind: "universe",
+			},
+		]);
+		expect(calls).toHaveLength(1);
+	});
+
+	it.for([
+		["a server error", new ApiError("HTTP 500", { statusCode: 500 })],
+		["an abort", new RequestAbortedError("aborted")],
+	] as const)(
+		"should hold the universe in State and stop with Import guidance when the create ends with %s",
+		async ([, cause], { expect, onTestFinished }) => {
+			expect.assertions(2);
+
+			freezeClock(onTestFinished);
+			const { driver } = fakeDriver({ err: cause, success: false });
+			const pass = gamePassCurrent();
+			const store = fakeStateStore({ initial: { [ENVIRONMENT]: stateWith(pass) } });
+
+			const result = await provisionUniverseAsync({
+				config: provisionConfig(),
+				driver: () => ({ data: driver, success: true }),
+				environment: ENVIRONMENT,
+				progress: SILENT,
+				statePort: store.port,
+			});
+
+			expect(result).toStrictEqual({
+				err: { creates: [UNIVERSE_HOLD], kind: "unconfirmedPaidCreates" },
+				success: false,
+			});
+			expect(store.states.get(ENVIRONMENT)).toStrictEqual({
+				...stateWith(pass),
+				unconfirmedPaidCreates: [UNIVERSE_HOLD],
+			});
+		},
+	);
+
+	it("should stop without building the Driver while State holds the universe", async ({
+		expect,
+	}) => {
+		expect.assertions(2);
+
+		const store = fakeStateStore({
+			initial: { [ENVIRONMENT]: { ...stateWith(), unconfirmedPaidCreates: [UNIVERSE_HOLD] } },
+		});
+
+		const result = await provisionUniverseAsync({
+			config: provisionConfig(),
+			driver: neverDriver,
+			environment: ENVIRONMENT,
+			progress: SILENT,
+			statePort: store.port,
+		});
+
+		expect(result).toStrictEqual({
+			err: { creates: [UNIVERSE_HOLD], kind: "unconfirmedPaidCreates" },
+			success: false,
+		});
+		expect(store.writes).toBeEmpty();
+	});
+
+	it("should name the unsaved hold when State cannot record it", async ({
+		expect,
+		onTestFinished,
+	}) => {
+		expect.assertions(1);
+
+		freezeClock(onTestFinished);
+		const { driver } = fakeDriver({
+			err: new ApiError("HTTP 503", { statusCode: 503 }),
+			success: false,
+		});
+		const refusal = { file: "f", kind: "stateConflict", reason: "moved" } as const;
+		const store = fakeStateStore({ refuseWrite: { [ENVIRONMENT]: refusal } });
+
+		const result = await provisionUniverseAsync({
+			config: provisionConfig(),
+			driver: () => ({ data: driver, success: true }),
+			environment: ENVIRONMENT,
+			progress: SILENT,
+			statePort: store.port,
+		});
+
+		expect(result).toStrictEqual({
+			err: {
+				cause: refusal,
+				kind: "stateWriteFailed",
+				unrecorded: [],
+				unsavedState: {
+					...stateWith(),
+					unconfirmedPaidCreates: [UNIVERSE_HOLD],
+				},
+			},
+			success: false,
+		});
 	});
 
 	it("should create the universe for the group from the start place's template and pass the signal", async ({
@@ -237,6 +553,7 @@ describe(provisionUniverseAsync, () => {
 			}),
 			driver: () => ({ data: driver, success: true }),
 			environment: ENVIRONMENT,
+			progress: SILENT,
 			signal,
 			statePort: fakeStateStore().port,
 		});
@@ -257,6 +574,7 @@ describe(provisionUniverseAsync, () => {
 			config: provisionConfig(),
 			driver: () => ({ data: driver, success: true }),
 			environment: ENVIRONMENT,
+			progress: SILENT,
 			statePort: fakeStateStore().port,
 		});
 
@@ -276,6 +594,7 @@ describe(provisionUniverseAsync, () => {
 			config: provisionConfig(),
 			driver: () => ({ data: driver, success: true }),
 			environment: ENVIRONMENT,
+			progress: SILENT,
 			statePort: store.port,
 		});
 		assert(result.success);
@@ -299,6 +618,7 @@ describe(provisionUniverseAsync, () => {
 			config: provisionConfig(),
 			driver: () => ({ data: driver, success: true }),
 			environment: ENVIRONMENT,
+			progress: SILENT,
 			statePort: store.port,
 		});
 
@@ -321,6 +641,7 @@ describe(provisionUniverseAsync, () => {
 			config: provisionConfig(),
 			driver: () => ({ data: driver, success: true }),
 			environment: ENVIRONMENT,
+			progress: SILENT,
 			statePort: store.port,
 		});
 		assert(!result.success);
@@ -347,6 +668,7 @@ describe(provisionUniverseAsync, () => {
 			config: provisionConfig(),
 			driver: () => ({ data: driver, success: true }),
 			environment: ENVIRONMENT,
+			progress: SILENT,
 			statePort: store.port,
 		});
 
@@ -369,6 +691,7 @@ describe(provisionUniverseAsync, () => {
 			config: provisionConfig({ universe: {} }),
 			driver: () => ({ data: driver, success: true }),
 			environment: ENVIRONMENT,
+			progress: SILENT,
 			statePort: store.port,
 		});
 
@@ -388,6 +711,7 @@ describe(provisionUniverseAsync, () => {
 			config: provisionConfig(),
 			driver: () => ({ data: driver, success: true }),
 			environment: ENVIRONMENT,
+			progress: SILENT,
 			statePort: store.port,
 		});
 
@@ -446,6 +770,7 @@ describe("binding the start place to the root place", () => {
 			config,
 			driver: () => ({ data: driver, success: true }),
 			environment: ENVIRONMENT,
+			progress: SILENT,
 			statePort: store.port,
 		});
 
@@ -466,6 +791,7 @@ describe("binding the start place to the root place", () => {
 			config: provisionConfig(),
 			driver: neverDriver,
 			environment: ENVIRONMENT,
+			progress: SILENT,
 			statePort: store.port,
 		});
 
@@ -484,6 +810,7 @@ describe("binding the start place to the root place", () => {
 			config: adoptedConfig(),
 			driver: neverDriver,
 			environment: ENVIRONMENT,
+			progress: SILENT,
 			statePort: store.port,
 		});
 
@@ -505,6 +832,7 @@ describe("binding the start place to the root place", () => {
 				config,
 				driver: neverDriver,
 				environment: ENVIRONMENT,
+				progress: SILENT,
 				statePort: store.port,
 			}),
 		).resolves.toStrictEqual({ data: config, success: true });
@@ -522,6 +850,7 @@ describe("binding the start place to the root place", () => {
 			config: adoptedConfig(),
 			driver: () => ({ data: driver, success: true }),
 			environment: ENVIRONMENT,
+			progress: SILENT,
 			statePort: store.port,
 		});
 
@@ -538,6 +867,7 @@ describe("binding the start place to the root place", () => {
 			config: adoptedConfig(),
 			driver: () => ({ data: driver, success: true }),
 			environment: ENVIRONMENT,
+			progress: SILENT,
 			statePort: fakeStateStore().port,
 		});
 
@@ -560,6 +890,7 @@ describe("binding the start place to the root place", () => {
 			config: adoptedConfig(),
 			driver: () => ({ err: missing, success: false }),
 			environment: ENVIRONMENT,
+			progress: SILENT,
 			statePort: fakeStateStore().port,
 		});
 
@@ -577,6 +908,7 @@ describe("binding the start place to the root place", () => {
 			config: adoptedConfig(),
 			driver: () => ({ data: driver, success: true }),
 			environment: ENVIRONMENT,
+			progress: SILENT,
 			statePort: store.port,
 		});
 
@@ -600,6 +932,7 @@ describe("binding the start place to the root place", () => {
 				config,
 				driver: neverDriver,
 				environment: ENVIRONMENT,
+				progress: SILENT,
 				statePort: store.port,
 			}),
 		).resolves.toStrictEqual({ data: config, success: true });
@@ -618,6 +951,7 @@ describe("binding the start place to the root place", () => {
 			config: adoptedConfig(),
 			driver: () => ({ data: driver, success: true }),
 			environment: ENVIRONMENT,
+			progress: SILENT,
 			statePort: store.port,
 		});
 
