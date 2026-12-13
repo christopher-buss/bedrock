@@ -6,6 +6,7 @@ import type { Except } from "type-fest";
 import { assert, describe, it, vi } from "vitest";
 
 import { placeCurrent, placeDesired } from "#tests/helpers/resources";
+import type { PlaceDesiredState } from "../core/resources.ts";
 import { asRobloxAssetId, asSha256Hex } from "../types/ids.ts";
 import {
 	createPlaceDriver,
@@ -17,6 +18,7 @@ const PLACE_ID = asRobloxAssetId("4711");
 const RBXL_SIGNATURE = new Uint8Array([
 	0x3c, 0x72, 0x6f, 0x62, 0x6c, 0x6f, 0x78, 0x21, 0x89, 0xff, 0x0d, 0x0a, 0x1a, 0x0a,
 ]);
+const NEW_PLACE_ID = "777";
 const RBXLX_SIGNATURE = new Uint8Array([0x3c, 0x72, 0x6f, 0x62, 0x6c, 0x6f, 0x78, 0x20]);
 
 function makeDriver(overrides?: Partial<Except<PlaceDriverDependencies, "client">>) {
@@ -573,6 +575,84 @@ describe(createPlaceDriver, () => {
 
 			expect(http.requests).toBeEmpty();
 			expect(result.data.outputs.versionNumber).toBeUndefined();
+		});
+	});
+
+	describe("provisioned place with a file", () => {
+		function provisionedDesired(overrides?: Partial<PlaceDesiredState>): PlaceDesiredState {
+			const { placeId: _adopted, ...provisioned } = placeDesired(overrides);
+			return provisioned;
+		}
+
+		it("should report the new place through onCreated before publishing its file", async ({
+			expect,
+		}) => {
+			expect.assertions(3);
+
+			const onCreated = vi.fn<(state: unknown) => void>();
+			const { driver, http } = makeDriver();
+			http.mockResponse({ body: { placeId: Number(NEW_PLACE_ID) }, status: 200 })
+				.mockResponse({ body: validPlaceBody({ displayName: "Lobby" }), status: 200 })
+				.mockApiError({ statusCode: 400 });
+
+			const result = await driver.create(provisionedDesired({ displayName: "Lobby" }), {
+				onCreated,
+			});
+
+			expect(result.success).toBeFalse();
+			expect(onCreated).toHaveBeenCalledExactlyOnceWith(
+				expect.objectContaining({
+					displayName: "Lobby",
+					fileHash: undefined,
+					filePath: undefined,
+					outputs: { placeId: NEW_PLACE_ID, versionNumber: undefined },
+				}),
+			);
+			expect(http.requests.map(({ request }) => request.method)).toStrictEqual([
+				"POST",
+				"PATCH",
+				"POST",
+			]);
+		});
+
+		it("should not report a config-only place through onCreated, as its create has no step left", async ({
+			expect,
+		}) => {
+			expect.assertions(2);
+
+			const onCreated = vi.fn<(state: unknown) => void>();
+			const { driver, http } = makeDriver();
+			http.mockResponse({ body: { placeId: Number(NEW_PLACE_ID) }, status: 200 });
+
+			const result = await driver.create(
+				provisionedDesired({ fileHash: undefined, filePath: undefined }),
+				{ onCreated },
+			);
+
+			expect(result.success).toBeTrue();
+			expect(onCreated).not.toHaveBeenCalled();
+		});
+
+		it("should record the published version and the file of the new place", async ({
+			expect,
+		}) => {
+			expect.assertions(1);
+
+			const { driver, http } = makeDriver();
+			http.mockResponse({
+				body: { placeId: Number(NEW_PLACE_ID) },
+				status: 200,
+			}).mockResponse({ body: { versionNumber: 1 }, status: 200 });
+
+			const desired = provisionedDesired();
+			const result = await driver.create(desired);
+
+			assert(result.success);
+
+			expect(result.data).toStrictEqual({
+				...desired,
+				outputs: { placeId: NEW_PLACE_ID, versionNumber: 1 },
+			});
 		});
 	});
 });

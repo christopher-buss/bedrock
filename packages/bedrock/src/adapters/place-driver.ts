@@ -13,12 +13,12 @@ import {
 import { withRedactedIcon } from "../core/redacted-icon.ts";
 import { resolvePlaceId, savedPlaceId } from "../core/resolve-roblox-id.ts";
 import type { PlaceDesiredState, PlaceOutputs, ResourceCurrentState } from "../core/resources.ts";
-import { DEFAULT_TEMPLATE_PLACE_ID } from "../core/template-place.ts";
 import type { ResourceApplyContext, ResourceDriver } from "../ports/resource-driver.ts";
-import { asRobloxAssetId, type RobloxAssetId } from "../types/ids.ts";
+import type { RobloxAssetId } from "../types/ids.ts";
 import { reconcileAssetIconAsync, recordedImageInputs, setAssetIconAsync } from "./asset-icon.ts";
-import { applyRequestOptions, createRequestOptions } from "./create-request-options.ts";
+import { applyRequestOptions } from "./create-request-options.ts";
 import { liveIconReader, placeIconOutputs } from "./live-icon-outputs.ts";
+import { createPlaceAsync } from "./place-create.ts";
 import { listPlacesAsync, type PlaceLiveReadDeps, readPlaceAsync } from "./place-live-reads.ts";
 import { retirePlaceAsync } from "./place-retire.ts";
 
@@ -193,15 +193,13 @@ interface PublishInputs {
 export function createPlaceDriver(deps: PlaceDriverDeps): ResourceDriver<"place"> {
 	return {
 		async create(desired, context) {
-			const placeId = await createdPlaceIdAsync(deps, { context, desired });
-			if (!placeId.success) {
-				return placeId;
-			}
-
-			return publishPlaceAsync(
-				deps,
-				publishInputs({ context, current: undefined, desired, placeId: placeId.data }),
-			);
+			return createPlaceAsync(deps, {
+				context,
+				desired,
+				publish: async (inputs) => {
+					return publishPlaceAsync(deps, publishInputs({ context, ...inputs }));
+				},
+			});
 		},
 		async list() {
 			return listPlacesAsync(liveReadDeps(deps));
@@ -239,37 +237,6 @@ function publishInputs({
 		options: applyRequestOptions(context),
 		placeId,
 	};
-}
-
-/**
- * The place a create addresses: the one the config adopts, or a new place
- * copied from the template when the config names none.
- *
- * @param deps - Injected ocale client and universe.
- * @param inputs - The desired state and the apply context of the create.
- * @returns `Ok` with the place ID, or the create failure.
- */
-async function createdPlaceIdAsync(
-	{ client, universeId }: PlaceDriverDeps,
-	{
-		context,
-		desired,
-	}: {
-		readonly context: ResourceApplyContext | undefined;
-		readonly desired: PlaceDesiredState;
-	},
-): Promise<Result<RobloxAssetId, OpenCloudError>> {
-	if (desired.placeId !== undefined) {
-		return { data: desired.placeId, success: true };
-	}
-
-	const created = await client.create(
-		{ templatePlaceId: desired.templatePlaceId ?? DEFAULT_TEMPLATE_PLACE_ID, universeId },
-		createRequestOptions(context),
-	);
-	return created.success
-		? { data: asRobloxAssetId(created.data.placeId), success: true }
-		: created;
 }
 
 function detectFormat(filePath: string): "rbxl" | "rbxlx" | undefined {
