@@ -9,6 +9,7 @@ import {
 	FakeHttpClientContractError,
 	type SchemaValidationMode,
 	type SchemaViolation,
+	validateMultipartContract,
 	validateRequestContract,
 	validateResponseContract,
 } from "./schema-contract.ts";
@@ -45,9 +46,29 @@ export interface FakeHttpClientOptions {
 	readonly schemaValidation?: SchemaValidationMode;
 }
 
-interface ViolationState {
+interface WrapperState {
 	readonly mode: SchemaValidationMode;
+	/**
+	 * Settles once every earlier request has reached the lite fake.
+	 * Multipart validation is async, so later requests queue behind it
+	 * to consume mocks in call order. `undefined` when nothing waits.
+	 */
+	tail: Promise<unknown> | undefined;
 	readonly violations: Array<SchemaViolation>;
+}
+
+interface SendOptions {
+	readonly config: RequestConfig;
+	readonly lite: LiteFakeHttpClient;
+	readonly request: HttpRequest;
+	readonly state: WrapperState;
+}
+
+// Wraps the promise so awaiting `forwarded` does not adopt `lite.request`'s
+// result early; the caller awaits `pending` in the same tick, so no rejection
+// goes unhandled.
+interface Forwarded {
+	readonly pending: Promise<Result<HttpResponse, OpenCloudError>>;
 }
 
 /**
@@ -67,14 +88,15 @@ interface ViolationState {
  */
 export function createFakeHttpClient(fakeOptions: FakeHttpClientOptions = {}): FakeHttpClient {
 	const lite = createLiteFakeHttpClient();
-	const state: ViolationState = {
+	const state: WrapperState = {
 		mode: fakeOptions.schemaValidation ?? "strict",
+		tail: undefined,
 		violations: [],
 	};
 	return buildWrapped(lite, state);
 }
 
-function recordViolations(state: ViolationState, violations: ReadonlyArray<SchemaViolation>): void {
+function recordViolations(state: WrapperState, violations: ReadonlyArray<SchemaViolation>): void {
 	const [first] = violations;
 	if (first === undefined) {
 		return;
@@ -87,23 +109,59 @@ function recordViolations(state: ViolationState, violations: ReadonlyArray<Schem
 	state.violations.push(...violations);
 }
 
+async function validateAndForward({
+	config,
+	lite,
+	request,
+	state,
+}: SendOptions): Promise<Forwarded> {
+	recordViolations(state, validateRequestContract(request));
+	if (request.body instanceof FormData) {
+		recordViolations(state, await validateMultipartContract(request, request.body));
+	}
+
+	return { pending: lite.request(request, config) };
+}
+
+async function forwardInOrder(options: SendOptions): Promise<Result<HttpResponse, OpenCloudError>> {
+	const { state } = options;
+	const previous = state.tail ?? Promise.resolve();
+	const forwarded = previous.then(async () => validateAndForward(options));
+	const tail = Promise.allSettled([forwarded]);
+	state.tail = tail;
+	try {
+		const { pending } = await forwarded;
+		return await pending;
+	} finally {
+		if (state.tail === tail) {
+			state.tail = undefined;
+		}
+	}
+}
+
+async function sendNow({
+	config,
+	lite,
+	request,
+	state,
+}: SendOptions): Promise<Result<HttpResponse, OpenCloudError>> {
+	recordViolations(state, validateRequestContract(request));
+	return lite.request(request, config);
+}
+
 async function validatingRequest({
 	config,
 	lite,
 	request,
 	state,
-}: {
-	readonly config: RequestConfig;
-	readonly lite: LiteFakeHttpClient;
-	readonly request: HttpRequest;
-	readonly state: ViolationState;
-}): Promise<Result<HttpResponse, OpenCloudError>> {
+}: SendOptions): Promise<Result<HttpResponse, OpenCloudError>> {
 	if (state.mode === "off") {
 		return lite.request(request, config);
 	}
 
-	recordViolations(state, validateRequestContract(request));
-	const result = await lite.request(request, config);
+	const result = await (state.tail === undefined && !(request.body instanceof FormData)
+		? sendNow({ config, lite, request, state })
+		: forwardInOrder({ config, lite, request, state }));
 	if (result.success) {
 		recordViolations(state, validateResponseContract(request, result.data));
 	}
@@ -116,7 +174,7 @@ function forward(call: () => unknown, wrapped: FakeHttpClient): FakeHttpClient {
 	return wrapped;
 }
 
-function buildWrapped(lite: LiteFakeHttpClient, state: ViolationState): FakeHttpClient {
+function buildWrapped(lite: LiteFakeHttpClient, state: WrapperState): FakeHttpClient {
 	const wrapped: FakeHttpClient = {
 		mockApiError: (options) => forward(() => lite.mockApiError(options), wrapped),
 		mockError: (error) => forward(() => lite.mockError(error), wrapped),
