@@ -45,10 +45,10 @@ The `bedrock` binary is then available via your package manager (`pnpm bedrock`,
 
 **Authentication:** bedrock reads two environment variables.
 
-| Variable               | Purpose                                                      | Where to get it                                                                                                                                                                                                                             |
-| ---------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `BEDROCK_API_KEY`      | Authenticates Open Cloud calls.                              | [Creator Hub > Credentials > API Keys](https://create.roblox.com/dashboard/credentials). Needs the scopes for the resources you manage (universe-place, universe-place-config, universe-passes, universe-developer-products, asset-create). |
-| `BEDROCK_GITHUB_TOKEN` | Reads and writes the state gist (the default state backend). | A GitHub personal access token with the `gist` scope. The gist itself starts empty: create one at [gist.github.com](https://gist.github.com), then put its ID in your config's `state.gistId`.                                              |
+| Variable               | Purpose                                                      | Where to get it                                                                                                                                                                                                                                                                                                                                                   |
+| ---------------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BEDROCK_API_KEY`      | Authenticates Open Cloud calls.                              | [Creator Hub > Credentials > API Keys](https://create.roblox.com/dashboard/credentials). Needs the scopes for the resources you manage (universe-place, universe-place-config, universe-passes, universe-developer-products, asset-create). Provisioning a place needs `universe.place:write`; provisioning a universe needs `universe:write` on all experiences. |
+| `BEDROCK_GITHUB_TOKEN` | Reads and writes the state gist (the default state backend). | A GitHub personal access token with the `gist` scope. The gist itself starts empty: create one at [gist.github.com](https://gist.github.com), then put its ID in your config's `state.gistId`.                                                                                                                                                                    |
 
 Both can be overridden per environment in your config (or via `--api-key` /
 `--github-token` flags on the CLI).
@@ -149,12 +149,12 @@ slot.
 
 ## What bedrock manages today
 
-| Kind               | Key example          | What bedrock manages                                                                      | Notes                                                                   |
-| ------------------ | -------------------- | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| `universe`         | `"main"` (singleton) | Display name, social links, per-device join toggles, voice chat, private-server price.    | Adopted by ID. Bedrock does not create new universes.                   |
-| `place`            | `"start-place"`      | Place metadata (display name, description, max players per server), `.rbxl` file uploads. | The root place is adopted; secondary places are provisioned by bedrock. |
-| `gamePass`         | `"vip-pass"`         | Name, description, icon upload, price, on-sale state.                                     | Provisioned by bedrock; the asset ID is recorded in outputs.            |
-| `developerProduct` | `"gem-pack-100"`     | Name, description, icon upload, price.                                                    | Provisioned by bedrock; the asset ID is recorded in outputs.            |
+| Kind               | Key example          | What bedrock manages                                                                      | Notes                                                               |
+| ------------------ | -------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `universe`         | `"main"` (singleton) | Display name, social links, per-device join toggles, voice chat, private-server price.    | Adopted by `universeId`, or provisioned without one (experimental). |
+| `place`            | `"start-place"`      | Place metadata (display name, description, max players per server), `.rbxl` file uploads. | Adopted by `placeId`, or provisioned without one (experimental).    |
+| `gamePass`         | `"vip-pass"`         | Name, description, icon upload, price, on-sale state.                                     | Provisioned by bedrock; the asset ID is recorded in outputs.        |
+| `developerProduct` | `"gem-pack-100"`     | Name, description, icon upload, price.                                                    | Provisioned by bedrock; the asset ID is recorded in outputs.        |
 
 Bedrock does not delete resources. Removing an entry from your config leaves the
 upstream entity in place; delete it from Creator Hub directly if you want it

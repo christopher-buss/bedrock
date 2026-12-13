@@ -34,24 +34,31 @@ return bedrock.defineConfig({
 Roblox Open Cloud cannot delete these items, so bedrock hides each one as far as
 the API allows, then drops it from state:
 
-| Kind              | What retirement does                                                                                                            |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| Game pass         | Renames it `zzz_DEPRECATED(<UTC timestamp>)`, clears the description, takes it off sale, replaces every icon with a placeholder |
-| Developer product | Same as a game pass; it goes off sale through the off-sale flag, not a price change                                             |
-| Place             | Renames it `zzz_DEPRECATED(<UTC timestamp>)`, clears the description, sets the server size to 1                                 |
+| Kind                 | What retirement does                                                                                                            |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Game pass            | Renames it `zzz_DEPRECATED(<UTC timestamp>)`, clears the description, takes it off sale, replaces every icon with a placeholder |
+| Developer product    | Same as a game pass; it goes off sale through the off-sale flag, not a price change                                             |
+| Adopted place        | Renames it `zzz_DEPRECATED(<UTC timestamp>)`, clears the description, sets the server size to 1                                 |
+| Provisioned place    | Renames it `[Retired] <Key>`, clears the description, sets the server size to 1, removes the icon                               |
+| Provisioned universe | Sets it private, which also deactivates it, removes the experience icon, renames the root place `[Retired] <Key>`               |
 
-The name format is the one Mantle used, so items retired by either tool sort
-together at the bottom of the Creator Dashboard. Game passes and developer
-products retired in one run get distinct timestamps.
+The `zzz_DEPRECATED` name format is the one Mantle used, so items retired by
+either tool sort together at the bottom of the Creator Dashboard. Game passes
+and developer products retired in one run get distinct timestamps.
 
 Bedrock refuses to retire:
 
-- the universe: "Universe removal is not available at this time.";
+- an adopted universe: "Universe removal is not available at this time.";
 - the root place, because Roblox derives the experience name and description
   from it;
 - a place whose `placeId` another entry in the config still adopts.
 
 Each refusal stops the run before any operation.
+
+A provisioned universe cannot take `retired: true`. To retire it, remove the
+`universe` entry and set
+[`orphans: "retire"`](#retire-every-orphan-automatically). A retired universe
+and its places stay live on Roblox; bedrock only hides them.
 
 ## Stop managing a resource without changing it
 

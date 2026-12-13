@@ -123,3 +123,38 @@ Where the new `universeId` reaches dependent drivers:
   universe route rejects a root place as template.
 - If Roblox changes or removes the `EXPERIMENTAL` routes, provisioned entries
   fail at create. Adopted entries are unaffected.
+
+## Amendment: 2026-12-12, e2e probe results
+
+Probes in `apps/e2e/tests/probes/provision-create-routes.spec.ts`, run with a
+user-owned key that has both scopes:
+
+- The universe route rejects a place the key owner owns as template, root place
+  or not, with `400` "Invalid template place.". The root place was not the
+  cause. Roblox's Baseplate is accepted. The place route accepts the same owned
+  places. A provisioned universe's `startPlace` therefore keeps the Baseplate
+  template and publishes its own content with `filePath`; the user docs say so.
+- `{}` still gets `400` on both routes and creates nothing.
+- A user-owned key with access to the test universe but without
+  `universe.place:write` and `universe:write` gets `403` for `{}` on both
+  routes. This is the reply the key check relies on.
+
+Not probed: the owner of a universe that a group-owned key creates with no
+`groupId`. Roblox deprecates group-owned keys, and bedrock does not support
+them. Use a user-owned key, for example on a service account, and declare the
+owner with `groupId`.
+
+## Amendment: 2026-12-12, Key probe timing
+
+The Decision text "before the first create in a run, bedrock sends each route
+the plan needs" describes the probe set, not its timing. Each route is probed
+once, right before the first create of its kind. The universe route is probed
+and the universe created first (the provision stage runs before Diff), then the
+place route is probed before the first place create. A `403` on the place route
+therefore stops the run after the universe exists; the universe stays in State
+and the next run reuses it.
+
+Also from review: the `startPlace` entry that names no `placeId` binds to the
+universe's root place whenever the universe ID is known, adopted or provisioned.
+Bedrock never plans a create for it, so naming `universeId` alone recovers from
+a universe create with an unknown result.

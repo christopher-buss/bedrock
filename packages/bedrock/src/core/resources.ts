@@ -87,9 +87,9 @@ export interface GamePassDesiredState {
  * Desired state for a place: one of the levels a universe serves, backed by
  * an `.rbxl` or `.rbxlx` file, or by config alone.
  *
- * `placeId` sits on desired state (rather than on outputs like
- * {@link GamePassOutputs.assetId}) because Roblox Open Cloud cannot mint
- * places; the user supplies the existing place ID per entry. `filePath` and
+ * `placeId` sits on desired state for an adopted place, whose entry names
+ * the existing place ID. A provisioned place has no desired `placeId`; its
+ * ID is an output, like {@link GamePassOutputs.assetId}. `filePath` and
  * `fileHash` describe the local file the driver publishes; `buildDesired`
  * computes `fileHash` from the file bytes so `diff` can detect drift without
  * re-uploading unchanged content. Both are `undefined` for a config-only
