@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { dirname, join, normalize } from "node:path";
 import process from "node:process";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { assert, describe, it, vi } from "vitest";
 import type { TestContext } from "vitest";
 
@@ -120,42 +120,45 @@ describe(loadConfig, () => {
 	// The only fixture that imports @bedrock-rbx/core. It runs in a child
 	// process: an in-process native import would load the core and ocale
 	// source outside Vite and corrupt the merged coverage.
-	it("should load a TypeScript config file declared with defineConfig", async ({
-		expect,
-		onTestFinished,
-	}) => {
-		expect.assertions(2);
+	it.for([
+		["Bun", "bun", ["--conditions", "source", "-e"]],
+		["Node", process.execPath, ["--conditions", "source", "--input-type=module", "-e"]],
+	] as const)(
+		"should load a TypeScript config file declared with defineConfig under %s",
+		async ([, runtime, flags], { expect, onTestFinished }) => {
+			expect.assertions(2);
 
-		const cwd = createTemporaryDirectory(onTestFinished);
+			const cwd = createTemporaryDirectory(onTestFinished);
 
-		writeFixtureConfig(cwd, [
-			"import { defineConfig } from '@bedrock-rbx/core';",
-			"export default defineConfig({",
-			"  environments: { production: {} },",
-			"  passes: {",
-			"    'vip-pass': {",
-			"      description: 'Grants VIP perks.',",
-			"      icon: { 'en-us': 'assets/vip-icon.png' },",
-			"      name: 'VIP Pass',",
-			"      price: 500,",
-			"    },",
-			"  },",
-			"});",
-		]);
+			writeFixtureConfig(cwd, [
+				"import { defineConfig } from '@bedrock-rbx/core';",
+				"export default defineConfig({",
+				"  environments: { production: {} },",
+				"  passes: {",
+				"    'vip-pass': {",
+				"      description: 'Grants VIP perks.',",
+				"      icon: { 'en-us': 'assets/vip-icon.png' },",
+				"      name: 'VIP Pass',",
+				"      price: 500,",
+				"    },",
+				"  },",
+				"});",
+			]);
 
-		const script = [
-			`const { loadConfig } = await import(${JSON.stringify(LOAD_CONFIG_ENTRY)});`,
-			`const result = await loadConfig({ cwd: ${JSON.stringify(cwd)} });`,
-			"console.log(result.success ? result.data.passes['vip-pass'].name : JSON.stringify(result));",
-		].join("\n");
-		const child = spawnSync("bun", ["--conditions", "source", "-e", script], {
-			encoding: "utf8",
-			timeout: 30_000,
-		});
+			const script = [
+				`const { loadConfig } = await import(${JSON.stringify(pathToFileURL(LOAD_CONFIG_ENTRY).href)});`,
+				`const result = await loadConfig({ cwd: ${JSON.stringify(cwd)} });`,
+				"console.log(result.success ? result.data.passes['vip-pass'].name : JSON.stringify(result));",
+			].join("\n");
+			const child = spawnSync(runtime, [...flags, script], {
+				encoding: "utf8",
+				timeout: 30_000,
+			});
 
-		expect({ status: child.status, stderr: child.stderr }).toMatchObject({ status: 0 });
-		expect(child.stdout.trim()).toBe("VIP Pass");
-	});
+			expect({ status: child.status, stderr: child.stderr }).toMatchObject({ status: 0 });
+			expect(child.stdout.trim()).toBe("VIP Pass");
+		},
+	);
 
 	it("should load a TypeScript config exported as a synchronous function", async ({
 		expect,
