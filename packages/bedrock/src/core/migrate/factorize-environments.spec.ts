@@ -93,6 +93,13 @@ function iconUniverse(universeId: string, iconPath?: string): EnvironmentFoldRes
 	};
 }
 
+function groupUniverse(universeId: string, groupId?: string): EnvironmentFoldResult["universe"] {
+	return {
+		entry: { ...(groupId === undefined ? {} : { groupId }), universeId },
+		outputs: { rootPlaceId: asRobloxAssetId("17613681043") },
+	};
+}
+
 function fold(overrides: Partial<EnvironmentFoldResult> = {}): EnvironmentFoldResult {
 	return {
 		badges: [],
@@ -504,6 +511,112 @@ describe(factorizeEnvironments, () => {
 		expect(result.data.config.environments["production"]!.universe).toStrictEqual({
 			icon: { "en-us": "prod.png" },
 		});
+	});
+
+	it("should hoist a groupId every environment shares to the root universe block", ({
+		expect,
+	}) => {
+		expect.assertions(3);
+
+		const folds = new Map([
+			["development", fold({ universe: groupUniverse("1111111111", "42") })],
+			["production", fold({ universe: groupUniverse("6031475575", "42") })],
+		]);
+
+		const result = factorizeEnvironments({ folds, primaryEnvironment: "production" });
+
+		assert(result.success);
+
+		expect(result.data.config.universe).toStrictEqual({ groupId: "42" });
+		expect(result.data.config.environments["development"]!.universe).toStrictEqual({
+			universeId: "1111111111",
+		});
+		expect(result.data.config.environments["production"]!.universe).toStrictEqual({
+			universeId: "6031475575",
+		});
+	});
+
+	it("should hoist a groupId to root when the other environment migrates no universe", ({
+		expect,
+	}) => {
+		expect.assertions(1);
+
+		const folds = new Map([
+			["development", fold()],
+			["production", fold({ universe: groupUniverse("6031475575", "42") })],
+		]);
+
+		const result = factorizeEnvironments({ folds, primaryEnvironment: "production" });
+
+		assert(result.success);
+
+		expect(result.data.config.universe).toStrictEqual({
+			groupId: "42",
+			universeId: "6031475575",
+		});
+	});
+
+	it("should keep each environment's groupId on its overlay when the groups diverge", ({
+		expect,
+	}) => {
+		expect.assertions(3);
+
+		const folds = new Map([
+			["development", fold({ universe: groupUniverse("6031475575", "7") })],
+			["production", fold({ universe: groupUniverse("6031475575", "42") })],
+		]);
+
+		const result = factorizeEnvironments({ folds, primaryEnvironment: "production" });
+
+		assert(result.success);
+
+		expect(result.data.config.universe).toStrictEqual({ universeId: "6031475575" });
+		expect(result.data.config.environments["development"]!.universe).toStrictEqual({
+			groupId: "7",
+		});
+		expect(result.data.config.environments["production"]!.universe).toStrictEqual({
+			groupId: "42",
+		});
+	});
+
+	it("should keep the primary's groupId off an environment that declares none", ({ expect }) => {
+		expect.assertions(3);
+
+		const folds = new Map([
+			["development", fold({ universe: groupUniverse("6031475575") })],
+			["production", fold({ universe: groupUniverse("6031475575", "42") })],
+		]);
+
+		const result = factorizeEnvironments({ folds, primaryEnvironment: "production" });
+
+		assert(result.success);
+
+		expect(result.data.config.universe).toStrictEqual({ universeId: "6031475575" });
+		expect(result.data.config.environments["development"]!.universe).toBeUndefined();
+		expect(result.data.config.environments["production"]!.universe).toStrictEqual({
+			groupId: "42",
+		});
+	});
+
+	it("should keep a groupId only a non-primary environment declares on that overlay", ({
+		expect,
+	}) => {
+		expect.assertions(3);
+
+		const folds = new Map([
+			["development", fold({ universe: groupUniverse("6031475575", "7") })],
+			["production", fold({ universe: groupUniverse("6031475575") })],
+		]);
+
+		const result = factorizeEnvironments({ folds, primaryEnvironment: "production" });
+
+		assert(result.success);
+
+		expect(result.data.config.universe).toStrictEqual({ universeId: "6031475575" });
+		expect(result.data.config.environments["development"]!.universe).toStrictEqual({
+			groupId: "7",
+		});
+		expect(result.data.config.environments["production"]!.universe).toBeUndefined();
 	});
 
 	it("should write both the universeId and the experience icon on overlays when both diverge", ({

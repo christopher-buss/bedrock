@@ -130,6 +130,7 @@ function collectUniverseFragments(
 		foldExperienceActivation(resources),
 		foldSocialLinks(resources),
 		foldDisplayName(resources),
+		foldGroupId(resources),
 		icon,
 		foldBlockedExperienceFields(resources),
 	];
@@ -289,4 +290,24 @@ function foldPrivateServers(resources: ReadonlyArray<MantleResource>): FoldFragm
 	}
 
 	return pricedPrivateServersFragment(privateServerPrice);
+}
+
+/**
+ * Carry Mantle's `experience_singleton.groupId` onto the universe entry.
+ * Migrated universes are adopted, so the field acts as the ownership
+ * check on the next deploy. The Mantle null sentinel (`~`) is normalized
+ * to `undefined` by `parseState`, so absent and null both leave the
+ * entry without a `groupId`.
+ *
+ * @param resources - Mantle resource list for one environment.
+ * @returns A fragment carrying `groupId`, or an empty fragment.
+ */
+function foldGroupId(resources: ReadonlyArray<MantleResource>): FoldFragment {
+	const experience = resources.find((resource) => resource.kind === EXPERIENCE_KIND);
+	if (experience === undefined || !isObjectPayload(experience.inputs)) {
+		return EMPTY_FRAGMENT;
+	}
+
+	const groupId = coerceRobloxId(experience.inputs["groupId"]);
+	return groupId === undefined ? EMPTY_FRAGMENT : { entryFragment: { groupId }, warnings: [] };
 }
