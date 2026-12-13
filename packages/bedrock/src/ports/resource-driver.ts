@@ -1,5 +1,6 @@
 import type { OpenCloudError, Result } from "@bedrock-rbx/ocale";
 import type { BadgePaymentSource } from "@bedrock-rbx/ocale/badges";
+import type { UniverseOwner } from "@bedrock-rbx/ocale/universes";
 
 import type { ResourceLiveState } from "../core/live-state.ts";
 import type {
@@ -240,6 +241,14 @@ export interface ResourceDriver<K extends ResourceKind> {
 	 * @since 0.5.0
 	 */
 	readIcon?(live: ResourceLiveState<K>): Promise<Result<Uint8Array | undefined, OpenCloudError>>;
+	/**
+	 * Read the group or user that owns a live universe. A Deploy reads it
+	 * before any Operation when the universe entry declares `groupId`. Other
+	 * resource kinds leave this method absent; a universe Driver without it
+	 * skips the ownership check.
+	 * @since unreleased
+	 */
+	readOwner?(universeId: string): Promise<Result<UniverseOwner, OpenCloudError>>;
 
 	/**
 	 * Hide the live resource before its state is dropped. Repeated calls must

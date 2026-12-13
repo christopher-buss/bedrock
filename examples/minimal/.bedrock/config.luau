@@ -100,6 +100,8 @@ export type UniverseEntry = {
 	discordSocialLink: (SocialLink | "$none")?,
 	displayName: string?,
 	facebookSocialLink: (SocialLink | "$none")?,
+	-- Roblox group that must own the universe; checked, never written.
+	groupId: string?,
 	guildedSocialLink: (SocialLink | "$none")?,
 	icon: ({ ["en-us"]: string, [string]: never } | "$none")?,
 	mobileEnabled: boolean?,

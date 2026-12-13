@@ -110,6 +110,9 @@ interface IconReconcileInputs extends ReconcileInputs {
  * shape. A missing universe returns `Ok(undefined)`; other read failures are
  * retained. Unclassified visibility is unreadable and stays absent.
  *
+ * `readOwner` (since unreleased) gets the group or user that owns the live
+ * universe, for the ownership check a declared `groupId` asks for.
+ *
  * @since 0.1.0
  *
  * @param deps - Injected ocale clients (universes plus places for the
@@ -195,6 +198,10 @@ export function createUniverseDriver(deps: UniverseDriverDeps): ResourceDriver<"
 			return readUniverseAsync(deps, universeId);
 		},
 		...liveIconReader<"universe">(deps.icon?.assets),
+		async readOwner(universeId) {
+			const result = await deps.universes.get({ universeId });
+			return result.success ? { data: result.data.owner, success: true } : result;
+		},
 		// eslint-disable-next-line ts/require-await -- required async driver contract; this kind refuses retirement without I/O.
 		async retire() {
 			return {

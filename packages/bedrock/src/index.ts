@@ -293,6 +293,7 @@ export {
 	type StateBackendExclusion,
 	type UnsupportedBackendError,
 } from "./shell/build-state-port.ts";
+export type { UniverseOwnerMismatchError } from "./shell/check-universe-owner.ts";
 export {
 	defineConfig,
 	type AuthoredConfig,

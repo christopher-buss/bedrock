@@ -2004,6 +2004,39 @@ describe(validateConfig, () => {
 		expect(result.err.issues[0]!.path).toStrictEqual(["universe", "privateServerPriceRobux"]);
 	});
 
+	it("should accept a groupId on the root universe and on an Environment overlay", ({
+		expect,
+	}) => {
+		expect.assertions(2);
+
+		const result = validateConfig(
+			{
+				environments: { production: { universe: { groupId: "7" } } },
+				universe: { groupId: "42", universeId: "1234567890" },
+			},
+			SOURCE,
+		);
+
+		assert(result.success);
+
+		expect(result.data.universe!.groupId).toBe("42");
+		expect(result.data.environments["production"]!.universe!.groupId).toBe("7");
+	});
+
+	it.for([42, "group-42"])("should reject %o as a universe groupId", (groupId, { expect }) => {
+		expect.assertions(1);
+
+		const result = validateConfig(
+			{ environments: MinEnvironments, universe: { groupId, universeId: "1234567890" } },
+			SOURCE,
+		);
+
+		assert(!result.success);
+		assert(result.err.kind === "validationFailed");
+
+		expect(result.err.issues[0]!.path).toStrictEqual(["universe", "groupId"]);
+	});
+
 	it("should reject an undeclared field on a universe block", ({ expect }) => {
 		expect.assertions(1);
 

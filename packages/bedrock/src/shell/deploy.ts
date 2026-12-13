@@ -77,6 +77,10 @@ import {
 	type UnsupportedBackendError,
 } from "./build-state-port.ts";
 import { type CapacityPlan, checkCapacityAsync, type SpendPlan } from "./check-capacity.ts";
+import {
+	checkUniverseOwnerAsync,
+	type UniverseOwnerMismatchError,
+} from "./check-universe-owner.ts";
 import { importIntoStatePortAsync } from "./import-live.ts";
 import { prepareLiveDeployAsync } from "./live-deploy.ts";
 import { type LoadConfigOptions, type LoadedProject, loadProjectAsync } from "./load-config.ts";
@@ -253,6 +257,7 @@ export type DeployError = (
 	| PluginStateBackendError
 	| RegistryConfigError
 	| StateNotConfiguredError
+	| UniverseOwnerMismatchError
 	| UnknownEnvironmentError
 	| UnsupportedBackendError
 	| {
@@ -2060,30 +2065,52 @@ async function runLiveAsync(
 	return runCheckedAsync({ deps: resolved, environment, runner });
 }
 
+/**
+ * Check the universe owner, let the universe win on its start place, then
+ * run the live Deploy with the built Drivers.
+ *
+ * @param context - The run's dependencies, Environment, and pipeline.
+ * @param registry - The Drivers built for the run.
+ * @returns The persisted State, or the first failure.
+ */
+async function runRegisteredAsync(
+	{ deps, environment, runner }: HeldRunContext,
+	registry: DriverRegistry,
+): Promise<Result<DeployedState, DeployError>> {
+	const owned = await checkUniverseOwnerAsync({
+		config: deps.config,
+		universe: registry.universe,
+	});
+	if (!owned.success) {
+		return owned;
+	}
+
+	const yielded = await yieldStartPlaceAsync({
+		config: deps.config,
+		environment,
+		universe: registry.universe,
+	});
+	if (!yielded.success) {
+		return yielded;
+	}
+
+	for (const event of yielded.data.skipped) {
+		deps.progress.emit(event);
+	}
+
+	return runLiveAsync(
+		{ deps: { ...deps, config: yielded.data.config }, environment, runner },
+		registry,
+	);
+}
+
 async function runWithRegistryAsync({
 	deps,
 	environment,
 	runner,
 }: HeldRunContext): Promise<Result<DeployedState, DeployError>> {
 	if (deps.registry.success) {
-		const registry = deps.registry.data;
-		const yielded = await yieldStartPlaceAsync({
-			config: deps.config,
-			environment,
-			universe: registry.universe,
-		});
-		if (!yielded.success) {
-			return yielded;
-		}
-
-		for (const event of yielded.data.skipped) {
-			deps.progress.emit(event);
-		}
-
-		return runLiveAsync(
-			{ deps: { ...deps, config: yielded.data.config }, environment, runner },
-			registry,
-		);
+		return runRegisteredAsync({ deps, environment, runner }, deps.registry.data);
 	}
 
 	// A missing registry field cannot hide a saved universe's removal. This

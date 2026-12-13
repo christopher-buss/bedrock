@@ -473,6 +473,15 @@ export interface UniverseEntry {
 	 */
 	facebookSocialLink?: SocialLinkOrNone;
 	/**
+	 * Roblox group ID that must own the universe. Each Deploy reads the live
+	 * owner and fails before any Operation when the universe belongs to
+	 * another group or to a user. Bedrock never writes it to Roblox, so it is
+	 * not a managed field. Omit to skip the ownership check.
+	 *
+	 * @since unreleased
+	 */
+	groupId?: string;
+	/**
 	 * Guilded social link; omit to leave the server value untouched, write
 	 * `none` to clear it, or set a `SocialLink` to update it.
 	 */
@@ -1637,6 +1646,7 @@ const universeEntry = type({
 	"discordSocialLink?": socialLinkOrNone,
 	"displayName?": TEXT_NOT_NONE,
 	"facebookSocialLink?": socialLinkOrNone,
+	"groupId?": ROBLOX_ID_DIGITS,
 	"guildedSocialLink?": socialLinkOrNone,
 	"icon?": iconMap.or(type.unit(none)),
 	"mobileEnabled?": "boolean",
