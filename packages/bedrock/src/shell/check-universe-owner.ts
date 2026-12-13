@@ -1,6 +1,7 @@
 import type { Result } from "@bedrock-rbx/ocale";
 import type { UniverseOwner } from "@bedrock-rbx/ocale/universes";
 
+import { requireUniverseId } from "../core/resolve-roblox-id.ts";
 import type { ResolvedConfig } from "../core/schema.ts";
 import type { ResourceDriver } from "../ports/resource-driver.ts";
 import type { LiveCheckError } from "./read-live-state.ts";
@@ -54,7 +55,8 @@ export async function checkUniverseOwnerAsync({
 		return { data: undefined, success: true };
 	}
 
-	const { groupId: declaredGroupId, universeId } = universe;
+	const { groupId: declaredGroupId } = universe;
+	const universeId = requireUniverseId(universe);
 	const owner = await driver.readOwner(universeId);
 	if (!owner.success) {
 		return {

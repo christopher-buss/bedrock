@@ -1,3 +1,5 @@
+import { fromAny } from "@total-typescript/shoehorn";
+
 import { parseYAML } from "confbox";
 import { parseJSON5 } from "confbox/json5";
 import { describe, it } from "vitest";
@@ -164,15 +166,11 @@ describe(serializeConfig, () => {
 		it("should omit keys whose value is undefined rather than emit them", ({ expect }) => {
 			expect.assertions(2);
 
-			const config: Config = {
+			// Config forbids a present undefined; the serializer still drops one.
+			const config = fromAny<Config, unknown>({
 				environments: { production: {} },
-				universe: {
-					consoleEnabled: undefined,
-					// @ts-expect-error -- Config forbids a present undefined;
-					// the serializer still drops one.
-					universeId: "1234567890",
-				},
-			};
+				universe: { consoleEnabled: undefined, universeId: "1234567890" },
+			});
 
 			const source = serializeConfig(makeOptions({ config }));
 
@@ -261,16 +259,15 @@ describe(serializeConfig, () => {
 		}) => {
 			expect.assertions(3);
 
-			const configWithUndefinedFields: Config = {
+			// Config forbids a present undefined; the serializer still drops one.
+			const configWithUndefinedFields = fromAny<Config, unknown>({
 				environments: { production: {} },
 				universe: {
 					consoleEnabled: undefined,
 					desktopEnabled: undefined,
-					// @ts-expect-error -- Config forbids a present undefined;
-					// the serializer still drops one.
 					universeId: "1234567890",
 				},
-			};
+			});
 
 			const source = serializeConfig(
 				makeOptions({ config: configWithUndefinedFields, configFormat: "yaml" }),

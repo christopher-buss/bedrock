@@ -71,11 +71,11 @@ export interface IncompletePlaceEntryError {
 }
 
 /**
- * Failure surfaced when a merged `universe` block lacks `universeId`.
- * The schema-level XOR rule normally prevents this by requiring
- * `universeId` either at the root or on every per-environment overlay;
- * this error remains as a typed safety net for callers that bypass
- * `validateConfig` and hand a `Config` to `selectEnvironment` directly.
+ * Failure surfaced when the merged `universe` block of the selected
+ * Environment names no `universeId`, so bedrock provisions it, and its
+ * `startPlace` names no place entry that Environment deploys. Validation
+ * checks this only for the Environment a run selects, so a config whose
+ * other Environments adopt their universe still deploys them.
  *
  * @since 0.1.0
  */
@@ -84,8 +84,11 @@ export interface IncompleteUniverseEntryError {
 	readonly environment: string;
 	/** Literal discriminator for narrowing. */
 	readonly kind: "incompleteUniverseEntry";
-	/** Field that the merged entry lacks. V1 only surfaces `"universeId"`. */
-	readonly missingField: "universeId";
+	/**
+	 * Field that the merged entry lacks. Only `"startPlace"` is returned:
+	 * a universe without `universeId` is provisioned.
+	 */
+	readonly missingField: "startPlace" | "universeId";
 }
 
 /**
@@ -675,22 +678,25 @@ function resolveProducts(
 }
 
 function resolveUniverse(
-	{ universe }: MergedConfig,
+	{ places, universe }: MergedConfig,
 	environment: string,
 ): Result<ResolvedUniverseEntry | undefined, IncompleteUniverseEntryError> {
 	if (universe === undefined) {
 		return { data: undefined, success: true };
 	}
 
-	const { universeId } = universe;
-	if (universeId === undefined) {
+	// `universeId` stays optional: a universe without one is provisioned,
+	// and its `startPlace` names the place entry that takes its root place.
+	const { startPlace, universeId } = universe;
+	const start = startPlace === undefined ? undefined : places?.[startPlace];
+	if (universeId === undefined && (start === undefined || "retired" in start)) {
 		return {
-			err: { environment, kind: "incompleteUniverseEntry", missingField: "universeId" },
+			err: { environment, kind: "incompleteUniverseEntry", missingField: "startPlace" },
 			success: false,
 		};
 	}
 
-	return { data: resolveNone({ ...universe, universeId }), success: true };
+	return { data: resolveNone(universe), success: true };
 }
 
 function resolvePlaces({

@@ -11,12 +11,14 @@ import { assert, describe, it } from "vitest";
 
 import { jsonRequestBody } from "#tests/helpers/http";
 import { PLATFORM_FLAG_ROWS, universeCurrent, universeDesired } from "#tests/helpers/resources";
+import { requireUniverseId } from "../core/resolve-roblox-id.ts";
 import { SOCIAL_LINK_FIELDS, UNIVERSE_SINGLETON_KEY } from "../core/resources.ts";
 import { asRobloxAssetId } from "../types/ids.ts";
 import { createUniverseDriver } from "./universe-driver.ts";
 
 const UNIVERSE_ID = "1234567890";
 const ROOT_PLACE_ID = "4711";
+const PROVISIONED_ID = asRobloxAssetId("555");
 const ROOT_PLACE_PATH = `universes/${UNIVERSE_ID}/places/${ROOT_PLACE_ID}`;
 
 interface MakeDriverOptions {
@@ -43,6 +45,140 @@ function makeDriver(options: MakeDriverOptions = {}) {
 }
 
 describe(createUniverseDriver, () => {
+	describe("createUniverse", () => {
+		it("should create the universe for the group with a create time limit and return both IDs", async ({
+			expect,
+		}) => {
+			expect.assertions(3);
+
+			const { driver, http } = makeDriver();
+			http.mockResponse({ body: { rootPlaceId: 901, universeId: 900 }, status: 200 });
+			const controller = new AbortController();
+			assert(driver.createUniverse !== undefined);
+
+			const result = await driver.createUniverse(
+				{ groupId: "55", templatePlaceId: asRobloxAssetId("4711") },
+				{ signal: controller.signal },
+			);
+
+			expect(result).toStrictEqual({
+				data: { rootPlaceId: "901", universeId: "900" },
+				success: true,
+			});
+			expect(http.requests[0]!.request).toMatchObject({
+				body: { templatePlaceId: 4711 },
+				url: "/universes/v1/universes/create?groupId=55",
+			});
+			expect(http.requests[0]!.config).toMatchObject({
+				signal: controller.signal,
+				timeout: 120_000,
+			});
+		});
+
+		it("should return the create failure", async ({ expect }) => {
+			expect.assertions(1);
+
+			const { driver, http } = makeDriver();
+			http.mockApiError({ statusCode: 400 });
+			assert(driver.createUniverse !== undefined);
+
+			const result = await driver.createUniverse({
+				templatePlaceId: asRobloxAssetId("4711"),
+			});
+			assert(!result.success);
+
+			expect(result.err).toBeInstanceOf(ApiError);
+		});
+	});
+
+	describe("a provisioned universe, whose config names no universeId", () => {
+		function provisionedDesired() {
+			const { universeId: _universeId, ...desired } = universeDesired({
+				voiceChatEnabled: true,
+			});
+			return desired;
+		}
+
+		it("should update the universe State records in Outputs and keep it there", async ({
+			expect,
+		}) => {
+			expect.assertions(2);
+
+			const { driver, http } = makeDriver();
+			http.mockResponse({ body: validUniverseBody(), status: 200 });
+			const desired = provisionedDesired();
+			const { universeId: _universeId, ...tracked } = universeCurrent({
+				outputs: {
+					rootPlaceId: asRobloxAssetId(ROOT_PLACE_ID),
+					universeId: PROVISIONED_ID,
+				},
+			});
+			assert(driver.update !== undefined);
+
+			const result = await driver.update(tracked, desired);
+			assert(result.success);
+
+			expect(http.requests[0]!.request.url).toBe(
+				`/cloud/v2/universes/${PROVISIONED_ID}?updateMask=voiceChatEnabled`,
+			);
+			expect(result.data.outputs).toStrictEqual({
+				rootPlaceId: "98765",
+				universeId: PROVISIONED_ID,
+			});
+		});
+
+		it("should keep the provisioned ID in Outputs after the config names it", async ({
+			expect,
+		}) => {
+			expect.assertions(1);
+
+			const { driver, http } = makeDriver();
+			http.mockResponse({ body: validUniverseBody(), status: 200 });
+			const desired = universeDesired({ voiceChatEnabled: true });
+			const tracked = universeCurrent({
+				outputs: {
+					rootPlaceId: asRobloxAssetId(ROOT_PLACE_ID),
+					universeId: asRobloxAssetId(UNIVERSE_ID),
+				},
+			});
+			assert(driver.update !== undefined);
+
+			const result = await driver.update(tracked, desired);
+			assert(result.success);
+
+			expect(result.data.outputs).toStrictEqual({
+				rootPlaceId: "98765",
+				universeId: UNIVERSE_ID,
+			});
+		});
+
+		it("should record no universeId Output for an adopted universe", async ({ expect }) => {
+			expect.assertions(1);
+
+			const { driver, http } = makeDriver();
+			http.mockResponse({ body: validUniverseBody(), status: 200 });
+
+			const result = await driver.create(universeDesired({ voiceChatEnabled: true }));
+			assert(result.success);
+
+			expect(result.data.outputs).not.toHaveProperty("universeId");
+		});
+
+		it("should refuse to create a universe that names no universeId without sending", async ({
+			expect,
+		}) => {
+			expect.assertions(2);
+
+			const { driver, http } = makeDriver();
+
+			const result = await driver.create(provisionedDesired());
+			assert(!result.success);
+
+			expect(result.err.message).toContain("Deploy must provision it");
+			expect(http.requests).toHaveLength(0);
+		});
+	});
+
 	it("should update private-server pricing without requiring another universe field change", async ({
 		expect,
 	}) => {
@@ -230,7 +366,7 @@ describe(createUniverseDriver, () => {
 
 		const desired = universeDesired({ voiceChatEnabled: true });
 		const result = await driver.update(
-			{ ...desired, outputs: { rootPlaceId: desired.universeId } },
+			{ ...desired, outputs: { rootPlaceId: requireUniverseId(desired) } },
 			desired,
 		);
 

@@ -52,6 +52,16 @@ import type {
 	UploadedExperienceThumbnail,
 	UploadExperienceThumbnailParameters,
 } from "../../domains/game-internationalization/game-thumbnails/types.ts";
+import { buildCreateUniverseRequest } from "../../domains/universes/universes/builders.ts";
+import {
+	CREATE_OPERATION_LIMIT,
+	CREATE_REQUIRED_SCOPES,
+} from "../../domains/universes/universes/operations.ts";
+import { parseCreateUniverseResponse } from "../../domains/universes/universes/parsers.ts";
+import type {
+	CreatedUniverse,
+	CreateUniverseParameters,
+} from "../../domains/universes/universes/types.ts";
 import type { OpenCloudError } from "../../errors/base.ts";
 import { CREATE_METHOD_DEFAULTS, IDEMPOTENT_METHOD_DEFAULTS } from "../../internal/http/retry.ts";
 import type { HttpRequest } from "../../internal/http/types.ts";
@@ -74,6 +84,16 @@ const UPDATE_SPEC: ResourceMethodSpec<UpdateUniverseParameters, Universe> = Obje
 	parse: parseUniverseResponse,
 	requiredScopes: UPDATE_REQUIRED_SCOPES,
 });
+
+const CREATE_UNIVERSE_SPEC: ResourceMethodSpec<CreateUniverseParameters, CreatedUniverse> =
+	Object.freeze({
+		buildRequest: buildCreateUniverseRequest,
+		methodDefaults: CREATE_METHOD_DEFAULTS,
+		methodKind: "create",
+		operationLimit: CREATE_OPERATION_LIMIT,
+		parse: parseCreateUniverseResponse,
+		requiredScopes: CREATE_REQUIRED_SCOPES,
+	});
 
 const RESTART_SERVERS_SPEC: ResourceMethodSpec<RestartUniverseServersParameters, undefined> =
 	Object.freeze({
@@ -389,6 +409,55 @@ export class UniversesClient {
 		options?: RequestOptions,
 	): Promise<Result<undefined, OpenCloudError>> {
 		return setVisibilityAsync(this.#inner, { options, parameters, visibility: "public" });
+	}
+
+	/**
+	 * Creates a universe by copying a template place into its new root
+	 * place. The group named by `groupId` owns it; without one, the API key
+	 * owner does. The key's `universe:write` scope must cover all
+	 * experiences. The new universe gets Roblox's default settings; set them
+	 * with {@link update}.
+	 *
+	 * Roblox marks this route `EXPERIMENTAL`; it may change or disappear.
+	 *
+	 * A create is not idempotent, so only a rate-limited send is retried. A
+	 * 5xx, a timeout or a network failure returns at once: the universe may
+	 * or may not exist, and only the caller can decide how to check.
+	 *
+	 * @experimental
+	 * @since unreleased
+	 * @param parameters - The owning group and the template place.
+	 * @param options - Optional per-request overrides.
+	 * @returns A {@link Result} wrapping the new universe and root place IDs,
+	 *   or the {@link OpenCloudError} that caused the request to fail.
+	 *
+	 * @example
+	 *
+	 * ```ts
+	 * import { createFakeHttpClient } from "@bedrock-rbx/ocale/testing";
+	 * import { UniversesClient } from "@bedrock-rbx/ocale/universes";
+	 *
+	 * const httpClient = createFakeHttpClient().mockResponse({
+	 *     body: { rootPlaceId: 4712, universeId: 4711 },
+	 *     status: 200,
+	 * });
+	 * const client = new UniversesClient({
+	 *     credential: { apiKey: "your-key", kind: "apiKey" },
+	 *     httpClient,
+	 * });
+	 *
+	 * const result = client.create({ groupId: "42", templatePlaceId: "95206881" });
+	 * return expect(result).resolves.toEqual({
+	 *     data: { rootPlaceId: "4712", universeId: "4711" },
+	 *     success: true,
+	 * });
+	 * ```
+	 */
+	public async create(
+		parameters: CreateUniverseParameters,
+		options?: RequestOptions,
+	): Promise<Result<CreatedUniverse, OpenCloudError>> {
+		return this.#inner.executeAsync({ options, parameters, spec: CREATE_UNIVERSE_SPEC });
 	}
 
 	/**

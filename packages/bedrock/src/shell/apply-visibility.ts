@@ -1,7 +1,7 @@
 import { OpenCloudError, type Result } from "@bedrock-rbx/ocale";
 
 import type { Operation } from "../core/operations.ts";
-import { resolveUniverseId } from "../core/resolve-roblox-id.ts";
+import { requireUniverseId, resolveUniverseId } from "../core/resolve-roblox-id.ts";
 import { type ResourceCurrentState, UNIVERSE_SINGLETON_KEY } from "../core/resources.ts";
 import { isManagedUniverse } from "../core/universe-visibility.ts";
 import type { DriverRegistry, ResourceApplyContext } from "../ports/resource-driver.ts";
@@ -225,7 +225,7 @@ async function applyTransitionAsync({
 		outcome.visibility.push({
 			status: "deferred",
 			target: op.desired.visibility,
-			universeId: resolveUniverseId(op.desired),
+			universeId: requireUniverseId(op.desired),
 		});
 		outcome.failures.push({ key: op.key, kind: "interrupted" });
 		return false;
@@ -236,12 +236,12 @@ async function applyTransitionAsync({
 		key: op.key,
 		reporting,
 		target: op.desired.visibility,
-		universeId: resolveUniverseId(op.desired),
+		universeId: requireUniverseId(op.desired),
 	});
 	outcome.visibility.push({
 		status: changed.success ? "confirmed" : "unresolved",
 		target: op.desired.visibility,
-		universeId: resolveUniverseId(op.desired),
+		universeId: requireUniverseId(op.desired),
 	});
 	if (!changed.success) {
 		outcome.failedResources.add(`universe:${op.key}`);
@@ -253,18 +253,18 @@ async function applyTransitionAsync({
 
 function confirmResource(op: TransitionOp, outcome: Outcome): void {
 	outcome.applied = outcome.applied.map((resource) => {
-		return isManagedUniverse(resource, resolveUniverseId(op.desired))
+		return isManagedUniverse(resource, requireUniverseId(op.desired))
 			? { ...resource, visibility: op.desired.visibility }
 			: resource;
 	});
 	const exists = outcome.applied.some((resource) => {
-		return isManagedUniverse(resource, resolveUniverseId(op.desired));
+		return isManagedUniverse(resource, requireUniverseId(op.desired));
 	});
 	if (
 		!exists &&
 		op.type === "update" &&
 		op.current.kind === "universe" &&
-		resolveUniverseId(op.current, op.current) === resolveUniverseId(op.desired)
+		resolveUniverseId(op.current, op.current) === requireUniverseId(op.desired)
 	) {
 		outcome.applied.push({ ...op.current, visibility: op.desired.visibility });
 	}
@@ -281,7 +281,7 @@ async function finishTransitionAsync({
 			outcome.visibility.push({
 				status: "deferred",
 				target: "public",
-				universeId: resolveUniverseId(op.desired),
+				universeId: requireUniverseId(op.desired),
 			});
 			return;
 		}

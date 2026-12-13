@@ -17,6 +17,7 @@ import { assert, describe, it } from "vitest";
 
 import { diffCommand } from "#src/cli/commands/diff";
 import { EMPTY_PLUGIN_REGISTRY } from "#src/core/plugin-registry";
+import { requireUniverseId } from "#src/core/resolve-roblox-id";
 import { SOCIAL_LINK_FIELDS, UNIVERSE_MANAGED_FLAGS } from "#src/core/resources";
 import type { ResourceCurrentState } from "#src/core/resources";
 import { previewDiffAsync } from "#src/shell/preview-diff";
@@ -59,7 +60,7 @@ function universePreview(
 					...Object.fromEntries(
 						Object.entries(entry).filter(([, value]) => value !== undefined),
 					),
-					universeId: current.universeId,
+					universeId: requireUniverseId(current),
 				},
 			},
 			environment: "production",

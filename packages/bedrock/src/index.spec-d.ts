@@ -235,6 +235,7 @@ type ExpectedDeployErrorKind =
 	| "stateWriteFailed"
 	| "unconfirmedPaidCreates"
 	| "universeOwnerMismatch"
+	| "universeProvisionFailed"
 	| "unknownEnvironment"
 	| "unsupportedBackend";
 

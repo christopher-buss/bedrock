@@ -252,9 +252,10 @@ export interface PlaceOutputs {
 /**
  * Desired state for the singleton universe a config manages.
  *
- * The universe is adopted rather than provisioned: the user supplies an
- * existing `universeId` (Open Cloud cannot mint universes) and bedrock
- * reconciles the declared managed fields against it.
+ * The universe is adopted when the config names its `universeId`, and
+ * provisioned when it does not: bedrock then creates the universe and
+ * records its ID in {@link UniverseOutputs}. Either way bedrock reconciles
+ * the declared managed fields against it.
  *
  * Most managed fields use `T | undefined` to mean "unmanaged": the diff
  * treats `undefined` as absent and the driver omits the field from the
@@ -381,8 +382,11 @@ export interface UniverseDesiredState {
 	 * JSDoc.
 	 */
 	readonly twitterSocialLink?: SocialLink | undefined;
-	/** User-supplied Roblox universe ID; the universe must already exist. */
-	readonly universeId: RobloxAssetId;
+	/**
+	 * Roblox universe ID the config names. Absent when the config names
+	 * none, as for a universe bedrock provisions.
+	 */
+	readonly universeId?: RobloxAssetId;
 	/** Public/private classification. Omission leaves visibility unmanaged. */
 	readonly visibility?: "private" | "public";
 	/**
@@ -659,6 +663,12 @@ export interface UniverseOutputs {
 	readonly iconStartPlaceId?: RobloxAssetId;
 	/** Server-assigned root place ID for the universe. */
 	readonly rootPlaceId: RobloxAssetId;
+	/**
+	 * Roblox ID of a universe bedrock provisioned. Absent for an adopted
+	 * universe, whose config names the ID.
+	 * @since unreleased
+	 */
+	readonly universeId?: RobloxAssetId;
 }
 
 /**
