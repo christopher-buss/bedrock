@@ -10,7 +10,7 @@ import type { ResourceDriver } from "../ports/resource-driver.ts";
  * missing scope: `universe.place:write` for a place, `universe:write` for a
  * universe, which must cover all experiences. The Deploy ran no Operation.
  *
- * @since unreleased
+ * @since 0.5.4
  *
  * @example
  * ```ts

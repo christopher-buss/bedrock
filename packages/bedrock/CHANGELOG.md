@@ -1,5 +1,34 @@
 # @bedrock-rbx/core
 
+## 0.5.4
+
+### Patch Changes
+
+- Check the API key before the first place create: deploy sends the place create route a request with no template, which Roblox rejects without creating anything. A key without the `universe.place:write` scope fails the run before any Operation; an unexpected reply warns and the run goes on. A run that creates no place sends no check. Place Drivers gain an optional `probeCreate`.
+
+- An Interrupt now stops a Deploy within the 5 s grace from the moment it takes the lock, not only during Apply. Reads and checks sent before Apply (the live check, icon reads, the universe owner check, the start place read, the key check, and the badge quota reads) get the request signal. No new read starts after the signal aborts, and a read in flight is aborted when the grace ends. The run then releases the lock and returns `interrupted` without writing State it did not change. Each Driver read and check takes an optional `ResourceReadContext` with that signal, and the built-in Drivers pass it to Open Cloud.
+
+- `bedrock migrate` now carries Mantle's `experience.groupId` into the universe `groupId` instead of dropping it with a warning.
+
+- Never create a second place for a tracked Key. Deploy writes State right after each place create, so a later failure or an interrupt keeps the new `placeId`. A place create that ends without a known result (a server error, a malformed success reply, a timeout, an abort, or a network error after the request may have left) is not retried: the run stops, tells you to import the place, and records the Key in `unconfirmedPaidCreates` (new optional `kind: "place"`), so later deploys refuse until you import it, give the entry a new Key, or remove the entry; the next deploy then clears the marker. Removing `placeId` from a deployed place keeps the same place, its ID moved into `outputs.placeId`; adding the tracked ID back is a no-op, and a different ID fails with a pointer to Import or a Key rename. Import now accepts a place left unlinked in another Environment, as a deploy there provisions it. Deploy now awaits `onCreated` and writes State for each create; a change another writer makes between those writes makes the deploy fail with `stateConflict` instead of overwriting it.
+
+- Provision places that name no `placeId`: deploy creates the place from `templatePlaceId` (Roblox's Baseplate by default), applies its metadata and icon in the same run, and records the new ID in State as `outputs.placeId`. `IncompletePlaceEntryError` is deprecated and no longer returned.
+
+- Deploy provisions a `universe` entry that names no `universeId`. It creates the universe from the `startPlace` entry's `templatePlaceId` (Baseplate by default), owned by `groupId` when declared, gives the root place to the `startPlace` entry, and records the new `universeId` and `rootPlaceId` in Outputs before any other Operation. A provisioned universe needs a `startPlace` that names a place entry in that Environment: validation rejects a `startPlace` that names none, and selecting an Environment that provisions its universe without `startPlace` fails with `incompleteUniverseEntry` naming `startPlace`, so other Environments of the config still deploy. `bedrock diff` reads a provisioned universe through the ID State records. Deploy refuses to create a universe while State tracks places but no universe. A `startPlace` entry that names no `placeId` always takes the universe's root place, also when the universe names its `universeId`: Deploy and `bedrock diff` bind it to the root place before the Diff and never create a second place. `UniverseOutputs` gains an optional `universeId`, `DeployError` gains `universeProvisionFailed`, a universe Driver gains an optional `createUniverse`, and `IncompleteUniverseEntryError.missingField` gains `"startPlace"`.
+
+- Publish a provisioned place's file in the same deploy that creates it, over the template content. A codegen project creates the place before the build step, so the emitter sees the new `placeId`. When the publish fails, State keeps the `placeId` and the next deploy publishes without a second create. Drivers get an optional `onCreated` hook on `ResourceApplyContext` for this.
+
+- Retire a provisioned place: rename it `[Retired] <Key>`, clear its description, set `serverSize` to 1 and remove its icon, then drop it from State. Open Cloud cannot delete a place, so the retire report says the place stays live on Roblox. The retire event carries `staysLive: true` for such a place.
+
+- Retire a provisioned universe removed from config under `orphans: "retire"`: set it private, remove its experience icon and rename its root place `[Retired] <Key>`, then drop the universe and its root place from State. Open Cloud cannot delete a universe, so the retire report says the universe stays live on Roblox. Deploy refuses the retirement while config still declares a place State tracks, and keeps the universe in State while a place retirement fails, so the next run retries it. `bedrock diff` reads the universe State tracks to preview its retirement. Removing an adopted universe is still refused, by the preview too. `RetireOperation.current` can now hold a universe.
+
+- Check the API key before the universe create: deploy sends the universe create route a request with no template, which Roblox rejects without creating anything. A key without `universe:write` fails the run before the create, and the message says the grant must cover all experiences; an unexpected reply warns and the run goes on. The universe Driver now implements the optional `probeCreate`, and `CreateKeyRejectedError` and `CreateKeyCheckInconclusiveEvent` take `resourceKind: "universe"`. A universe create that ends without a known result (a server error, a malformed reply, a connection reset after the send, a timeout or an abort) is not retried: the run stops, tells you to import the universe by naming its `universeId`, and records it in `unconfirmedPaidCreates` (new `kind: "universe"`), so later deploys refuse until the config names the ID; a deploy whose config names no universe keeps the record. An interrupt or a later failure after the create keeps the new `universeId` and `rootPlaceId` in State. Removing `universeId` from a deployed universe keeps the same universe, its ID moved into `outputs.universeId`; naming the tracked ID again is a no-op, and a different ID on a provisioned universe fails with a pointer to Import.
+
+- Add an optional `groupId` to the universe entry, at the root or per Environment. When it is set, each Deploy reads the live universe owner and fails before any Operation if another group or a user owns the universe. Bedrock never writes `groupId` to Roblox. Universe Drivers gain an optional `readOwner` method for this check.
+
+- Updated dependencies:
+  - @bedrock-rbx/ocale@0.5.4
+
 ## 0.5.3
 
 ### Patch Changes

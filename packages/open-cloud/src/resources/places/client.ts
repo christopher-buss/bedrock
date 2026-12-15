@@ -293,7 +293,7 @@ export class PlacesClient {
 	 * may not exist, and only the caller can decide how to check.
 	 *
 	 * @experimental
-	 * @since unreleased
+	 * @since 0.5.4
 	 * @param parameters - The receiving universe and the template place.
 	 * @param options - Optional per-request overrides.
 	 * @returns A {@link Result} wrapping the new place's ID, or the

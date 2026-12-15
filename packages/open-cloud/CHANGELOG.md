@@ -1,5 +1,15 @@
 # @bedrock-rbx/ocale
 
+## 0.5.4
+
+### Patch Changes
+
+- Add the experimental `PlacesClient.create`, which copies a template place into a universe and returns the new place ID.
+
+- Add the experimental `UniversesClient.create`, which creates a universe from a template place, owned by a group or by the API key owner, and returns the new universe and root place IDs.
+
+- Fix `AssetsClient.updateIcon` failing with HTTP 400 under Node by sending the `request` part as a form field.
+
 ## 0.5.3
 
 ## 0.5.2

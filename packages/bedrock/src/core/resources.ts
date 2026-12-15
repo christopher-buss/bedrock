@@ -210,7 +210,7 @@ export interface PlaceDesiredState {
 	/**
 	 * Template place a provisioned place is copied from on create; absent
 	 * copies Roblox's Baseplate. Never compared for drift.
-	 * @since unreleased
+	 * @since 0.5.4
 	 */
 	readonly templatePlaceId?: RobloxAssetId;
 }
@@ -239,7 +239,7 @@ export interface PlaceOutputs {
 	/**
 	 * Roblox ID of a place bedrock provisioned. Absent for an adopted place,
 	 * whose config names the ID.
-	 * @since unreleased
+	 * @since 0.5.4
 	 */
 	readonly placeId?: RobloxAssetId;
 	/**
@@ -666,7 +666,7 @@ export interface UniverseOutputs {
 	/**
 	 * Roblox ID of a universe bedrock provisioned. Absent for an adopted
 	 * universe, whose config names the ID.
-	 * @since unreleased
+	 * @since 0.5.4
 	 */
 	readonly universeId?: RobloxAssetId;
 }

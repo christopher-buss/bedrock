@@ -27,7 +27,7 @@ import { unlessInterrupted } from "./unless-interrupted.ts";
  * Bedrock could not create the universe for a universe entry that names no
  * `universeId`. The Deploy ran no Operation and wrote no State.
  *
- * @since unreleased
+ * @since 0.5.4
  *
  * @example
  * ```ts

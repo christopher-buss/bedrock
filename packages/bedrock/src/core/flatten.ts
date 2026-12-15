@@ -115,7 +115,7 @@ export interface PlaceDesiredInput {
 	readonly serverSize: number | undefined;
 	/**
 	 * Template place a provisioned place is copied from on create.
-	 * @since unreleased
+	 * @since 0.5.4
 	 */
 	readonly templatePlaceId?: RobloxAssetId;
 }

@@ -389,7 +389,7 @@ export interface PlaceEntry {
 	 * universe it is the universe's template, and Roblox rejects a place the
 	 * key owner owns there: use `filePath` to publish your own content.
 	 *
-	 * @since unreleased
+	 * @since 0.5.4
 	 */
 	templatePlaceId?: string;
 }
@@ -447,7 +447,7 @@ export interface ResolvedPlaceEntry {
 	/**
 	 * Template place a provisioned place is copied from. See
 	 * {@link PlaceEntry.templatePlaceId}.
-	 * @since unreleased
+	 * @since 0.5.4
 	 */
 	templatePlaceId?: string | undefined;
 }
@@ -499,7 +499,7 @@ export interface UniverseEntry {
 	 * another group or to a user. Bedrock never writes it to Roblox, so it is
 	 * not a managed field. Omit to skip the ownership check.
 	 *
-	 * @since unreleased
+	 * @since 0.5.4
 	 */
 	groupId?: string;
 	/**
@@ -540,7 +540,7 @@ export interface UniverseEntry {
 	 * sets none; Roblox rejects a template the API key owner owns. Only read
 	 * when the universe is created, so it is not a managed field.
 	 *
-	 * @since unreleased
+	 * @since 0.5.4
 	 */
 	startPlace?: string;
 	/**

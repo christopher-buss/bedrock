@@ -10,7 +10,7 @@ import type { LiveCheckError } from "./read-live-state.ts";
  * The universe entry declares a `groupId` that does not own the live
  * universe: another group or a user owns it. The Deploy ran no Operation.
  *
- * @since unreleased
+ * @since 0.5.4
  *
  * @example
  * ```ts

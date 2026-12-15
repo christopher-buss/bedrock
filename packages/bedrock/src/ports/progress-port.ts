@@ -136,7 +136,7 @@ export interface ResourceOpSucceededRetireEvent extends ResourceManagementEndedE
 	 * Present when the retired resource stays live on Roblox: a place or
 	 * universe bedrock provisioned, which Open Cloud can hide but cannot
 	 * delete.
-	 * @since unreleased
+	 * @since 0.5.4
 	 */
 	readonly staysLive?: true;
 }
@@ -508,7 +508,7 @@ export interface IconPendingModerationEvent {
  * Deploy sends before its first create gets a reply that neither proves nor
  * disproves that the API key may create this Kind. The Deploy goes on.
  *
- * @since unreleased
+ * @since 0.5.4
  */
 export interface CreateKeyCheckInconclusiveEvent {
 	/** The reply's failure; absent when Roblox accepted the check. */
