@@ -73,14 +73,6 @@ jobs:
           version="${TAG#actions-v}"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          # Pin the deploy composite's inner commit-back ref to the exact tag
-          # being baked, so every release resolves its own commit-back bundle
-          # instead of whatever the moving alias points at (and pre-1.0, the
-          # committed `actions-v1` placeholder does not exist at all).
-          action_ref="christopher-buss/bedrock/packages/actions"
-          sed -i "s|uses: ${action_ref}@.*|uses: ${action_ref}@${TAG}|" \
-            packages/actions/deploy/action.yaml
-          git add packages/actions/deploy/action.yaml
           git add --force packages/actions/dist
           # A bake that pushed its tags and then failed to cut the release is
           # re-dispatched by release.yaml, and arrives here already carrying
@@ -91,6 +83,19 @@ jobs:
             echo "${TAG} already carries this bundle; leaving the tag refs alone"
           else
             git commit --message "build(actions): bundle dist for ${TAG}"
+            # Pin the deploy composite's inner commit-back ref to the bundle
+            # commit just made, so every release resolves its own commit-back
+            # bundle instead of whatever the moving alias points at (and
+            # pre-1.0, the committed `actions-v1` placeholder does not exist at
+            # all). A full SHA, not the tag: repos that require SHA-pinned
+            # actions check nested refs too, and reject a tag. The bundle
+            # commit is an ancestor of the tag, so the tag keeps it reachable.
+            action_ref="christopher-buss/bedrock/packages/actions"
+            bundle_sha=$(git rev-parse HEAD)
+            sed -i "s|uses: ${action_ref}@.*|uses: ${action_ref}@${bundle_sha} # ${TAG}|" \
+              packages/actions/deploy/action.yaml
+            git add packages/actions/deploy/action.yaml
+            git commit --message "build(actions): pin commit-back to the ${TAG} bundle"
             git tag --force "${TAG}"
             # The alias names the newest release of its major. Re-baking an
             # older tag — the retry above, or a hand-pushed tag — must not drag
