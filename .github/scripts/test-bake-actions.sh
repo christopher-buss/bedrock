@@ -50,7 +50,6 @@ sha=${BASH_REMATCH[1]}
 git merge-base --is-ancestor "$sha" "$TAG" || fail "pinned SHA is not an ancestor of $TAG"
 git cat-file -e "$sha:packages/actions/action.yaml" || fail "pinned SHA lacks the commit-back action.yaml"
 git cat-file -e "$sha:packages/actions/dist/index.mjs" || fail "pinned SHA lacks dist"
-test "$(git ls-remote origin refs/tags/actions-v0)" != '' || fail "alias did not move"
 test "$(git rev-parse "$TAG")" = "$(git ls-remote origin refs/tags/actions-v0 | cut -f1)" ||
   fail "alias is not on the baked tag"
 echo 'PASS: bake pins commit-back by a full SHA and moves both tags'

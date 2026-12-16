@@ -10,8 +10,9 @@
 # tag from the version `pnpm version -r` gave @bedrock-rbx/actions and
 # dispatches this workflow against it; pushing such a tag by hand reaches the
 # same place. The workflow bundles the action, commits the dist into a detached
-# commit on top of the tagged commit, force-moves the tag plus its
-# `actions-v<major>` alias onto it, and cuts the GitHub Release.
+# commit on top of the tagged commit, pins the deploy composite to that commit
+# in a second commit, force-moves the tag plus its `actions-v<major>` alias onto
+# it, and cuts the GitHub Release.
 #
 # Baking on a TAG (not a branch) is deliberate: the repo's `all` ruleset
 # enforces required_signatures on every branch, so an unsigned dist commit
