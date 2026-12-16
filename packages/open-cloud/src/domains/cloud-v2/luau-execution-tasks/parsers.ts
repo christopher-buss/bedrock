@@ -21,10 +21,9 @@ const MALFORMED_TASK_MESSAGE = "Malformed luau-execution-session-task response";
 // 2. placeId
 // 3. versionId (when `/versions/{v}/` segment is present, else undefined)
 // 4. sessionId (when `/luau-execution-sessions/{s}/tasks/...` branch matched)
-// 5. taskId (when `/luau-execution-sessions/.../tasks/{t}` branch matched)
-// 6. taskId (when `/luau-execution-session-tasks/{t}` branch matched)
+// 5. taskId
 const PATH_PATTERN =
-	/^universes\/(\d+)\/places\/(\d+)(?:\/versions\/(\d+))?(?:\/luau-execution-sessions\/([^/]+)\/tasks\/([^/]+)|\/luau-execution-session-tasks\/([^/]+))$/;
+	/^universes\/(\d+)\/places\/(\d+)(?:\/versions\/(\d+))?(?:\/luau-execution-sessions\/([^/]+)\/tasks|\/luau-execution-session-tasks)\/([^/]+)$/;
 
 type InProgressWireState = Exclude<LuauExecutionTaskWire["state"], "COMPLETE" | "FAILED">;
 
@@ -268,15 +267,12 @@ function parseFailedTask({
 
 function parseTaskRef(path: string): LuauExecutionTaskRef | undefined {
 	const match = PATH_PATTERN.exec(path);
-	if (match === null) {
-		return undefined;
-	}
-
-	const [, universeId, placeId, versionId, sessionId, sessionTaskId, plainTaskId] = match;
-	const taskId = sessionTaskId ?? plainTaskId;
+	const universeId = match?.[1];
+	const placeId = match?.[2];
+	const taskId = match?.[5];
 	if (universeId === undefined || placeId === undefined || taskId === undefined) {
 		return undefined;
 	}
 
-	return { placeId, sessionId, taskId, universeId, versionId };
+	return { placeId, sessionId: match?.[4], taskId, universeId, versionId: match?.[3] };
 }

@@ -1,6 +1,8 @@
-import { defineConfig } from "@bedrock-rbx/core";
-
-export default defineConfig(async () => {
+/**
+ * An async config factory.
+ * @returns The config the loader validates.
+ */
+export default async function () {
 	// The fixture exists to prove the loader awaits an async config factory, so
 	// the await stays even though nothing here is genuinely asynchronous.
 	await Promise.resolve();
@@ -15,4 +17,4 @@ export default defineConfig(async () => {
 			},
 		},
 	};
-});
+}

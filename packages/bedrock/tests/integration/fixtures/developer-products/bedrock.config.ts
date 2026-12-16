@@ -1,6 +1,4 @@
-import { defineConfig } from "@bedrock-rbx/core";
-
-export default defineConfig({
+export default {
 	environments: {
 		production: {},
 	},
@@ -11,4 +9,4 @@ export default defineConfig({
 		},
 	},
 	universe: { universeId: "1234567890" },
-});
+};

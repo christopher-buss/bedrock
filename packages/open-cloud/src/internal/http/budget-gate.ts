@@ -49,7 +49,7 @@ interface Lockout {
 export class BudgetGate {
 	readonly #chains = new Map<string, Promise<void>>();
 	readonly #lockouts = new Map<string, Lockout>();
-	readonly #pendingGates = new Map<string, number>();
+	readonly #pendingGates = new Map<string, { count: number }>();
 	readonly #sleep: SleepFunc;
 	readonly #trackers = new Map<string, BudgetTracker>();
 
@@ -79,9 +79,9 @@ export class BudgetGate {
 		{ deadlineMs, observer, signal }: AdmissionWaitContext = {},
 	): Promise<BudgetReservation> {
 		const key = scopeKey(scope);
-		const pendingGates = this.#pendingGates.get(key) ?? 0;
-		const waitsForEarlierGate = pendingGates > 0;
-		this.#pendingGates.set(key, pendingGates + 1);
+		const pendingGates = this.#pendingGatesFor(key);
+		const waitsForEarlierGate = pendingGates.count > 0;
+		pendingGates.count += 1;
 		const previous = this.#chains.get(key) ?? Promise.resolve();
 		const recovered = previous.catch(ignoreRejection);
 		const mine = recovered.then(async () => {
@@ -92,8 +92,7 @@ export class BudgetGate {
 			});
 		});
 		const completed = mine.finally(() => {
-			const remainingGates = (this.#pendingGates.get(key) ?? 1) - 1;
-			this.#pendingGates.set(key, remainingGates);
+			pendingGates.count -= 1;
 		});
 		this.#chains.set(key, completed.then(ignoreRejection).catch(ignoreRejection));
 		if (waitsForEarlierGate) {
@@ -192,6 +191,17 @@ export class BudgetGate {
 		return lockout !== undefined && now < lockout.resetAt
 			? lockoutRefusal(lockout, now)
 			: undefined;
+	}
+
+	#pendingGatesFor(key: string): { count: number } {
+		const existing = this.#pendingGates.get(key);
+		if (existing !== undefined) {
+			return existing;
+		}
+
+		const pendingGates = { count: 0 };
+		this.#pendingGates.set(key, pendingGates);
+		return pendingGates;
 	}
 
 	#refuseDuringLockout(key: string): void {

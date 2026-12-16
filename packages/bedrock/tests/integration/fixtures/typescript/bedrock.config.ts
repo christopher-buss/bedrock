@@ -1,6 +1,4 @@
-import { defineConfig } from "@bedrock-rbx/core";
-
-export default defineConfig({
+export default {
 	environments: { production: {} },
 	passes: {
 		"vip-pass": {
@@ -10,4 +8,4 @@ export default defineConfig({
 			price: 500,
 		},
 	},
-});
+};
