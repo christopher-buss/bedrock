@@ -94,7 +94,7 @@ catalogs:
   roblox:
     "@rbxts/compiler-types": 3.0.0-types.0
     "@rbxts/services": 1.6.0
-    "@rbxts/types": 1.0.965
+    "@rbxts/types": 1.0.966
     roblox-ts: 3.0.0
   runtime:
     "@actions/core": 3.0.1
