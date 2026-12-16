@@ -320,7 +320,13 @@ jobs:
           cd "$RUNNER_TEMP"
           gh release download "v$ROKIT_VERSION" --repo rojo-rbx/rokit \
             --pattern "rokit-$ROKIT_VERSION-$os-$arch.zip"
-          unzip -q "rokit-$ROKIT_VERSION-$os-$arch.zip"
+          archive="rokit-$ROKIT_VERSION-$os-$arch.zip"
+          # Windows runner images no longer ship unzip in Git Bash.
+          if [ "$RUNNER_OS" = Windows ]; then
+            pwsh -NoProfile -Command "Expand-Archive -Path '$archive' -DestinationPath ."
+          else
+            unzip -q "$archive"
+          fi
           ./rokit self-install
           echo "$HOME/.rokit/bin" >> "$GITHUB_PATH"
           # Rokit reads releases through the GitHub API. Without a token it
