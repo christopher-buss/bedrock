@@ -16,6 +16,10 @@
   intents:
     - orange-geckos-search
     - renovate-pr-1135
+"@bedrock-rbx/actions@0.1.5":
+  dir: packages/actions
+  intents:
+    - pin-commit-back-sha
 "@bedrock-rbx/core@0.2.0":
   dir: packages/bedrock
   intents:
@@ -321,3 +325,7 @@
   dir: packages/state-s3
   intents:
     - renovate-pr-1133
+"@bedrock-rbx/state-s3@0.5.5":
+  dir: packages/state-s3
+  intents:
+    - renovate-pr-1109

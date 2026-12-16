@@ -1,5 +1,11 @@
 # @bedrock-rbx/actions
 
+## 0.1.5
+
+### Patch Changes
+
+- The deploy composite now names its commit-back action by a full commit SHA, so it runs in repos that require SHA-pinned actions.
+
 ## 0.1.4
 
 ### Patch Changes

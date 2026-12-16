@@ -1,5 +1,16 @@
 # @bedrock-rbx/state-s3
 
+## 0.5.5
+
+### Patch Changes
+
+- Update dependencies:
+  - @aws-sdk/client-s3: 3.1169.0 → 3.1190.0
+  - @aws-sdk/credential-provider-node: 3.972.102 → 3.973.0
+
+- Updated dependencies:
+  - @bedrock-rbx/core@0.5.5
+
 ## 0.5.4
 
 ### Patch Changes
