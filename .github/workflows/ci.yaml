@@ -32,6 +32,9 @@ jobs:
       - name: Test the release smoke gate without publishing
         run: bash .github/scripts/test-release-gate.sh
 
+      - name: Test the actions bake without pushing
+        run: bash .github/scripts/test-bake-actions.sh
+
       - name: Setup
         uses: ./.github/actions/setup
 
