@@ -90,7 +90,7 @@ runs:
 
     - name: Reflow regenerated files
       if: steps.app-token.outputs.token != '' || inputs.commit-token != ''
-      uses: christopher-buss/bedrock/packages/actions@actions-v1
+      uses: christopher-buss/bedrock/packages/actions@39d2f32c5820a34fa8ae08001ef07e392300d6a9 # actions-v0.1.5
       with:
         branch: ${{ inputs.branch }}
         paths: ${{ inputs.paths }}
