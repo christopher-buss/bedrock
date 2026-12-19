@@ -59,7 +59,7 @@ catalogs:
     file-entry-cache: 11.1.5
     get-tsconfig: 4.14.7
     madge: 8.0.0
-    oxc-minify: 0.158.0
+    oxc-minify: 0.163.0
     pncat: 0.13.4
   docs:
     "@vitejs/plugin-vue": 6.0.11
@@ -88,7 +88,7 @@ catalogs:
     eslint-plugin-vuejs-accessibility: 2.6.3
     eslint-processor-vue-blocks: 2.0.0
     knip: 6.45.1
-    oxlint-tsgolint: 7.0.2009
+    oxlint-tsgolint: 7.1.2000
     publint: 0.3.25
     vue-eslint-parser: 10.4.2
   roblox:
@@ -108,7 +108,7 @@ catalogs:
     c12: 3.3.4
     confbox: 0.3.2
     exsolve: 1.2.0
-    oxc-parser: 0.158.0
+    oxc-parser: 0.163.0
     sade: 1.8.1
     type-fest: 5.10.0
   script:
