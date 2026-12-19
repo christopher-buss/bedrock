@@ -62,7 +62,7 @@ catalogs:
     oxc-minify: 0.158.0
     pncat: 0.13.4
   docs:
-    "@vitejs/plugin-vue": 6.0.11
+    "@vitejs/plugin-vue": 6.1.2
     shiki: 4.6.1
     vitepress: 2.0.0-alpha.21
     vitepress-plugin-tabs: 0.9.1
