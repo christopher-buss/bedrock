@@ -103,7 +103,7 @@ catalogs:
     "@clack/prompts": 1.9.0
     "@smithy/core": 3.41.1
     "@smithy/querystring-builder": 4.5.2
-    "@smithy/types": 4.20.0
+    "@smithy/types": 4.21.0
     arktype: 2.2.10
     c12: 3.3.4
     confbox: 0.3.2
