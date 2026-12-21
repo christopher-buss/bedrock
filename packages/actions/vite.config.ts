@@ -1,11 +1,5 @@
 import { sharedConfig } from "@bedrock-rbx/vite-config";
 
-import { mergeConfig } from "vite-plus";
-
-export default mergeConfig(sharedConfig, {
-	test: {
-		coverage: {
-			exclude: [...sharedConfig.test.coverage.exclude, "src/main.ts"],
-		},
-	},
-});
+// A spread, not `export { sharedConfig as default } from`: knip 6.45 does
+// not follow a re-exported default, so it would miss the Vitest specs.
+export default { ...sharedConfig };

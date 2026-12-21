@@ -1,6 +1,4 @@
-import { defineConfig } from "@bedrock-rbx/core";
-
-export default defineConfig({
+export default {
 	environments: {
 		production: {
 			places: { "start-place": { placeId: "4711" } },
@@ -9,4 +7,4 @@ export default defineConfig({
 	places: {
 		"start-place": { filePath: "places/start.rbxl" },
 	},
-});
+};
