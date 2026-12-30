@@ -370,8 +370,8 @@ catalogs:
       specifier: 0.4.12
       version: 0.4.12
     '@isentinel/machine-budget':
-      specifier: 0.2.1
-      version: 0.2.1
+      specifier: 0.3.0
+      version: 0.3.0
     '@stryker-mutator/api':
       specifier: 10.1.1
       version: 10.1.1
@@ -997,7 +997,7 @@ importers:
         version: link:../vite-config
       '@isentinel/machine-budget':
         specifier: catalog:test
-        version: 0.2.1
+        version: 0.3.0
       '@stryker-mutator/api':
         specifier: catalog:test
         version: 10.1.1
@@ -1077,9 +1077,6 @@ packages:
   '@ark/schema@0.56.9':
     resolution: {integrity: sha512-3kFUweE9PagqzEC9FEOirBRrVxBj0D6o8UiZDDrCyrcaBepRFHjUezf6MuTk8mKfJ4NKzSsaUCOVK+jzcm+dPw==}
 
-  '@ark/schema@0.57.0-beta.1':
-    resolution: {integrity: sha512-OORWH7LDDI0sT3Sojbg2GuqcUcvmaVIFnqGVy8qS9nW1WgaCHYypx1f8eQFbkFlzaTCTWoEv4FObNGrEsclcvg==}
-
   '@ark/util@0.56.2':
     resolution: {integrity: sha512-9kU2sUE38FZEGG7l3hamYMBieLYEJh2L1mrYD2eXpT+78EnQSV1bhjxJhnxGBMSTbtwpBSDNSK+K60WvaI/DTQ==}
 
@@ -1088,9 +1085,6 @@ packages:
 
   '@ark/util@0.56.9':
     resolution: {integrity: sha512-/yA1me+AMmI75VaQ5owz1A1owopAJ0ZZFXy9SI1Q69kErJfxuglQBYjGeOTFyygJjZ9Rf4UjCtD5XTuEiNiGHw==}
-
-  '@ark/util@0.57.0-beta.1':
-    resolution: {integrity: sha512-Fkn5FrbemMU56TzT6STpf3jmIvP4hfjjyEfcPjhi03vDgH8phn2vSylInvieIAl5aKVzqhDEVongERZz/IkfHA==}
 
   '@aws-sdk/checksums@3.1002.10':
     resolution: {integrity: sha512-AIjpFxaRHjfiRFWpGUWiz6sssKaP0FR0Ehfkldf0xFaETvuhW/9cGN2x10wJfgiABLu8Evt9w8v/xMZe1uYLtQ==}
@@ -2420,8 +2414,8 @@ packages:
       typescript:
         optional: true
 
-  '@isentinel/machine-budget@0.2.1':
-    resolution: {integrity: sha512-/irOOnks7edkwso+bS1MCt5PxIKDU6H7lYxs2sKv3sXKEU+LlepnacFsd/rZjtLMC/eCzHU0EkQxs8ooEmuXxQ==}
+  '@isentinel/machine-budget@0.3.0':
+    resolution: {integrity: sha512-VzfsF+ryXisZuTZcCqaXTeYHN3i6nXG//wEKpqecX8BfEeCaTTnWwmQ7WZDbLFV2oTj2eYjpp1yhEbpIui/FaA==}
     engines: {node: '>=26.0.0'}
     hasBin: true
 
@@ -4810,14 +4804,8 @@ packages:
   arkregex@0.0.15:
     resolution: {integrity: sha512-mu9vS4b8kTipqr2AfVIL1NYhGH47CZgPdYFzB762lu4/dsxm7hmNsN3ayDahcM9OhepOpTQc+W744yh4KE+mAw==}
 
-  arkregex@0.0.16-beta.1:
-    resolution: {integrity: sha512-cCeEL92VwE0nuVNAo/+SFEYXVmv7y52tp9ZTwWzsebUABa/BAs3xO0H+3OEMp+eg0zFvUuFy3biN9/q08N30Pw==}
-
   arkregex@0.0.8:
     resolution: {integrity: sha512-PJcx6G1kQTgLKPUbeYlYecDRaKq15AMSGVajlKFYWlPeJRQL+j3dKE6tyMs40HZ99djS1l9Vhl3ezAHy9JBIqQ==}
-
-  arksets@0.0.1-beta.1:
-    resolution: {integrity: sha512-t0v24b9XcUG05rzQ1jSp+LMGFl6nCtmYUh6X3TskVBLpVuSRlaqQ0+65IlFC/dPicWDszSZp328oqo/HyDHRvw==}
 
   arktype@2.2.10:
     resolution: {integrity: sha512-xfum3++1RGjULFBeeXph3XrejEhAfswZlpH/V5m324j8aZ/53tHUd8OPCXE1v5iU/2UEkn/ZDFUT0Exkjv96xA==}
@@ -4828,8 +4816,9 @@ packages:
   arktype@2.2.9:
     resolution: {integrity: sha512-Cja0IMEn19rB35on9da1i1z6QMasuS7ULffXbetCry09jvCGYT8Bi1KgYiqri5FymF4nQAXkM90yksYkgSK2EA==}
 
-  arktype@3.0.0-beta.1:
-    resolution: {integrity: sha512-JNBPjXOyFT+vlkKTVaWj5X4SzG549cSNzvJ7qkD6D7VzSsYReBv4AATYRkRBzFjg/wBwMoEFvOtKXY1JQ08f8g==}
+  arktype@3.0.11:
+    resolution: {integrity: sha512-mkhguHJrbhTv6QOT4uJR4u/kvrSS33kpyU5ams9ZOTIQN6Nnv8OP3OjDFNjMd1PJJHsM+UYNqII0CO6t1TEknQ==}
+    hasBin: true
 
   array-buffer-byte-length@1.0.2:
     resolution: {integrity: sha512-LHE+8BuR7RYGDKvnrmcuSq3tDcKv9OFEXQt/HpbZhY7V6h0zlUXutnAD82GiFx9rdieCMjkvtcsPqBwgUl1Iiw==}
@@ -7314,10 +7303,6 @@ packages:
     resolution: {integrity: sha512-NgRBy2Nx/bE+9F27nVHnqcN5HjyLmecqsqx2PJHu3/IEtADD4WuxuXIVExD5PoSDFVrl78dOonfcOe5O+5nbzQ==}
     hasBin: true
 
-  remeda@2.52.0:
-    resolution: {integrity: sha512-PReYy2iQJbKq7t/4grlsew2rUKRgZYMRQOVjlxsl9+j8yQWfEdyuzJFPSF4kDmO11KoHSanilyHnG4xSBA21nQ==}
-    engines: {node: '>=18.0.0'}
-
   require-directory@2.1.1:
     resolution: {integrity: sha512-fGxEI7+wsG9xrvdjsrlmL22OMTTiHRwAMroiEeMgq8gzoLC/PQr7RsRDSTLUg/bZAZtF+TVIkHc6/4RIKrui+Q==}
     engines: {node: '>=0.10.0'}
@@ -8360,17 +8345,11 @@ snapshots:
     dependencies:
       '@ark/util': 0.56.9
 
-  '@ark/schema@0.57.0-beta.1':
-    dependencies:
-      '@ark/util': 0.57.0-beta.1
-
   '@ark/util@0.56.2': {}
 
   '@ark/util@0.56.8': {}
 
   '@ark/util@0.56.9': {}
-
-  '@ark/util@0.57.0-beta.1': {}
 
   '@aws-sdk/checksums@3.1002.10':
     dependencies:
@@ -9866,11 +9845,10 @@ snapshots:
       - magicast
       - utf-8-validate
 
-  '@isentinel/machine-budget@0.2.1':
+  '@isentinel/machine-budget@0.3.0':
     dependencies:
-      arktype: 3.0.0-beta.1
+      arktype: 3.0.11
       koffi: 3.3.3
-      remeda: 2.52.0
 
   '@isentinel/tsconfig@3.0.0(@typescript/typescript6@6.0.2)':
     dependencies:
@@ -11657,18 +11635,9 @@ snapshots:
     dependencies:
       '@ark/util': 0.56.9
 
-  arkregex@0.0.16-beta.1:
-    dependencies:
-      '@ark/util': 0.57.0-beta.1
-
   arkregex@0.0.8:
     dependencies:
       '@ark/util': 0.56.2
-
-  arksets@0.0.1-beta.1:
-    dependencies:
-      '@ark/schema': 0.57.0-beta.1
-      '@ark/util': 0.57.0-beta.1
 
   arktype@2.2.10:
     dependencies:
@@ -11688,12 +11657,7 @@ snapshots:
       '@ark/util': 0.56.8
       arkregex: 0.0.14
 
-  arktype@3.0.0-beta.1:
-    dependencies:
-      '@ark/schema': 0.57.0-beta.1
-      '@ark/util': 0.57.0-beta.1
-      arkregex: 0.0.16-beta.1
-      arksets: 0.0.1-beta.1
+  arktype@3.0.11: {}
 
   array-buffer-byte-length@1.0.2:
     dependencies:
@@ -14726,8 +14690,6 @@ snapshots:
   regjsparser@0.13.2:
     dependencies:
       jsesc: 3.1.0
-
-  remeda@2.52.0: {}
 
   require-directory@2.1.1: {}
 
