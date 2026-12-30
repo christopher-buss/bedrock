@@ -136,7 +136,7 @@ const PINS: ReadonlyArray<DeclaredEnumPin> = [
 		parse: (body) => parseUniverseResponse({ body, headers: {}, status: 200 }),
 		property: "visibility",
 		read: (universe) => universe.visibility,
-		schemaName: "Universe",
+		schemaName: "OpenCloudUniversesService.Universe",
 	}),
 	definePin({
 		name: "Universe.ageRating",
@@ -144,7 +144,7 @@ const PINS: ReadonlyArray<DeclaredEnumPin> = [
 		parse: (body) => parseUniverseResponse({ body, headers: {}, status: 200 }),
 		property: "ageRating",
 		read: (universe) => universe.ageRating,
-		schemaName: "Universe",
+		schemaName: "OpenCloudUniversesService.Universe",
 	}),
 	definePin({
 		name: "PlaceRestartStatus.state",

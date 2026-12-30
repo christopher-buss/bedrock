@@ -49,7 +49,9 @@ describe("updateUniverseParameters writable-keys pin", () => {
 		(key, { expect }) => {
 			expect.assertions(1);
 
-			expect(listDeprecatedPropertyNames("Universe")).not.toContain(key);
+			expect(listDeprecatedPropertyNames("OpenCloudUniversesService.Universe")).not.toContain(
+				key,
+			);
 		},
 	);
 
@@ -58,7 +60,7 @@ describe("updateUniverseParameters writable-keys pin", () => {
 		(key, { expect }) => {
 			expect.assertions(1);
 
-			expect(listWritablePropertyNames("Universe")).toContain(key);
+			expect(listWritablePropertyNames("OpenCloudUniversesService.Universe")).toContain(key);
 		},
 	);
 });

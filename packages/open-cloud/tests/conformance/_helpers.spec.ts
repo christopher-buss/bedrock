@@ -181,7 +181,7 @@ describe(getAjv, () => {
 		expect.assertions(2);
 
 		const validator = getAjv("request").getSchema(
-			"roblox-openapi#/components/schemas/Universe",
+			"roblox-openapi#/components/schemas/OpenCloudUniversesService.Universe",
 		);
 
 		expect(validator).toBeFunction();
