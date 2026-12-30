@@ -1,6 +1,6 @@
 import { HAS_LUTE } from "@bedrock-rbx/testing/lute";
 
-import { chmodSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
@@ -355,37 +355,37 @@ describe(createLuteConfigLuauEditor, () => {
 		expect(result.err.message).toContain("Command failed");
 	});
 
-	// The fake lute is a shell script, which Windows cannot spawn directly.
-	it.skipIf(process.platform === "win32")(
-		"should refuse to edit under a lute whose syntax tree it cannot read, naming that lute's version",
-		async ({ expect, onTestFinished }) => {
-			expect.assertions(1);
+	it("should refuse to edit under a lute whose syntax tree it cannot read, naming that lute's version", async ({
+		expect,
+		onTestFinished,
+	}) => {
+		expect.assertions(1);
 
-			const directory = mkdtempSync(join(tmpdir(), "bedrock-old-lute-"));
-			const fakeLute = join(directory, "lute");
-			writeFileSync(
-				fakeLute,
-				[
-					"#!/bin/sh",
-					'if [ "$1" = "--version" ]; then echo 1.0.0; exit 0; fi',
-					"printf '%s' '__BEDROCK_CONFIG_LUAU__{\"kind\":\"unsupportedRuntime\"}'",
-					"",
-				].join("\n"),
-			);
-			chmodSync(fakeLute, 0o755);
-			onTestFinished(() => {
-				vi.unstubAllEnvs();
-				rmSync(directory, { recursive: true });
-			});
-			vi.stubEnv("BEDROCK_LUTE_PATH", fakeLute);
+		// Node stands in for lute: `--version` prints Node's version, and a
+		// preloaded script answers `run` as an old lute would.
+		const directory = mkdtempSync(join(tmpdir(), "bedrock-old-lute-"));
+		const fakeLute = join(directory, "old-lute.cjs");
+		writeFileSync(
+			fakeLute,
+			[
+				'process.stdout.write(\'__BEDROCK_CONFIG_LUAU__{"kind":"unsupportedRuntime"}\');',
+				"process.exit(0);",
+				"",
+			].join("\n"),
+		);
+		onTestFinished(() => {
+			vi.unstubAllEnvs();
+			rmSync(directory, { recursive: true });
+		});
+		vi.stubEnv("BEDROCK_LUTE_PATH", process.execPath);
+		vi.stubEnv("NODE_OPTIONS", `--require "${fakeLute.replaceAll("\\", "/")}"`);
 
-			await expect(edit("return {}", WANTED)).resolves.toStrictEqual({
-				err: {
-					kind: "uneditableConfigLuau",
-					reason: "lute 1.0.0 is too old; setup needs lute 1.0.1-nightly.20261021 or newer",
-				},
-				success: false,
-			});
-		},
-	);
+		await expect(edit("return {}", WANTED)).resolves.toStrictEqual({
+			err: {
+				kind: "uneditableConfigLuau",
+				reason: `lute ${process.version} is too old; setup needs lute 1.0.1-nightly.20261021 or newer`,
+			},
+			success: false,
+		});
+	});
 });

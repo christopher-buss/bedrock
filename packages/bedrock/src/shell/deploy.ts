@@ -714,7 +714,7 @@ interface ResolvedDependenciesBase extends RunDependenciesBase {
 	/** Count badge creates Roblox refuses for cost as Deferred creates. */
 	readonly allowDeferredCreates?: boolean | undefined;
 	/** Keys of the badge creates the **Capacity check** deferred. */
-	readonly deferredBadges?: ReadonlySet<ResourceKey>;
+	readonly deferredBadges: ReadonlySet<ResourceKey>;
 	readonly liveCheck: LiveCheck;
 	readonly liveResources?: () => ReadonlyArray<ResourceCurrentState> | undefined;
 	/**
@@ -1354,11 +1354,9 @@ function reconcileRealDisplay({
  */
 function withoutDeferredBadges(
 	ops: ReadonlyArray<Operation>,
-	deferred: ReadonlySet<ResourceKey> | undefined,
+	deferred: ReadonlySet<ResourceKey>,
 ): ReadonlyArray<Operation> {
-	const dropped = new Set<Operation>(
-		badgeCreatesIn(ops).filter((op) => deferred?.has(op.key) === true),
-	);
+	const dropped = new Set<Operation>(badgeCreatesIn(ops).filter((op) => deferred.has(op.key)));
 	return ops.filter((op) => !dropped.has(op));
 }
 
@@ -2003,10 +2001,7 @@ async function runDeferringAsync({
 		deps: {
 			...deps,
 			allowDeferredCreates: allowsDeferredCreates(deps.config.environments, environment),
-			deferredBadges: new Set([
-				...(deps.deferredBadges ?? []),
-				...deferred.map(({ key }) => key),
-			]),
+			deferredBadges: new Set([...deps.deferredBadges, ...deferred.map(({ key }) => key)]),
 			...(paying === undefined ? {} : { recordedUnconfirmed: paying.unconfirmed }),
 			registry: {
 				...deps.registry,

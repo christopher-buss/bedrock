@@ -1,4 +1,4 @@
-import { assert, describe, it } from "vitest";
+import { assert, describe, it, vi } from "vitest";
 
 import { placeCurrent, placeDesired } from "#tests/helpers/resources";
 import { asResourceKey, asRobloxAssetId, asSha256Hex } from "../../types/ids.ts";
@@ -222,23 +222,27 @@ describe("placeKind", () => {
 					key: asResourceKey("start-place"),
 					description: undefined,
 					displayName: undefined,
-					filePath: undefined,
-					icon: { "en-us": "icons/lobby.png" },
+					filePath: "places/start.rbxl",
+					icon: { "en-us": "assets/start.png" },
 					kind: "place",
+					placeId: asRobloxAssetId("4711"),
 					serverSize: undefined,
 				},
 				{
-					readFile: async () => {
-						throw new Error("ENOENT");
-					},
+					readFile: vi
+						.fn<(path: string) => Promise<Uint8Array>>()
+						.mockResolvedValueOnce(new Uint8Array([1]))
+						.mockRejectedValueOnce(new Error("ENOENT")),
 				},
 			);
 
 			assert(!result.success);
 
-			expect(result.err).toMatchObject({
-				filePath: "icons/lobby.png",
+			expect(result.err).toStrictEqual({
+				key: asResourceKey("start-place"),
+				filePath: "assets/start.png",
 				kind: "fileReadFailed",
+				reason: "ENOENT",
 			});
 		});
 

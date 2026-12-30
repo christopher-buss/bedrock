@@ -1,6 +1,4 @@
-import { defineConfig } from "@bedrock-rbx/core";
-
-export default defineConfig({
+export default {
 	environments: {
 		production: {
 			places: { "start-place": { placeId: "4711" } },
@@ -14,4 +12,4 @@ export default defineConfig({
 			serverSize: 50,
 		},
 	},
-});
+};

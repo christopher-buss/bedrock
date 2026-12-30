@@ -66,10 +66,14 @@ export async function finishAssetOperationAsync(
 				},
 				options,
 			);
-	if (!finished.success || finished.data.error === undefined) {
+	if (!finished.success) {
 		return finished;
 	}
 
 	const { error, operationId } = finished.data;
+	if (error === undefined) {
+		return finished;
+	}
+
 	return { err: new AssetOperationError({ ...error, operationId }), success: false };
 }

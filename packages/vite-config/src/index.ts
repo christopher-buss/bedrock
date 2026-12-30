@@ -2,6 +2,8 @@ import process from "node:process";
 import { configDefaults, type UserConfig } from "vite-plus";
 import type { ExportsOptions } from "vite-plus/pack";
 
+import { ignoreEntryPoint } from "./ignore-entry-point.ts";
+
 type ExportsMap = Parameters<
 	Extract<NonNullable<ExportsOptions["customExports"]>, (...args: never) => unknown>
 >[0];
@@ -18,17 +20,9 @@ type ExportsMap = Parameters<
  */
 export function sortExports(exportsMap: ExportsMap): ExportsMap {
 	const collator = new Intl.Collator();
-	const sorted = Object.entries(exportsMap).toSorted(([a], [b]) => {
-		if (a === ".") {
-			return -1;
-		}
-
-		if (b === ".") {
-			return 1;
-		}
-
-		return collator.compare(a, b);
-	});
+	// Every subpath key is "." followed by more characters, so a plain locale
+	// compare already ranks the root "." first; no special case is needed.
+	const sorted = Object.entries(exportsMap).toSorted(([a], [b]) => collator.compare(a, b));
 	return Object.fromEntries(sorted);
 }
 
@@ -68,6 +62,8 @@ export const sharedConfig = {
 				"src/**/__tests__/**",
 				"src/**/__fixtures__/**",
 			],
+			// Entry files keep process wiring in `if (import.meta.main)`.
+			ignoreNode: ignoreEntryPoint,
 			include: ["src/**/*.{ts,tsx}"],
 			provider: "v8",
 			reporter: ["text", "json", "html"],
@@ -94,4 +90,6 @@ export const sharedConfig = {
 	},
 } satisfies UserConfig;
 
+// Re-exported so consumer configs can name the inferred coverage type.
+export { ignoreEntryPoint } from "./ignore-entry-point.ts";
 export { rawText } from "./raw-text.ts";

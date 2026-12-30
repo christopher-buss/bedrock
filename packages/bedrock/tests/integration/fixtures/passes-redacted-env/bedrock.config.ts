@@ -1,6 +1,4 @@
-import { defineConfig } from "@bedrock-rbx/core";
-
-export default defineConfig({
+export default {
 	environments: {
 		dev: {
 			passes: { "carve-out-pass": { redacted: false } },
@@ -23,4 +21,4 @@ export default defineConfig({
 		},
 	},
 	universe: { universeId: "1234567890" },
-});
+};

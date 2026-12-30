@@ -20,9 +20,9 @@ export default defineConfig({
 	test: {
 		...sharedConfig.test,
 		coverage: {
+			...sharedConfig.test.coverage,
 			exclude: inEveryPackage(sharedConfig.test.coverage.exclude),
 			include: inEveryPackage(sharedConfig.test.coverage.include),
-			provider: sharedConfig.test.coverage.provider,
 			reporter: ["text", "json", "html", "lcov"],
 		},
 		projects: ["packages/*", "apps/*"],
