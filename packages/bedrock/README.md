@@ -211,9 +211,9 @@ The most commonly imported entry points:
 today; the plugin runtime that lets you register custom implementations against
 a real deploy ships in v0.3.
 
-See the
+The
 [getting-started guide](https://github.com/christopher-buss/bedrock/blob/main/packages/bedrock/docs/getting-started.md)
-for the complete list of exports.
+shows how to use them.
 
 ## Status, docs, and contributing
 

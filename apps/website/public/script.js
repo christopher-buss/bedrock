@@ -2,6 +2,12 @@ const root = document.documentElement;
 const themeToggle = document.querySelector(".theme-toggle");
 const filename = document.querySelector("#code-filename");
 const tabs = [...document.querySelectorAll(".code-tab")];
+const systemDark = matchMedia("(prefers-color-scheme: dark)");
+
+let followsSystem = true;
+try {
+	followsSystem = (localStorage.getItem("vitepress-theme-appearance") ?? "auto") === "auto";
+} catch {}
 
 function syncThemeToggle() {
 	themeToggle.setAttribute("aria-pressed", String(root.classList.contains("dark")));
@@ -21,10 +27,20 @@ function selectTab(selected) {
 
 themeToggle.addEventListener("click", () => {
 	const isDark = root.classList.toggle("dark");
+	followsSystem = false;
 	try {
 		localStorage.setItem("vitepress-theme-appearance", isDark ? "dark" : "light");
 	} catch {}
 
+	syncThemeToggle();
+});
+
+systemDark.addEventListener("change", (event) => {
+	if (!followsSystem) {
+		return;
+	}
+
+	root.classList.toggle("dark", event.matches);
 	syncThemeToggle();
 });
 

@@ -82,4 +82,5 @@ if (!result.success) {
 console.log(result.data.name);
 ```
 
-See [Errors](./errors.md) for the error hierarchy and Result for the full type.
+See [Errors](./errors.md) for the error hierarchy and
+[`Result`](../src/types.ts) for the full type.
