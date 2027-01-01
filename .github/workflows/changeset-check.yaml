@@ -80,7 +80,7 @@ jobs:
               | grep -vxF '.changeset/README.md' || true
           )
           # Native pnpm versioned scope, including private versioned packages.
-          scope=$(bun --conditions source packages/change-intents/cli/gate.ts --scope)
+          scope=$(node --conditions source packages/change-intents/cli/gate.ts --scope)
           test -n "$scope" || { echo "::error::Derived no versioned packages"; exit 1; }
           mapfile -t gated <<< "$scope"
           missing=""
@@ -108,7 +108,7 @@ jobs:
           echo "Every touched published package is covered by a change intent."
       - if: ${{ !cancelled() && github.event.pull_request.user.login == 'renovate[bot]' }}
         name: Validate Renovate change intent policy
-        run: bun --conditions source packages/change-intents/cli/gate.ts
+        run: node --conditions source packages/change-intents/cli/gate.ts
         env:
           GH_TOKEN: ${{ github.token }}
           INTENTS_MODE: ${{ vars.RENOVATE_INTENTS_MODE || 'shadow' }}

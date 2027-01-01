@@ -45,6 +45,6 @@
 		"vitest": "catalog:test"
 	},
 	"engines": {
-		"bun": ">=1.0.0"
+		"node": ">=24.12.0"
 	}
 }

@@ -41,7 +41,7 @@ pnpm add -D @bedrock-rbx/core
 The `bedrock` binary is then available via your package manager (`pnpm bedrock`,
 `npx bedrock`, `bunx bedrock`).
 
-**Runtime:** Node >= 24.12 or Bun >= 1.3.
+**Runtime:** Node >= 24.12.
 
 **Authentication:** bedrock reads two environment variables.
 

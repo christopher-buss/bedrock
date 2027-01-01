@@ -95,9 +95,8 @@ execution.
 
 ## Install Bedrock
 
-Bedrock needs Node.js 24.12 or later, or Bun 1.3 or later. If you write your
-config in Luau, you'll also need [lute](https://github.com/luau-lang/lute) on
-your `PATH`.
+Bedrock needs Node.js 24.12 or later. If you write your config in Luau, you'll
+also need [lute](https://github.com/luau-lang/lute) on your `PATH`.
 
 ### With mise
 

@@ -177,7 +177,7 @@ function reportReject(reason: { kind: string; path: string }): void {
 async function main(): Promise<void> {
 	const remoteHost = process.env["BEDROCK_REMOTE_MUTATE_HOST"];
 	if (remoteHost !== undefined && remoteHost !== "") {
-		const result = spawnSync("bun", [MUTATE_REMOTE_SCRIPT], { stdio: "inherit" });
+		const result = spawnSync(process.execPath, [MUTATE_REMOTE_SCRIPT], { stdio: "inherit" });
 		process.exit(result.status ?? 1);
 	}
 
