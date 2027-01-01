@@ -61,7 +61,7 @@ const config: KnipConfig = {
 			entry: [STRYKER_CONFIG],
 		},
 		"packages/open-cloud": {
-			entry: [STRYKER_CONFIG, "scripts/**/*.ts", "src/**/index.ts", "tests/helpers/lite.ts"],
+			entry: [STRYKER_CONFIG, "scripts/**/*.ts", "src/**/index.ts"],
 		},
 		"packages/state-s3": {
 			entry: [STRYKER_CONFIG],
@@ -70,7 +70,6 @@ const config: KnipConfig = {
 			entry: [STRYKER_CONFIG],
 		},
 		"packages/typescript-config": {},
-		"packages/vite-config": {},
 	},
 };
 

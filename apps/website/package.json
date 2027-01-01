@@ -15,14 +15,13 @@
 		"docs:dev": "typedoc --options ./typedoc.json && typedoc --options ./typedoc.bedrock.json && concurrently -k -n ocale,bedrock,vitepress -c magenta,blue,cyan \"typedoc --options ./typedoc.json --watch\" \"typedoc --options ./typedoc.bedrock.json --watch\" \"vitepress dev\"",
 		"lint": "eslint --cache .",
 		"preview": "vitepress preview",
-		"test": "vp test",
+		"test": "vitest run",
 		"typecheck": "tsgo --noEmit && vue-tsc --noEmit"
 	},
 	"devDependencies": {
 		"@bedrock-rbx/core": "workspace:*",
 		"@bedrock-rbx/testing": "workspace:*",
 		"@bedrock-rbx/typescript-config": "workspace:*",
-		"@bedrock-rbx/vite-config": "workspace:*",
 		"@testing-library/user-event": "catalog:test",
 		"@testing-library/vue": "catalog:test",
 		"@total-typescript/shoehorn": "catalog:test",

@@ -11,8 +11,7 @@ tool no longer maintained).
 - **Language**: TypeScript (ES modules)
 - **Runtime**: Bun
 - **Auth**: Roblox Open Cloud APIs only (no ROBLOSECURITY)
-- **Toolchain**: Vite+ (`vp pack` builds, `vp test` runs Vitest, `vp run`
-  orchestrates tasks)
+- **Toolchain**: tsdown builds, Vitest tests, `pnpm -r run` orchestrates tasks
 - **Lint**: eslint from monorepo root only (`pnpm lint`), no per-package lint
   scripts
 
@@ -220,11 +219,11 @@ PR titles are linted by commitlint (`.github/workflows/lint-pr-title.yaml`) —
    `type(scope):`, including code identifiers (`mergeConfig` → `merge-config`,
    `GamePassesClient` → `game-passes-client`).
 2. **Scope-enum**: if a scope is present it MUST be one of
-   `actions, core, deps, e2e, example-ci-codegen, example-minimal, global, ocale, state-s3, testing, tsconfig, vite, website`.
+   `actions, core, deps, e2e, example-ci-codegen, example-minimal, global, ocale, state-s3, testing, tsconfig, website`.
    `commitlint.config.ts` derives that list from the workspace package names,
-   aliasing three of them (`open-cloud` to `ocale`, `typescript-config` to
-   `tsconfig`, `vite-config` to `vite`) and adding `deps`, so a new package
-   brings its own scope with it. Print the list commitlint is enforcing with
+   aliasing two of them (`open-cloud` to `ocale`, `typescript-config` to
+   `tsconfig`) and adding `deps`, so a new package brings its own scope with it.
+   Print the list commitlint is enforcing with
    `echo "feat(bogus): subject" | pnpm commitlint`. `global` is accepted but
    says nothing: reach for the narrowest scope that fits, or none. The `bedrock`
    package was renamed to `@bedrock-rbx/core`, so changes in `packages/bedrock/`

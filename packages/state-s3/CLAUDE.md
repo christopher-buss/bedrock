@@ -80,7 +80,7 @@ it expects to find.
 The migrate source is handed a **Transport** the same way the ports are, so its
 tests inject the fake store rather than replacing the runtime's own `fetch`.
 
-`vite.config.ts` drops the `module` resolve condition. The AWS SDK's `module`
+`vitest.config.ts` drops the `module` resolve condition. The AWS SDK's `module`
 build imports its own files without extensions, which only a bundler resolves;
 without the override every test importing the client fails to load.
 

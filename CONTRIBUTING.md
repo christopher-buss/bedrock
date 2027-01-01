@@ -90,9 +90,9 @@ The bar is the same whether a human or an agent writes the diff:
   `src/**`. CI enforces this.
 - **Commit style.** `type(scope): kebab-case subject`. Scope-enum: `actions`,
   `core`, `deps`, `e2e`, `example-ci-codegen`, `example-minimal`, `global`,
-  `ocale`, `state-s3`, `testing`, `tsconfig`, `vite`, `website`. `ci`, `chore`,
-  `docs`, `build`, `refactor` are types, not scopes. Print the list commitlint
-  is enforcing with `echo "feat(bogus): subject" | pnpm commitlint`.
+  `ocale`, `state-s3`, `testing`, `tsconfig`, `website`. `ci`, `chore`, `docs`,
+  `build`, `refactor` are types, not scopes. Print the list commitlint is
+  enforcing with `echo "feat(bogus): subject" | pnpm commitlint`.
 - **Change intent.** A change to a versioned package (`@bedrock-rbx/core`,
   `@bedrock-rbx/ocale`, `@bedrock-rbx/state-s3`, `@bedrock-rbx/actions`) needs a
   `pnpm change` intent, or CI fails. See [Releases](#releases) below.

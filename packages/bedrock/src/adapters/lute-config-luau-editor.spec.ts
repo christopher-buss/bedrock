@@ -292,11 +292,19 @@ describe(createLuteConfigLuauEditor, () => {
 			vi.unstubAllEnvs();
 		});
 		vi.stubEnv("BEDROCK_LUTE_PATH", process.execPath);
-		const prefix = `bedrock-config-luau-editor-${process.pid}-`;
+		// Worker threads share one pid, so the shared temp directory also holds
+		// the scratch directories of tests running in other workers.
+		const temporaryRoot = mkdtempSync(join(tmpdir(), "bedrock-editor-scratch-"));
+		onTestFinished(() => {
+			rmSync(temporaryRoot, { force: true, recursive: true });
+		});
+		for (const name of ["TEMP", "TMP", "TMPDIR"]) {
+			vi.stubEnv(name, temporaryRoot);
+		}
 
 		await edit("return {}", WANTED);
 
-		expect(readdirSync(tmpdir()).filter((entry) => entry.startsWith(prefix))).toBeEmpty();
+		expect(readdirSync(temporaryRoot)).toBeEmpty();
 	});
 
 	it("should report a missing runtime with the install hint", async ({

@@ -1,22 +1,13 @@
-import { sharedConfig } from "@bedrock-rbx/vite-config";
+import { defineConfig } from "vitest/config";
 
-import { defineConfig } from "vite-plus";
+import { sharedConfig } from "./vitest.shared.ts";
 
 function inEveryPackage(globs: ReadonlyArray<string>): Array<string> {
 	return globs.map((glob) => `packages/*/${glob}`);
 }
 
-// The root runs tests and tasks only; packing belongs to each package.
-const { pack: _pack, ...rootConfig } = sharedConfig;
-
 export default defineConfig({
-	...rootConfig,
-	run: {
-		cache: {
-			scripts: true,
-			tasks: true,
-		},
-	},
+	...sharedConfig,
 	test: {
 		...sharedConfig.test,
 		coverage: {

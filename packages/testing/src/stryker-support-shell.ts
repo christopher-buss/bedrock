@@ -33,8 +33,8 @@ const SKIPPED_DIRECTORIES = new Set([
 	"node_modules",
 	"reports",
 ]);
-const SHARED_SOURCES = ["packages/testing/src", "packages/vite-config/src"];
-const ROOT_FILES = ["pnpm-lock.yaml"];
+const SHARED_SOURCES = ["packages/testing/src"];
+const ROOT_FILES = ["pnpm-lock.yaml", "vitest.shared.ts"];
 const SPEC_FILE = /\.(?:spec|spec-d|test)\.ts$/;
 
 /**

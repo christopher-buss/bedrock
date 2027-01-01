@@ -1,7 +1,7 @@
-import { sharedConfig } from "@bedrock-rbx/vite-config";
+import { sharedConfig } from "@bedrock-rbx/bedrock/vitest.shared.ts";
 import vue from "@vitejs/plugin-vue";
 
-import { mergeConfig } from "vite-plus";
+import { mergeConfig } from "vitest/config";
 
 import { shikiHighlightPlugin } from "./.vitepress/plugins/shiki-highlight.ts";
 

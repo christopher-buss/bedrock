@@ -1,4 +1,4 @@
-import { sharedConfig } from "@bedrock-rbx/vite-config";
+import { sharedConfig } from "@bedrock-rbx/bedrock/vitest.shared.ts";
 
 // The AWS SDK's `module` build imports its own files without extensions,
 // which only a bundler resolves, so loading it under that condition fails

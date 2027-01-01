@@ -174,7 +174,7 @@ pnpm test
 ```
 
 The repo uses [pnpm](https://pnpm.io) workspaces and [Bun](https://bun.sh) 1.3
-or later, and Vite+ runs the builds, tests, and tasks. CI expects 100% test
+or later. tsdown runs the builds and Vitest runs the tests. CI expects 100% test
 coverage, so any change needs tests that cover it.
 
 Please read [CONTRIBUTING.md](./CONTRIBUTING.md) before you open a discussion or

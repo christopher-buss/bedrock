@@ -13,8 +13,8 @@
 	"scripts": {
 		"lint": "eslint --cache .",
 		"test": "vitest",
-		"test:probes": "vp test run tests/probes",
-		"test:smoke": "vp test run tests/smoke",
+		"test:probes": "vitest run tests/probes",
+		"test:smoke": "vitest run tests/smoke",
 		"typecheck": "tsgo --noEmit"
 	},
 	"dependencies": {
@@ -27,7 +27,6 @@
 		"@aws-sdk/client-s3": "catalog:runtime",
 		"@bedrock-rbx/testing": "workspace:*",
 		"@bedrock-rbx/typescript-config": "workspace:*",
-		"@bedrock-rbx/vite-config": "workspace:*",
 		"typescript": "catalog:tsc",
 		"vitest": "catalog:test"
 	},

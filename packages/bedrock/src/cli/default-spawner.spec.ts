@@ -3,9 +3,13 @@ import process from "node:process";
 import { assert, describe, it, vi } from "vitest";
 
 import { fakeSignalSource } from "#tests/helpers/signals";
-import { classifySpawnClose, createDefaultSpawner } from "./default-spawner.ts";
 
 vi.mock(import("node:child_process"), { spy: true });
+
+// Test files share a module cache, so another file may already hold a copy
+// bound to the real `spawn`.
+vi.resetModules();
+const { classifySpawnClose, createDefaultSpawner } = await import("./default-spawner.ts");
 
 describe(createDefaultSpawner, () => {
 	it("should send each SIGINT and SIGTERM on to the child until it closes", async ({

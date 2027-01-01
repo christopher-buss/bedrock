@@ -1,6 +1,6 @@
-import { sharedConfig } from "@bedrock-rbx/vite-config";
+import { sharedConfig } from "@bedrock-rbx/bedrock/vitest.shared.ts";
 
-import { mergeConfig } from "vite-plus";
+import { mergeConfig } from "vitest/config";
 
 export default mergeConfig(sharedConfig, {
 	test: {
