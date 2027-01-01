@@ -1,6 +1,6 @@
 import { describe, it } from "vitest";
 
-import { sharedConfig, sortExports } from "./index.ts";
+import { sortExports } from "./sort-exports.ts";
 
 describe(sortExports, () => {
 	it("should pin the root export as the first entry", ({ expect }) => {
@@ -13,6 +13,19 @@ describe(sortExports, () => {
 		});
 
 		expect(Object.keys(result)).toStrictEqual([".", "./places", "./universes"]);
+	});
+
+	it("should move the root export first when it arrives after a subpath", ({ expect }) => {
+		expect.assertions(1);
+
+		const result = sortExports(
+			Object.fromEntries([
+				["./places", { default: "./dist/places.mjs" }],
+				[".", { default: "./dist/index.mjs" }],
+			]),
+		);
+
+		expect(Object.keys(result)).toStrictEqual([".", "./places"]);
 	});
 
 	it("should sort ./package.json before subpaths that follow it alphabetically", ({ expect }) => {
@@ -69,21 +82,5 @@ describe(sortExports, () => {
 		const result = sortExports({ ".": { default: "./dist/index.mjs" } });
 
 		expect(Object.keys(result)).toStrictEqual(["."]);
-	});
-});
-
-describe("sharedConfig", () => {
-	it("should keep the default test excludes", ({ expect }) => {
-		expect.assertions(1);
-
-		expect(sharedConfig.test.exclude).toStrictEqual(
-			expect.arrayContaining(["**/node_modules/**", "**/.git/**"]),
-		);
-	});
-
-	it("should exclude leftover Stryker sandboxes from test collection", ({ expect }) => {
-		expect.assertions(1);
-
-		expect(sharedConfig.test.exclude).toContain("**/.stryker-tmp/**");
 	});
 });

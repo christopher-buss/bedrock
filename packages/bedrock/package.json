@@ -48,9 +48,9 @@
 		"dist"
 	],
 	"scripts": {
-		"build": "vp pack",
-		"dev": "vp pack --watch",
-		"test": "vp test",
+		"build": "tsdown",
+		"dev": "tsdown --watch",
+		"test": "vitest run",
 		"pretest:luau-types": "node -e \"require('node:fs').cpSync('node_modules/@isentinel/jest-roblox/lib', '.jest-roblox/lib', { recursive: true })\"",
 		"test:luau-types": "jest-roblox --typecheckOnly",
 		"typecheck": "tsgo --noEmit"
@@ -67,7 +67,6 @@
 	"devDependencies": {
 		"@bedrock-rbx/testing": "workspace:*",
 		"@bedrock-rbx/typescript-config": "workspace:*",
-		"@bedrock-rbx/vite-config": "workspace:*",
 		"@isentinel/jest-roblox": "catalog:test",
 		"@stryker-mutator/api": "catalog:test",
 		"@stryker-mutator/core": "catalog:test",
@@ -77,6 +76,7 @@
 		"@types/bun": "catalog:types",
 		"exsolve": "catalog:runtime",
 		"oxc-minify": "catalog:dev",
+		"tsdown": "catalog:build",
 		"type-fest": "catalog:runtime",
 		"typescript": "catalog:tsc",
 		"vitest": "catalog:test"

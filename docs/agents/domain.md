@@ -36,7 +36,6 @@ This repo is a **multi-context monorepo**:
     │   └── GLOSSARY.md                ← @bedrock-rbx/actions vocabulary
     ├── testing/
     │   └── GLOSSARY.md                ← @bedrock-rbx/testing vocabulary (when written)
-    ├── vite-config/                   ← config-only, no domain language
     └── typescript-config/             ← config-only, no domain language
 ```
 

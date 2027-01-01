@@ -21,10 +21,11 @@
 		"./stryker-adaptive": "./src/stryker-adaptive.ts",
 		"./stryker-diff": "./src/stryker-diff.ts",
 		"./stryker-prepare": "./src/stryker-prepare.ts",
-		"./stryker-support-shell": "./src/stryker-support-shell.ts"
+		"./stryker-support-shell": "./src/stryker-support-shell.ts",
+		"./tsdown": "./tsdown.shared.ts"
 	},
 	"scripts": {
-		"test": "vp test",
+		"test": "vitest run",
 		"typecheck": "tsgo --noEmit"
 	},
 	"dependencies": {
@@ -32,7 +33,6 @@
 	},
 	"devDependencies": {
 		"@bedrock-rbx/typescript-config": "workspace:*",
-		"@bedrock-rbx/vite-config": "workspace:*",
 		"@isentinel/machine-budget": "catalog:test",
 		"@stryker-mutator/api": "catalog:test",
 		"@stryker-mutator/core": "catalog:test",
@@ -40,6 +40,7 @@
 		"@stryker-mutator/vitest-runner": "catalog:test",
 		"@total-typescript/shoehorn": "catalog:test",
 		"@types/bun": "catalog:types",
+		"tsdown": "catalog:build",
 		"typescript": "catalog:tsc",
 		"vitest": "catalog:test"
 	},

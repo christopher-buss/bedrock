@@ -13,7 +13,7 @@ interface TypescriptCheckerPluginOptions {
 export const sharedStrykerConfig = {
 	checkerNodeArgs: ["--require", PRELOAD_PATH],
 	checkers: ["typescript"],
-	// A sandbox left by a failed run gets collected by `vp test` in the package.
+	// A sandbox left by a failed run gets collected by `vitest` in the package.
 	cleanTempDir: "always",
 	coverageAnalysis: "perTest",
 	ignoreStatic: true,

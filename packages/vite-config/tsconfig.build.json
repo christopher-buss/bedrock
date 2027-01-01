@@ -1,3 +1,0 @@
-{
-	"extends": "@bedrock-rbx/typescript-config/tsconfig.build.json"
-}

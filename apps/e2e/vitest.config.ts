@@ -1,12 +1,12 @@
-import { sharedConfig } from "@bedrock-rbx/vite-config";
+import { sharedConfig } from "@bedrock-rbx/bedrock/vitest.shared.ts";
 
-import { mergeConfig } from "vite-plus";
+import { mergeConfig } from "vitest/config";
 
 // Workspace imports such as `@bedrock-rbx/core` resolve via the `source`
 // export condition, so tests run against TypeScript source; a built `dist/`
 // only exists post-`pnpm build`.
 //
-// `module` is dropped, mirroring packages/state-s3/vite.config.ts: the AWS
+// `module` is dropped, mirroring packages/state-s3/vitest.config.ts: the AWS
 // SDK's `module` build imports its own files without extensions, which only a
 // bundler resolves, so the S3 smoke test fails to load under that condition.
 // `node` picks the build node itself runs. These are set on the merged

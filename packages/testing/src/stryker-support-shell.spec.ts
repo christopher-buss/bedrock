@@ -35,7 +35,7 @@ function makeWorkspace(onTestFinished: TestContext["onTestFinished"]): Workspace
 
 	write("pnpm-lock.yaml", "lock");
 	write("packages/testing/src/stryker.ts", "shared");
-	write("packages/vite-config/src/index.ts", "vite");
+	write("vitest.shared.ts", "shared config");
 	write("packages/foo/src/index.ts", "source");
 	write("packages/foo/src/index.spec.ts", "spec");
 	write("packages/foo/tests/helpers/fake.ts", "helper");
@@ -127,9 +127,9 @@ describe(planSupportForceAsync, () => {
 
 	it.for([
 		"packages/foo/tests/helpers/fake.ts",
-		"packages/foo/vite.config.ts",
+		"packages/foo/vitest.config.ts",
 		"packages/testing/src/stryker.ts",
-		"packages/vite-config/src/index.ts",
+		"vitest.shared.ts",
 		"pnpm-lock.yaml",
 	])("should force when %s changes", async (path, { expect, onTestFinished }) => {
 		expect.assertions(1);
@@ -257,7 +257,6 @@ describe(planSupportForceAsync, () => {
 		"packages/foo/reports/mutation/mutation.html",
 		"packages/foo/.stryker-tmp/sandbox-1/tests/helpers/fake.ts",
 		"packages/testing/src/stryker.spec.ts",
-		"packages/vite-config/src/index.spec.ts",
 		"packages/bar/tests/helpers/fake.ts",
 	])("should not force when %s changes", async (path, { expect, onTestFinished }) => {
 		expect.assertions(1);

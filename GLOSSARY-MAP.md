@@ -22,7 +22,6 @@ this file points at the per-package `GLOSSARY.md` glossaries.
   App, Primitive/Composite).
 - **`@bedrock-rbx/testing`** — `packages/testing/GLOSSARY.md` _(not yet
   written)_ — shared test helpers and matchers.
-- **`@bedrock-rbx/vite-config`** — _config-only, no domain language._
 - **`@bedrock-rbx/typescript-config`** — _config-only, no domain language._
 
 - **`@bedrock-rbx/change-intents`** —
@@ -43,8 +42,8 @@ this file points at the per-package `GLOSSARY.md` glossaries.
   import.
 - **`@bedrock-rbx/testing`**: shared fakes/matchers the other contexts import in
   tests only; carries no runtime domain language of its own.
-- **`vite-config` / `typescript-config`**: build/type configuration consumed by
-  every package; no domain data crosses.
+- **`typescript-config`**: type configuration consumed by every package; no
+  domain data crosses.
 
 ## System-wide decisions
 

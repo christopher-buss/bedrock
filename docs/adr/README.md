@@ -23,7 +23,7 @@ things are the way they are.
 | [011](./011-simplified-architecture-for-library-packages.md)   | Simplified Architecture for Library Packages                                        | Accepted   | 2026-04-12 |
 | [012](./012-class-based-clients-with-per-request-overrides.md) | Class-Based Clients with Per-Request Config Overrides                               | Accepted   | 2026-04-12 |
 | [013](./013-hk-git-hook-manager-with-differentiated-gating.md) | hk for Git Hook Management with AI-vs-Human Differentiated Gating                   | Accepted   | 2026-04-13 |
-| [014](./014-vite-plus-unified-toolchain.md)                    | Vite+ as Unified Build, Test, and Task Toolchain                                    | Accepted   | 2026-04-15 |
+| [014](./014-direct-vitest-tsdown-and-pnpm-scripts.md)          | Direct Vitest, tsdown and pnpm Scripts                                              | Accepted   | 2027-01-01 |
 | [015](./015-mutation-testing-stryker.md)                       | Mutation Testing with StrykerJS                                                     | Accepted   | 2026-04-16 |
 | [016](./016-knip-unused-code-detection.md)                     | Knip for Workspace-Level Unused Code Detection                                      | Accepted   | 2026-04-17 |
 | [017](./017-product-framing-programmatic-iac-with-cli.md)      | Product Framing: Programmatic IaC with CLI Convenience (Level 2 Hybrid)             | Accepted   | 2026-04-17 |

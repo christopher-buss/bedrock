@@ -2,7 +2,6 @@ import { HAS_LUTE } from "@bedrock-rbx/testing/lute";
 
 import { type } from "arktype";
 import { mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { dirname, join, normalize } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
@@ -47,9 +46,9 @@ function writeFixtureConfig(directory: string, lines: ReadonlyArray<string>): vo
 	writeFileSync(join(directory, "bedrock.config.ts"), lines.join("\n"));
 }
 
-function readBootstrapDirectories(): Array<string> {
+function readBootstrapDirectories(directory: string): Array<string> {
 	const selfPrefix = bootstrapDirectoryPrefix(process.pid);
-	return readdirSync(tmpdir()).filter((entry) => entry.startsWith(selfPrefix));
+	return readdirSync(directory).filter((entry) => entry.startsWith(selfPrefix));
 }
 
 async function expectParseFailed(
@@ -719,15 +718,19 @@ describe(loadConfig, () => {
 
 		const cwd = createTemporaryDirectory(onTestFinished);
 		writeFileSync(join(cwd, "bedrock.config.luau"), ["return { passes = {} }", ""].join("\n"));
-
-		const before = new Set(readBootstrapDirectories());
+		// Worker threads share one pid, so the shared temp directory also holds
+		// the bootstrap directories of tests running in other workers.
+		const temporaryRoot = createTemporaryDirectory(onTestFinished);
+		onTestFinished(() => {
+			vi.unstubAllEnvs();
+		});
+		for (const name of ["TEMP", "TMP", "TMPDIR"]) {
+			vi.stubEnv(name, temporaryRoot);
+		}
 
 		await loadConfig({ cwd });
 
-		const after = readBootstrapDirectories();
-		const leaked = after.filter((entry) => !before.has(entry));
-
-		expect(leaked).toStrictEqual([]);
+		expect(readBootstrapDirectories(temporaryRoot)).toStrictEqual([]);
 	});
 
 	it("should surface a parseFailed error when the Luau evaluator returns evaluationFailed", async ({

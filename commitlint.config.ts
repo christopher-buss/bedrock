@@ -4,7 +4,6 @@ import { RuleConfigSeverity, type RuleConfigTuple, type UserConfig } from "@comm
 const SCOPE_ALIASES: Record<string, string> = {
 	"open-cloud": "ocale",
 	"typescript-config": "tsconfig",
-	"vite-config": "vite",
 };
 
 const EXTRA_SCOPES = ["deps"];
