@@ -5,6 +5,7 @@ import type {
 	MachineBudget,
 	TreePeaks,
 } from "@isentinel/machine-budget";
+import { createFakeMachineBudget } from "@isentinel/machine-budget/testing/unit";
 
 import { EventEmitter } from "node:events";
 import { describe, it, vi } from "vitest";
@@ -71,8 +72,7 @@ function fakeBudget(options: {
 	const grown = [...options.grown];
 	return {
 		budget: {
-			close: () => {},
-			isShared: true,
+			...createFakeMachineBudget({ isShared: true }).budget,
 			leaseAsync: async (request) => {
 				requests.push({ kind: "leaseAsync", request });
 				return options.first.lease;
@@ -146,7 +146,6 @@ async function settleAsync(): Promise<void> {
 
 const REQUEST: LeaseRequest = {
 	cost: { pass: "stryker", project: "packages/actions" },
-	isMainLaneOnly: true,
 	maxWorkers: 7,
 	memoryPerWorker: 1024 * 1024 * 1024,
 	minWorkers: 2,

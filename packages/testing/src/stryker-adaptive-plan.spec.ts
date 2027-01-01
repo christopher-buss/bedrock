@@ -52,7 +52,6 @@ describe(buildStrykerLeaseRequest, () => {
 			buildStrykerLeaseRequest({ parallelism: 8, project: "packages/actions" }),
 		).toStrictEqual({
 			cost: { pass: "stryker", project: "packages/actions" },
-			isMainLaneOnly: true,
 			maxWorkers: 7,
 			memoryPerWorker: 1024 * 1024 * 1024,
 			minWorkers: 2,

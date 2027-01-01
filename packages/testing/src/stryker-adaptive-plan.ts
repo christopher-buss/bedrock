@@ -19,6 +19,9 @@ export interface SetCapacityMessage {
 	readonly type: typeof SET_CAPACITY_TYPE;
 }
 
+/** A lease report that holds the peak memory of the Stryker tree. */
+type MeasuredLeaseReport = LeaseReport & { peakMemory: number };
+
 /**
  * The most workers one Stryker run may hold: the Stryker default of one
  * less than the logical cores, but never below a checker and a test runner.
@@ -56,7 +59,6 @@ export function buildStrykerLeaseRequest(options: {
 }): LeaseRequest {
 	return {
 		cost: { pass: "stryker", project: options.project },
-		isMainLaneOnly: true,
 		maxWorkers: maxStrykerWorkers(options.parallelism),
 		memoryPerWorker: INITIAL_WORKER_MEMORY,
 		minWorkers: MINIMUM_STRYKER_WORKERS,
@@ -82,7 +84,7 @@ export function workersToGrow(options: { cap: number; held: number; max: number 
  * @param peaks - The peaks the tree watch read.
  * @returns The report, or undefined when the platform read no tree peak.
  */
-export function buildLeaseReport(peaks: TreePeaks): LeaseReport | undefined {
+export function buildLeaseReport(peaks: TreePeaks): MeasuredLeaseReport | undefined {
 	if (peaks.peakMemory === undefined) {
 		return undefined;
 	}
@@ -98,7 +100,7 @@ export function buildLeaseReport(peaks: TreePeaks): LeaseReport | undefined {
  * @param report - The report a released lease records.
  * @returns The peaks in MiB, such as `peak 3000 MiB, 900 MiB per worker`.
  */
-export function describePeaks(report: LeaseReport): string {
+export function describePeaks(report: MeasuredLeaseReport): string {
 	const perWorker =
 		report.peakPerWorker === undefined
 			? "unknown"
