@@ -1,8 +1,8 @@
 {
 	"$schema": "https://openapi.vercel.sh/vercel.json",
-	"buildCommand": "pnpm docs:build",
-	"outputDirectory": "apps/website/.vitepress/dist",
-	"installCommand": "pnpm install --frozen-lockfile",
+	"buildCommand": "",
+	"outputDirectory": "apps/website/public",
+	"installCommand": "",
 	"framework": null,
 	"git": {
 		"deploymentEnabled": {

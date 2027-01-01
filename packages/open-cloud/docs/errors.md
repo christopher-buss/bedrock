@@ -96,12 +96,12 @@ request is sent.
 
 ## Reference
 
-- [`OpenCloudError`](/ocale/api/index/classes/OpenCloudError)
-- [`ApiError`](/ocale/api/index/classes/ApiError)
-- [`CredentialError`](/ocale/api/index/classes/CredentialError)
-- [`CredentialNotSupportedError`](/ocale/api/index/classes/CredentialNotSupportedError)
-- [`CredentialRejectedError`](/ocale/api/index/classes/CredentialRejectedError)
-- [`NetworkError`](/ocale/api/index/classes/NetworkError)
-- [`RateLimitError`](/ocale/api/index/classes/RateLimitError)
-- [`TokenRefreshError`](/ocale/api/index/classes/TokenRefreshError)
-- [`UnexpectedResponseError`](/ocale/api/index/classes/UnexpectedResponseError)
+- `OpenCloudError`
+- `ApiError`
+- `CredentialError`
+- `CredentialNotSupportedError`
+- `CredentialRejectedError`
+- `NetworkError`
+- `RateLimitError`
+- `TokenRefreshError`
+- `UnexpectedResponseError`

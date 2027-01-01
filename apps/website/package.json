@@ -1,46 +1,11 @@
 {
 	"name": "@bedrock-rbx/website",
-	"version": "0.0.1",
 	"private": true,
-	"description": "Bedrock documentation website",
-	"keywords": [
-		"documentation",
-		"website"
-	],
+	"description": "Bedrock landing page",
 	"license": "MIT",
 	"author": "Christopher Buss <christopher.buss@pm.me> (https://github.com/christopher-buss)",
 	"type": "module",
-	"scripts": {
-		"docs:build": "typedoc --options ./typedoc.json && typedoc --options ./typedoc.bedrock.json && vitepress build",
-		"docs:dev": "typedoc --options ./typedoc.json && typedoc --options ./typedoc.bedrock.json && concurrently -k -n ocale,bedrock,vitepress -c magenta,blue,cyan \"typedoc --options ./typedoc.json --watch\" \"typedoc --options ./typedoc.bedrock.json --watch\" \"vitepress dev\"",
-		"lint": "eslint --cache .",
-		"preview": "vitepress preview",
-		"test": "vitest run",
-		"typecheck": "tsgo --noEmit && vue-tsc --noEmit"
-	},
-	"devDependencies": {
-		"@bedrock-rbx/core": "workspace:*",
-		"@bedrock-rbx/testing": "workspace:*",
-		"@bedrock-rbx/typescript-config": "workspace:*",
-		"@testing-library/user-event": "catalog:test",
-		"@testing-library/vue": "catalog:test",
-		"@total-typescript/shoehorn": "catalog:test",
-		"@vitejs/plugin-vue": "catalog:docs",
-		"concurrently": "catalog:dev",
-		"happy-dom": "catalog:test",
-		"shiki": "catalog:docs",
-		"typedoc": "catalog:build",
-		"typedoc-plugin-markdown": "catalog:build",
-		"typedoc-plugin-replace-text": "catalog:build",
-		"typescript": "catalog:tsc",
-		"vite": "catalog:build",
-		"vitepress": "catalog:docs",
-		"vitepress-plugin-tabs": "catalog:docs",
-		"vitest": "catalog:test",
-		"vue": "catalog:docs",
-		"vue-tsc": "catalog:tsc"
-	},
 	"engines": {
-		"bun": ">=1.0.0"
+		"node": ">=24.12.0"
 	}
 }

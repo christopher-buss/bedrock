@@ -69,7 +69,7 @@ pnpm bedrock publish --env production
 To make the experience public, change `visibility` to `"public"` before
 provisioning. Provision defers activation until a successful matching publish;
 publishing place content alone does not make the experience public. See
-[visibility management](../../apps/website/docs/bedrock/guide/getting-started.md#manage-experience-visibility)
+[visibility management](../../packages/bedrock/docs/getting-started.md#manage-experience-visibility)
 for omission, environment inheritance, and recovery.
 
 ## Why three commands

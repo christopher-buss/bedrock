@@ -2,31 +2,29 @@
 
 ## Install
 
-:::tabs key:pm == pnpm
+With pnpm:
 
 ```sh
 pnpm add @bedrock-rbx/ocale
 ```
 
-== npm
+With npm:
 
 ```sh
 npm install @bedrock-rbx/ocale
 ```
 
-== bun
+With bun:
 
 ```sh
 bun add @bedrock-rbx/ocale
 ```
 
-== yarn
+With yarn:
 
 ```sh
 yarn add @bedrock-rbx/ocale
 ```
-
-:::
 
 ## Make a request
 
@@ -84,5 +82,5 @@ if (!result.success) {
 console.log(result.data.name);
 ```
 
-See [Errors](/ocale/guide/errors) for the error hierarchy and
-[Result](/ocale/api/index/type-aliases/Result) for the full type.
+See [Errors](./errors.md) for the error hierarchy and
+[`Result`](../src/types.ts) for the full type.

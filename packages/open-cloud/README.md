@@ -185,7 +185,7 @@ Pass the fake into any client via the `httpClient` and `sleep` parameters on
 This package is pre-1.0 and under active development. Track scope and timing on
 the [project board](https://github.com/christopher-buss/bedrock/projects).
 
-- [Documentation site](https://bedrock-livid.vercel.app/) (work in progress)
+- [Guides](https://github.com/christopher-buss/bedrock/tree/main/packages/open-cloud/docs)
 - [Source repository](https://github.com/christopher-buss/bedrock/tree/main/packages/open-cloud)
 - [Issues](https://github.com/christopher-buss/bedrock/issues) (maintainer-only;
   external feedback runs through

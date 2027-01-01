@@ -1,17 +1,16 @@
-# Production docs deploy. Fires on a stable release tag
-# `@bedrock-rbx/core@X.Y.Z` (pushed by release.yaml after publish, see
-# ADR-029), builds TypeDoc + VitePress against the tagged source, and ships the
-# output to the production Vercel project.
-# A separate Vercel project (configured via the dashboard) tracks `main` for
-# unreleased preview docs and is not driven by this workflow.
+# Production deploy of the static landing page in apps/website/public. Fires
+# on a stable release tag `@bedrock-rbx/core@X.Y.Z` (pushed by release.yaml
+# after publish, see ADR-029) and ships the files to the production Vercel
+# project.
+# A separate Vercel project (configured via the dashboard) tracks `main` and is
+# not driven by this workflow.
 
 name: Website Release
 
 on:
   push:
     # Stable versions only. A prerelease tag
-    # (`@bedrock-rbx/core@X.Y.Z-<lane>.N`) does not match: the production docs
-    # describe the newest stable release.
+    # (`@bedrock-rbx/core@X.Y.Z-<lane>.N`) does not match.
     tags: ["@bedrock-rbx/core@[0-9]+.[0-9]+.[0-9]+"]
 
   workflow_dispatch:
@@ -25,7 +24,7 @@ concurrency:
 
 jobs:
   deploy:
-    name: Deploy production docs
+    name: Deploy production site
     runs-on: ubuntu-latest
     environment:
       name: production
@@ -37,8 +36,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
 
       - name: Setup
         uses: ./.github/actions/setup

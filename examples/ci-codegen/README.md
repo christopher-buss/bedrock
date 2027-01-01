@@ -91,7 +91,7 @@ The API key needs `legacy-universe:manage` for visibility writes and
 `universe:read` for verification of an ambiguous timeout. Public visibility does
 not establish release eligibility, configure audiences, or guarantee that a
 player can join. See
-[visibility management](../../apps/website/docs/bedrock/guide/getting-started.md#manage-experience-visibility)
+[visibility management](../../packages/bedrock/docs/getting-started.md#manage-experience-visibility)
 for the full contract.
 
 ## Redaction

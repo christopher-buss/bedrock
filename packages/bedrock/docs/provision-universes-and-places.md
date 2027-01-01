@@ -4,14 +4,13 @@ A universe or place entry that names its Roblox ID is **adopted**: bedrock
 manages an item that already exists. An entry without an ID is **provisioned**:
 bedrock creates the item on the first deploy and records its ID in state.
 
-::: warning Experimental
-
-Provisioning uses two Open Cloud routes that Roblox marks `EXPERIMENTAL`. Roblox
-can change or remove them without notice. If that happens, a deploy that must
-create a universe or place fails at the create. Adopted entries do not use these
-routes and are not affected.
-
-:::
+> [!WARNING]
+> **Experimental**
+>
+> Provisioning uses two Open Cloud routes that Roblox marks `EXPERIMENTAL`.
+> Roblox can change or remove them without notice. If that happens, a deploy
+> that must create a universe or place fails at the create. Adopted entries do
+> not use these routes and are not affected.
 
 ## Required API key scopes
 
@@ -137,5 +136,5 @@ place to change the names.
   That is enough: the `startPlace` entry takes the universe's root place. If it
   does not exist, follow the instructions in the error message.
 - **Delete.** Open Cloud cannot delete a universe or a place. See
-  [Remove or Rename Resources](/bedrock/guide/remove-or-rename-resources) for
-  what retiring a provisioned item does.
+  [Remove or Rename Resources](./remove-or-rename-resources.md) for what
+  retiring a provisioned item does.
