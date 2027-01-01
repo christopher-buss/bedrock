@@ -114,12 +114,9 @@ describe("stryker concurrency resize", () => {
 		expect(process.listenerCount("message")).toBe(listeners);
 	});
 
-	it.for(["node", "bun"])(
-		"should grow and shrink capacity on resize messages under %s",
-		async (runtime, { expect }) => {
-			expect.assertions(1);
+	it("should grow and shrink capacity on resize messages", async ({ expect }) => {
+		expect.assertions(1);
 
-			await expect(runResizeChildAsync(runtime)).resolves.toStrictEqual([2, 4, 1]);
-		},
-	);
+		await expect(runResizeChildAsync(process.execPath)).resolves.toStrictEqual([2, 4, 1]);
+	});
 });

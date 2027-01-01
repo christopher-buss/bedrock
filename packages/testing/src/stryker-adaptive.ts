@@ -125,8 +125,8 @@ export function openStrykerBudget(workspaceRoot: string): MachineBudget {
 }
 
 /**
- * Runs a package's Stryker CLI under Bun on workers leased from the machine
- * budget, growing the run while the budget allows.
+ * Runs a package's Stryker CLI on workers leased from the machine budget,
+ * growing the run while the budget allows.
  *
  * @param options - The run to make.
  * @param options.args - Arguments for the Stryker CLI.

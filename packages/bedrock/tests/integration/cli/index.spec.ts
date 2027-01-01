@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import process from "node:process";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { describe, it, type TestContext, vi } from "vitest";
 
 import type { ProgDeps as ProgDependencies } from "#src/cli/index";
@@ -26,7 +26,7 @@ const manifest: { readonly version: string } = fromAny(require("../../../package
 // genuinely-static schema mutants as "covered" (and surviving) instead
 // of "ignored" by `ignoreStatic`.
 //
-// Strip the Stryker sandbox segment so the spawned bun child resolves
+// Strip the Stryker sandbox segment so the spawned child resolves
 // modules against the canonical source tree. Bun 1.3.13 returns the
 // package directory itself (EISDIR on `node_modules/sade`) when looking
 // up dependencies from inside `.stryker-tmp/sandbox-XXX/`, but resolves
@@ -34,6 +34,9 @@ const manifest: { readonly version: string } = fromAny(require("../../../package
 // path. This test only verifies that module evaluation produces no
 // side effects; the mutants live in the in-process suites below, so
 // using the canonical path here costs no coverage.
+const RAW_IMPORT_HOOKS = fileURLToPath(
+	new URL("../../helpers/raw-import-hooks.ts", import.meta.url),
+);
 const CLI_ENTRY = fileURLToPath(new URL("../../../src/cli/index.ts", import.meta.url)).replace(
 	/([\\/])\.stryker-tmp\1sandbox-[^\\/]+/,
 	"",
@@ -96,7 +99,7 @@ function cancellingMigratePromptPort(): MigratePromptPort {
 }
 
 describe("cli program factory", () => {
-	// Spawn `bun` to import the CLI module in a fresh process so the test
+	// Spawn Node to import the CLI module in a fresh process so the test
 	// captures real side-effects of module evaluation. An in-process
 	// `vi.resetModules()` + dynamic import would attribute every
 	// transitively-imported top-level statement to this test under
@@ -107,8 +110,17 @@ describe("cli program factory", () => {
 		expect.assertions(3);
 
 		const result = spawnSync(
-			"bun",
-			["--conditions", "source", "-e", `await import(${JSON.stringify(CLI_ENTRY)})`],
+			process.execPath,
+			[
+				"--conditions",
+				"source",
+				"--import",
+				pathToFileURL(RAW_IMPORT_HOOKS).href,
+				"--input-type",
+				"module",
+				"-e",
+				`await import(${JSON.stringify(pathToFileURL(CLI_ENTRY).href)})`,
+			],
 			{ encoding: "utf8" },
 		);
 
