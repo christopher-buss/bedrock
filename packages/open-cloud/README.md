@@ -18,12 +18,11 @@ execution) is exposed as its own client class with the methods, request types,
 and response types you would otherwise build by hand against the raw REST
 endpoints.
 
-The SDK has zero runtime dependencies and runs on Node >= 24.12 or Bun >= 1.3
-using the standard `fetch`, `FormData`, and `TextEncoder` web APIs. Rate-limit
-queueing and retry handling are built in: requests are queued per-operation
-against Roblox's published limits, and idempotent calls automatically retry on
-429 and 5xx responses without consumer code reaching for `try`/`catch` or
-`setTimeout`.
+The SDK has zero runtime dependencies and runs on Node >= 24.12 using the
+standard `fetch`, `FormData`, and `TextEncoder` web APIs. Rate-limit queueing
+and retry handling are built in: requests are queued per-operation against
+Roblox's published limits, and idempotent calls automatically retry on 429 and
+5xx responses without consumer code reaching for `try`/`catch` or `setTimeout`.
 
 `@bedrock-rbx/ocale` is the foundation that
 [`@bedrock-rbx/core`](https://github.com/christopher-buss/bedrock/tree/main/packages/bedrock)
@@ -41,7 +40,7 @@ pnpm add @bedrock-rbx/ocale
 # or: bun add @bedrock-rbx/ocale
 ```
 
-**Runtime:** Node >= 24.12 or Bun >= 1.3.
+**Runtime:** Node >= 24.12.
 
 **Authentication:** every client takes a `credential` at construction, for
 example `{ kind: "apiKey", apiKey }`. Generate an API key at

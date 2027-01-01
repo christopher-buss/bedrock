@@ -4,7 +4,7 @@ import "package://github.com/jdx/hk/releases/download/v2.12.0/hk@2.12.0#/Builtin
 min_hk_version = "2.12.0"
 
 // Agent detection: prints "true" if running inside an AI agent (Claude, Cursor, etc.)
-local isAgent: String = #"exec("bun scripts/is-agent.ts") == "true""#
+local isAgent: String = #"exec("node scripts/is-agent.ts") == "true""#
 
 local preCommitBranchGuard = new Step {
     check = "hk util no-commit-to-branch --branch main"
@@ -18,11 +18,11 @@ local sharedGuards = new Mapping<String, Step> {
         exclude = List("pnpm-lock.yaml", "packages/*/vendor/**", ".agents/skills/**")
     }
     ["check-symlinks"] = new Step {
-        check = "bun scripts/check-symlinks.ts"
+        check = "node scripts/check-symlinks.ts"
     }
     ["check-renovate-patches"] = new Step {
         glob = List("pnpm-workspace.yaml", ".github/renovate.json")
-        check = "bun scripts/check-renovate-patches.ts"
+        check = "node scripts/check-renovate-patches.ts"
     }
 }
 

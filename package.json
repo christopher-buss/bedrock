@@ -25,11 +25,11 @@
 		"docs:build": "pnpm --filter @bedrock-rbx/website run docs:build",
 		"docs:dev": "pnpm --filter @bedrock-rbx/website run docs:dev",
 		"eslint-config": "eslint-config-inspector",
-		"gen:example-tests": "bun scripts/generate-example-tests.ts",
+		"gen:example-tests": "node scripts/generate-example-tests.ts",
 		"lint": "isentinel-lint",
 		"lint:affected": "eslint --cache .",
 		"lint:unused": "knip --cache",
-		"mutate:changed": "bun scripts/mutate-changed.ts",
+		"mutate:changed": "node scripts/mutate-changed.ts",
 		"release": "pnpm build && pnpm publish -r",
 		"test": "vitest run",
 		"test:affected": "vitest run",
@@ -83,11 +83,11 @@
 		"typescript": "catalog:tsc",
 		"unplugin-unused": "catalog:build",
 		"vitest": "catalog:test",
-		"vue-eslint-parser": "catalog:lint"
+		"vue-eslint-parser": "catalog:lint",
+		"yaml": "catalog:script"
 	},
 	"packageManager": "pnpm@12.21.0+sha512.66fd8278ee28935ce951792d34367ff3af5c432a2756445823029533835b8da529bbe0be5130afd56ed0713fb8789e47bad82d93bd5ae2fe54b15562d6276ef0",
 	"engines": {
-		"bun": ">=1.3.0",
 		"node": ">=24.12.0"
 	}
 }

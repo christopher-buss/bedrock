@@ -23,7 +23,7 @@ const HAS_SECRETS =
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FIXTURE_PLACE = join(HERE, "fixtures", "place.rbxlx");
 const REPO_ROOT = join(HERE, "..", "..", "..", "..");
-const BIN_ENTRY = join(REPO_ROOT, "packages", "bedrock", "src", "cli", "run.ts");
+const BIN_ENTRY = join(REPO_ROOT, "packages", "bedrock", "dist", "cli", "run.mjs");
 
 interface SpawnResult {
 	readonly code: number;
@@ -33,7 +33,7 @@ interface SpawnResult {
 
 async function runBinAsync(args: ReadonlyArray<string>, cwd: string): Promise<SpawnResult> {
 	return new Promise((resolve, reject) => {
-		const child = spawn("bun", ["--conditions", "source", BIN_ENTRY, ...args], {
+		const child = spawn(process.execPath, [BIN_ENTRY, ...args], {
 			cwd,
 			env: process.env,
 			stdio: ["ignore", "pipe", "pipe"],

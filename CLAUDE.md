@@ -9,7 +9,7 @@ tool no longer maintained).
 ## Architecture
 
 - **Language**: TypeScript (ES modules)
-- **Runtime**: Bun
+- **Runtime**: Node (Bun compiles the standalone binaries)
 - **Auth**: Roblox Open Cloud APIs only (no ROBLOSECURITY)
 - **Toolchain**: tsdown builds, Vitest tests, `pnpm -r run` orchestrates tasks
 - **Lint**: eslint from monorepo root only (`pnpm lint`), no per-package lint

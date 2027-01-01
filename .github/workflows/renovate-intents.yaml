@@ -44,7 +44,7 @@ jobs:
           permission-contents: write
           permission-pull-requests: read
       - name: Reconcile dependency intent
-        run: bun --conditions source packages/change-intents/cli/writer.ts
+        run: node --conditions source packages/change-intents/cli/writer.ts
         env:
           GH_TOKEN: ${{ steps.writer.outputs.token }}
           PR_NUMBER: ${{ github.event.pull_request.number || inputs.pull_request }}

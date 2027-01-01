@@ -114,6 +114,7 @@ catalogs:
     npm-package-arg: 14.0.0
     semver: 7.8.6
     std-env: 4.3.0
+    yaml: 2.9.1
   test:
     "@isentinel/jest-roblox": 0.4.12
     "@isentinel/machine-budget": 0.3.0

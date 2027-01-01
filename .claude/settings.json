@@ -30,7 +30,7 @@
 				"hooks": [
 					{
 						"type": "command",
-						"command": "bun scripts/worktree-create.ts",
+						"command": "node scripts/worktree-create.ts",
 						"timeout": 600
 					}
 				]
@@ -41,7 +41,7 @@
 				"hooks": [
 					{
 						"type": "command",
-						"command": "bun scripts/worktree-remove.ts",
+						"command": "node scripts/worktree-remove.ts",
 						"timeout": 120
 					}
 				]

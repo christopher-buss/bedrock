@@ -253,7 +253,7 @@ function execMutate(config: RemoteConfig): number {
 function runLocal(): number {
 	const environment = { ...process.env };
 	delete environment["BEDROCK_REMOTE_MUTATE_HOST"];
-	const result = spawnSync("bun", [MUTATE_CHANGED_SCRIPT], {
+	const result = spawnSync(process.execPath, [MUTATE_CHANGED_SCRIPT], {
 		env: environment,
 		stdio: "inherit",
 	});

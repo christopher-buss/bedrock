@@ -11,7 +11,6 @@ import { maxStrykerWorkers } from "./stryker-adaptive-plan.ts";
 import { openStrykerBudget, runStrykerInPackageAsync } from "./stryker-adaptive.ts";
 import { sharedStrykerConfig } from "./stryker.ts";
 
-const PRELOAD_PATH = fileURLToPath(new URL("./stryker-bun-preload.ts", import.meta.url));
 const LAUNCHER_URL = new URL("./stryker-adaptive.ts", import.meta.url);
 const PACKAGE_DIRECTORY = fileURLToPath(new URL("..", import.meta.url));
 const WORKSPACE_ROOT = fileURLToPath(new URL("../../..", import.meta.url));
@@ -70,7 +69,6 @@ function createFakeStrykerPackage(scratch: string, status: number): void {
 		Error.captureStackTrace(target);
 		writeFileSync("report.json", JSON.stringify({
 			args: process.argv.slice(2),
-			bun: typeof process.versions.bun === "string",
 			capacity: process.env.STRYKER_ADAPTIVE_INITIAL_CAPACITY,
 			cwd: process.cwd(),
 			formatted: target.stack.includes("    at "),
@@ -86,36 +84,7 @@ function readReport(scratch: string): JSONValue {
 	return JSON.parse(readFileSync(join(scratch, "report.json"), "utf8"));
 }
 
-async function captureNodeStacksAsync(): Promise<{
-	native: string | undefined;
-	plain: string | undefined;
-}> {
-	const original = Error.prepareStackTrace;
-	try {
-		await import("./stryker-bun-preload.ts");
-		const native = new Error("native");
-		const plain: { stack?: string } = {};
-		Error.captureStackTrace(plain);
-		return {
-			native: native.stack?.split("\n", 1)[0],
-			plain: plain.stack?.split("\n", 1)[0],
-		};
-	} finally {
-		Error.prepareStackTrace = original;
-	}
-}
-
-describe("stryker on Bun", () => {
-	it("should preserve Node stacks for native errors and format other objects", async ({
-		expect,
-	}) => {
-		expect.assertions(1);
-		await expect(captureNodeStacksAsync()).resolves.toStrictEqual({
-			native: "Error: native",
-			plain: "[object Object]",
-		});
-	});
-
+describe("stryker launcher", () => {
 	it("should keep the Stryker CLI usable when the wrapper runs under Node", async ({
 		expect,
 	}) => {
@@ -142,10 +111,8 @@ describe("stryker on Bun", () => {
 		expect.assertions(2);
 
 		const result = spawnSync(
-			"bun",
+			process.execPath,
 			[
-				"--require",
-				PRELOAD_PATH,
 				"--eval",
 				`
 				const original = Error.prepareStackTrace;
@@ -175,104 +142,48 @@ describe("stryker on Bun", () => {
 		});
 	});
 
-	it.for(["bun", "node"])(
-		"should resolve workspace source exports in %s test workers without a build",
-		(runtime, { expect }) => {
-			expect.assertions(1);
+	it("should resolve workspace source exports in test workers without a build", ({ expect }) => {
+		expect.assertions(1);
 
-			const result = withScratch("stryker source worker ", (scratch) => {
-				const packageDirectory = join(scratch, "node_modules/@bedrock-rbx/source-probe");
-				mkdirSync(join(packageDirectory, "src"), { recursive: true });
-				writeFileSync(
-					join(packageDirectory, "package.json"),
-					'{"exports":{".":{"source":"./src/index.js","default":"./dist/index.js"}},"type":"module"}',
-				);
-				writeFileSync(
-					join(packageDirectory, "src/index.js"),
-					'export const value = "workspace source";',
-				);
-				const worker = join(scratch, "worker.mjs");
-				writeFileSync(
-					worker,
-					'import { value } from "@bedrock-rbx/source-probe"; console.log(value);',
-				);
+		const result = withScratch("stryker source worker ", (scratch) => {
+			const packageDirectory = join(scratch, "node_modules/@bedrock-rbx/source-probe");
+			mkdirSync(join(packageDirectory, "src"), { recursive: true });
+			writeFileSync(
+				join(packageDirectory, "package.json"),
+				'{"exports":{".":{"source":"./src/index.js","default":"./dist/index.js"}},"type":"module"}',
+			);
+			writeFileSync(
+				join(packageDirectory, "src/index.js"),
+				'export const value = "workspace source";',
+			);
+			const worker = join(scratch, "worker.mjs");
+			writeFileSync(
+				worker,
+				'import { value } from "@bedrock-rbx/source-probe"; console.log(value);',
+			);
 
-				return spawnSync(runtime, [...sharedStrykerConfig.testRunnerNodeArgs, worker], {
+			return spawnSync(
+				process.execPath,
+				[...sharedStrykerConfig.testRunnerNodeArgs, worker],
+				{
 					encoding: "utf8",
 					timeout: 10_000,
-				});
-			});
+				},
+			);
+		});
 
-			expect({
-				status: result.status,
-				stderr: result.stderr,
-				stdout: result.stdout,
-			}).toStrictEqual({
-				status: 0,
-				stderr: "",
-				stdout: "workspace source\n",
-			});
-		},
-	);
+		expect({
+			status: result.status,
+			stderr: result.stderr,
+			stdout: result.stdout,
+		}).toStrictEqual({
+			status: 0,
+			stderr: "",
+			stdout: "workspace source\n",
+		});
+	});
 
-	it.for([
-		{ name: "checker", nodeArgs: sharedStrykerConfig.checkerNodeArgs, runtime: "bun" },
-		{ name: "test runner", nodeArgs: sharedStrykerConfig.testRunnerNodeArgs, runtime: "bun" },
-		{ name: "checker", nodeArgs: sharedStrykerConfig.checkerNodeArgs, runtime: "node" },
-		{ name: "test runner", nodeArgs: sharedStrykerConfig.testRunnerNodeArgs, runtime: "node" },
-	])(
-		"should preload the formatter in $runtime $name workers",
-		({ nodeArgs, runtime }, { expect }) => {
-			expect.assertions(2);
-
-			const result = withScratch("stryker bun worker ", (scratch) => {
-				const childPath = join(scratch, "worker.mjs");
-				writeFileSync(
-					childPath,
-					`
-				const original = Error.prepareStackTrace;
-				Error.prepareStackTrace = (error, frames) => original(error, frames);
-				const target = Object.create(Error.prototype);
-				Error.captureStackTrace(target);
-				process.send({ bun: typeof process.versions.bun === "string", formatted: target.stack.includes("    at ") });
-				`,
-				);
-
-				return spawnSync(
-					runtime,
-					[
-						"--require",
-						PRELOAD_PATH,
-						"--eval",
-						`
-						import { fork } from "node:child_process";
-						const child = fork(${JSON.stringify(childPath)}, [], {
-							execArgv: ${JSON.stringify(nodeArgs)},
-							stdio: ["ignore", "inherit", "inherit", "ipc"],
-						});
-						child.on("message", message => {
-							console.log(JSON.stringify(message));
-							child.disconnect();
-						});
-						child.on("exit", code => { process.exitCode = code ?? 1; });
-						`,
-					],
-					{ encoding: "utf8", timeout: 10_000 },
-				);
-			});
-
-			expect({ status: result.status, stderr: result.stderr }).toStrictEqual({
-				status: 0,
-				stderr: "",
-			});
-			expect(JSON.parse(result.stdout)).toStrictEqual({
-				bun: runtime === "bun",
-				formatted: true,
-			});
-		},
-	);
-
-	it("should launch the package CLI with the preload, an ipc channel and the leased capacity", async ({
+	it("should launch the package CLI with an ipc channel and the leased capacity", async ({
 		expect,
 		onTestFinished,
 	}) => {
@@ -298,7 +209,6 @@ describe("stryker on Bun", () => {
 		expect(status).toBe(7);
 		expect(readReport(scratch)).toStrictEqual({
 			args,
-			bun: typeof process.versions.bun === "string",
 			capacity: workers,
 			cwd: scratch,
 			formatted: true,
@@ -309,17 +219,19 @@ describe("stryker on Bun", () => {
 	});
 
 	it.for([0, 7])(
-		"should launch the package CLI under Bun and return exit status %i",
+		"should launch the package CLI in a new process and return exit status %i",
 		(status, { expect }) => {
 			expect.assertions(3);
 
-			const { directory, report, result } = withScratch("stryker bun package ", (scratch) => {
-				createFakeStrykerPackage(scratch, status);
-				const childResult = spawnSync(
-					"bun",
-					[
-						"--eval",
-						`
+			const { directory, report, result } = withScratch(
+				"stryker node package ",
+				(scratch) => {
+					createFakeStrykerPackage(scratch, status);
+					const childResult = spawnSync(
+						process.execPath,
+						[
+							"--eval",
+							`
 					import { openStrykerBudget, runStrykerInPackageAsync } from ${JSON.stringify(LAUNCHER_URL.href)};
 					const workspaceRoot = ${JSON.stringify(dirname(scratch))};
 					const budget = openStrykerBudget(workspaceRoot);
@@ -331,16 +243,17 @@ describe("stryker on Bun", () => {
 					}) ?? 1;
 					budget.close();
 					`,
-					],
-					{
-						encoding: "utf8",
-						env: { ...process.env, MACHINE_BUDGET: "off" },
-						timeout: 10_000,
-					},
-				);
+						],
+						{
+							encoding: "utf8",
+							env: { ...process.env, MACHINE_BUDGET: "off" },
+							timeout: 10_000,
+						},
+					);
 
-				return { directory: scratch, report: readReport(scratch), result: childResult };
-			});
+					return { directory: scratch, report: readReport(scratch), result: childResult };
+				},
+			);
 
 			const workers = String(maxStrykerWorkers(availableParallelism()));
 
@@ -350,7 +263,6 @@ describe("stryker on Bun", () => {
 			);
 			expect(report).toStrictEqual({
 				args: ["run", "stryker.config.ts", "--force", "--mutate", "src/value.ts:1-2"],
-				bun: true,
 				capacity: workers,
 				cwd: directory,
 				formatted: true,

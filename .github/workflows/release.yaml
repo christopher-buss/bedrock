@@ -112,7 +112,7 @@ jobs:
       # keeps the placeholders, so a re-cut Version PR re-derives the tags.
       - if: steps.changesets.outputs.pending == 'true'
         name: Resolve @since placeholders
-        run: bun scripts/resolve-since-tags.ts
+        run: node scripts/resolve-since-tags.ts
 
       # `pnpm version -r` moves the action's manifest but not the README pins,
       # and meta.readme-pins.spec.ts fails the Version PR on that drift. The
@@ -218,7 +218,7 @@ jobs:
       # stable release its lane graduates to resolves them.
       - if: steps.changesets.outputs.pending == 'false'
         name: Guard against unresolved @since placeholders
-        run: bun scripts/resolve-since-tags.ts
+        run: node scripts/resolve-since-tags.ts
 
       - if: steps.changesets.outputs.pending == 'false'
         name: Build

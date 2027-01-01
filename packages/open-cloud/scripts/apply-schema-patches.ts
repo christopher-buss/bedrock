@@ -1,3 +1,5 @@
+import { readFile, writeFile } from "node:fs/promises";
+
 // Applies known drift corrections to `vendor/roblox-openapi.json` after a
 // fresh upstream pull. Each patch addresses a confirmed divergence between
 // Roblox's published schema and the live API at `apis.roblox.com`. The
@@ -240,7 +242,7 @@ export function formatUnmatchedPatches({ fixed, reshaped }: UnmatchedPatches): s
  *   freshly-pulled spec, listing fixed and reshaped patches separately.
  */
 export async function verifyPatchesStillNeeded(): Promise<void> {
-	const text = await Bun.file(SPEC_PATH).text();
+	const text = await readFile(SPEC_PATH, "utf8");
 	const message = formatUnmatchedPatches(classifyUnmatchedPatches(text));
 	if (message !== undefined) {
 		throw new Error(message);
@@ -312,11 +314,11 @@ export function applyPatchesToText(original: string): {
  *   shifted under the patch in a way the script cannot reconcile.
  */
 export async function applySchemaPatches(): Promise<void> {
-	const original = await Bun.file(SPEC_PATH).text();
+	const original = await readFile(SPEC_PATH, "utf8");
 	const { already, applied, text } = applyPatchesToText(original);
 
 	if (applied > 0) {
-		await Bun.write(SPEC_PATH, text);
+		await writeFile(SPEC_PATH, text);
 		const noun = applied === 1 ? "patch" : "patches";
 		console.log(`apply-schema-patches: applied ${applied} ${noun}`);
 		return;

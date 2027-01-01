@@ -1,3 +1,5 @@
+import { readFile, writeFile } from "node:fs/promises";
+
 import { applySchemaPatches, verifyPatchesStillNeeded } from "./apply-schema-patches.ts";
 
 const UPSTREAM_PATH = "content/en-us/reference/cloud/openapi.json";
@@ -37,7 +39,7 @@ async function refreshSpec(): Promise<void> {
 		throw new Error(`failed to fetch upstream openapi.json: ${String(specResponse.status)}`);
 	}
 
-	await Bun.write(SPEC_PATH, specResponse);
+	await writeFile(SPEC_PATH, await specResponse.text());
 }
 
 async function refreshAndPatchSpec(): Promise<void> {
@@ -48,7 +50,7 @@ async function refreshAndPatchSpec(): Promise<void> {
 
 async function refreshPinnedCommit(): Promise<void> {
 	const sha = await fetchLatestSha();
-	const readme = await Bun.file(README_PATH).text();
+	const readme = await readFile(README_PATH, "utf8");
 	if (!PINNED_COMMIT_PATTERN.test(readme)) {
 		throw new Error(`failed to locate pinned-commit line in ${README_PATH}`);
 	}
@@ -58,7 +60,7 @@ async function refreshPinnedCommit(): Promise<void> {
 	// no-op (not an error) when the pinned sha is already current.
 	const updated = readme.replace(PINNED_COMMIT_PATTERN, () => `**Pinned commit:** \`${sha}\``);
 	if (updated !== readme) {
-		await Bun.write(README_PATH, updated);
+		await writeFile(README_PATH, updated);
 	}
 }
 

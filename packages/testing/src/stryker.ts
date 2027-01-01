@@ -1,9 +1,5 @@
 import type { PartialStrykerOptions } from "@stryker-mutator/api/core";
 
-import { fileURLToPath } from "node:url";
-
-const PRELOAD_PATH = fileURLToPath(new URL("./stryker-bun-preload.ts", import.meta.url));
-
 interface TypescriptCheckerPluginOptions {
 	typescriptChecker: {
 		prioritizePerformanceOverAccuracy: boolean;
@@ -11,7 +7,6 @@ interface TypescriptCheckerPluginOptions {
 }
 
 export const sharedStrykerConfig = {
-	checkerNodeArgs: ["--require", PRELOAD_PATH],
 	checkers: ["typescript"],
 	// A sandbox left by a failed run gets collected by `vitest` in the package.
 	cleanTempDir: "always",
@@ -23,7 +18,7 @@ export const sharedStrykerConfig = {
 	plugins: ["@stryker-mutator/typescript-checker", "@stryker-mutator/vitest-runner"],
 	reporters: ["html", "clear-text", "progress"],
 	testRunner: "vitest",
-	testRunnerNodeArgs: ["--conditions", "source", "--require", PRELOAD_PATH],
+	testRunnerNodeArgs: ["--conditions", "source"],
 	thresholds: {
 		break: 100,
 		high: 100,

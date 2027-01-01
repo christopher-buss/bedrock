@@ -1,6 +1,8 @@
-#!/usr/bin/env bun
+#!/usr/bin/env node
 import { readFileSync } from "node:fs";
+import path from "node:path";
 import process from "node:process";
+import { parse } from "yaml";
 
 /**
  * Fails when `.github/renovate.json` and `patchedDependencies` disagree.
@@ -45,7 +47,7 @@ function readRules(raw: string): Array<Rule> {
 	});
 }
 
-const workspace = Bun.YAML.parse(readFileSync("pnpm-workspace.yaml", "utf8"));
+const workspace: unknown = parse(readFileSync("pnpm-workspace.yaml", "utf8"));
 const patches = isJsonObject(workspace) ? workspace["patchedDependencies"] : undefined;
 const rules = readRules(readFileSync(".github/renovate.json", "utf8"));
 
@@ -58,12 +60,15 @@ const patched = Object.keys(isJsonObject(patches) ? patches : {})
 const errors: Array<string> = [];
 
 function compare(where: string, patterns: Array<string>): void {
-	const globs = patterns.map((pattern) => ({ glob: new Bun.Glob(pattern), pattern }));
-	const missing = patched.filter((name) => globs.every(({ glob }) => !glob.match(name)));
-	const stale = globs.filter(({ glob }) => patched.every((name) => !glob.match(name)));
+	const missing = patched.filter((name) => {
+		return patterns.every((pattern) => !path.posix.matchesGlob(name, pattern));
+	});
+	const stale = patterns.filter((pattern) => {
+		return patched.every((name) => !path.posix.matchesGlob(name, pattern));
+	});
 	errors.push(
 		...missing.map((name) => `${where}: missing ${name}`),
-		...stale.map(({ pattern }) => `${where}: ${pattern} matches no version-pinned patch`),
+		...stale.map((pattern) => `${where}: ${pattern} matches no version-pinned patch`),
 	);
 }
 

@@ -152,3 +152,16 @@ simplicity. Wiring the binary release into CI (with the mandatory
 
 - **ADR-014** moved dev tooling to Node-based Vite+. This amendment names the
   runtime contract ADR-014 left implicit.
+
+## Amendment 2027-01-01: Node is the only runtime contract
+
+No CI job runs the tests on Bun, so the Bun line in `engines` made a claim that
+no check proved. The contract narrows again:
+
+- **Runtime contract for shipped library code**: Node 24.12+. `engines` lists
+  only `node`.
+- **Binary host**: unchanged. `release-binaries.yaml` still wraps
+  `dist/cli/run.mjs` with `bun build --compile --minify`.
+- **Dev tooling**: Node runs the repository scripts directly
+  (`node scripts/*.ts`), because Node strips TypeScript types without a flag.
+  Scripts use Node APIs only.

@@ -9,7 +9,7 @@ import { describe, it } from "vitest";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = join(HERE, "..", "..", "..", "..");
-const BIN_ENTRY = join(REPO_ROOT, "packages", "bedrock", "src", "cli", "run.ts");
+const BIN_ENTRY = join(REPO_ROOT, "packages", "bedrock", "dist", "cli", "run.mjs");
 const FIXTURES = join(HERE, "fixtures", "deploy-override");
 const ECHO_OVERRIDE = join(FIXTURES, "echo.ts");
 const FAILING_OVERRIDE = join(FIXTURES, "exit-non-zero.ts");
@@ -22,7 +22,7 @@ interface SpawnResult {
 
 async function runBinAsync(args: ReadonlyArray<string>, cwd: string): Promise<SpawnResult> {
 	return new Promise((resolve, reject) => {
-		const child = spawn("bun", ["--conditions", "source", BIN_ENTRY, ...args], {
+		const child = spawn(process.execPath, [BIN_ENTRY, ...args], {
 			cwd,
 			env: process.env,
 			stdio: ["ignore", "pipe", "pipe"],

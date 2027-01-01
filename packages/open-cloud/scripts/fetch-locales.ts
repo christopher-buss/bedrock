@@ -1,3 +1,5 @@
+import { readFile, writeFile } from "node:fs/promises";
+
 const UPSTREAM_URL = "https://locale.roblox.com/v1/locales/supported-locales-for-creators";
 const README_PATH = "vendor/README.md";
 const VENDOR_JSON_PATH = "vendor/roblox-creator-locales.json";
@@ -155,7 +157,7 @@ ${FOOTER}`;
 async function refreshPinnedDate(): Promise<void> {
 	const now = new Date();
 	const today = now.toISOString().slice(0, 10);
-	const readme = await Bun.file(README_PATH).text();
+	const readme = await readFile(README_PATH, "utf8");
 	if (!PINNED_DATE_PATTERN.test(readme)) {
 		throw new Error(`failed to locate creator-locales pinned-date line in ${README_PATH}`);
 	}
@@ -163,7 +165,7 @@ async function refreshPinnedDate(): Promise<void> {
 	// A replacer function inserts the text verbatim; a string replacement would
 	// interpret `$&` and friends in the interpolated value.
 	const updated = readme.replace(PINNED_DATE_PATTERN, () => `**Pinned date:** \`${today}\``);
-	await Bun.write(README_PATH, updated);
+	await writeFile(README_PATH, updated);
 }
 
 function byLocaleAsc(a: { locale: { locale: string } }, b: { locale: { locale: string } }): number {
@@ -173,6 +175,6 @@ function byLocaleAsc(a: { locale: { locale: string } }, b: { locale: { locale: s
 const upstream = await fetchUpstream();
 const sorted: UpstreamPayload = { data: upstream.data.toSorted(byLocaleAsc) };
 const entries = sorted.data.map(projectEntry);
-await Bun.write(VENDOR_JSON_PATH, `${JSON.stringify(sorted, undefined, "\t")}\n`);
-await Bun.write(GENERATED_TS_PATH, renderModule(entries));
+await writeFile(VENDOR_JSON_PATH, `${JSON.stringify(sorted, undefined, "\t")}\n`);
+await writeFile(GENERATED_TS_PATH, renderModule(entries));
 await refreshPinnedDate();
