@@ -1,224 +1,27 @@
-<script setup lang="ts">
-import { version as bedrockVersion } from "@bedrock-rbx/core/package.json";
-
-import { useData } from "vitepress";
-import { ref } from "vue";
-
-import configHtml from "../../landing/examples/config.ts?highlighted";
-import deployHtml from "../../landing/examples/deploy.ts?highlighted";
-
-const VERSION = `v${bedrockVersion}`;
-const REPOSITORY = "https://github.com/christopher-buss/bedrock";
-
-type TabId = "config" | "deploy" | "cli";
-
-const { isDark } = useData();
-const activeTab = ref<TabId>("config");
-
-const tabs: ReadonlyArray<{
-	readonly filename: string;
-	readonly id: TabId;
-	readonly label: string;
-}> = [
-	{ filename: "bedrock.config.ts", id: "config", label: "config" },
-	{ filename: ".bedrock/deploy.ts", id: "deploy", label: "deploy" },
-	{ filename: "shell", id: "cli", label: "cli" },
-];
-
-const NEXT_CODE_TAB: Record<TabId, Record<"left" | "right", TabId>> = {
-	cli: { left: "deploy", right: "config" },
-	config: { left: "cli", right: "deploy" },
-	deploy: { left: "config", right: "cli" },
-};
-
-function navigateCodeTab(event: KeyboardEvent, fromId: TabId): void {
-	if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") {
-		return;
-	}
-
-	event.preventDefault();
-	const direction = event.key === "ArrowRight" ? "right" : "left";
-	const nextId = NEXT_CODE_TAB[fromId][direction];
-	activeTab.value = nextId;
-	const button = document.getElementById(`code-tab-${nextId}`);
-	if (button instanceof HTMLElement) {
-		button.focus();
-	}
+*,
+::before,
+::after {
+	box-sizing: border-box;
+	margin: 0;
+	padding: 0;
+	border: 0 solid;
 }
 
-function toggleTheme(): void {
-	isDark.value = !isDark.value;
+html {
+	-webkit-text-size-adjust: 100%;
+	tab-size: 4;
 }
-</script>
 
-<template>
-	<div class="bedrock-soon">
-		<nav class="bedrock-nav">
-			<div class="wrap inner">
-				<a class="brand" :href="REPOSITORY">
-					<span class="brand-mark"> <span /><span /><span /><span /> </span>
-					Bedrock<span class="nav-v">{{ VERSION }}</span>
-				</a>
-				<div class="nav-right">
-					<button
-						class="theme-toggle"
-						aria-label="Toggle theme"
-						:aria-pressed="isDark"
-						@click="toggleTheme"
-					>
-						<svg v-if="!isDark" class="icon-moon" viewBox="0 0 16 16" fill="none">
-							<path
-								d="M13.5 9.5A5.5 5.5 0 0 1 6.5 2.5a5.5 5.5 0 1 0 7 7Z"
-								stroke="currentColor"
-								stroke-width="1.4"
-								stroke-linejoin="round"
-							/>
-						</svg>
-						<svg v-else class="icon-sun" viewBox="0 0 16 16" fill="none">
-							<circle cx="8" cy="8" r="3" stroke="currentColor" stroke-width="1.4" />
-							<path
-								d="M8 1.5v1.5M8 13v1.5M14.5 8H13M3 8H1.5M12.6 3.4l-1.1 1.1M4.5 11.5l-1.1 1.1M12.6 12.6l-1.1-1.1M4.5 4.5 3.4 3.4"
-								stroke="currentColor"
-								stroke-width="1.4"
-								stroke-linecap="round"
-							/>
-						</svg>
-					</button>
-					<a class="nav-cta" :href="REPOSITORY">
-						GitHub
-						<svg width="11" height="11" viewBox="0 0 12 12" fill="none">
-							<path
-								d="M3 9L9 3M9 3H4M9 3V8"
-								stroke="currentColor"
-								stroke-width="1.5"
-								stroke-linecap="round"
-							/>
-						</svg>
-					</a>
-				</div>
-			</div>
-		</nav>
+h1 {
+	font-size: inherit;
+	font-weight: inherit;
+	overflow-wrap: break-word;
+}
 
-		<div class="wrap hero-wrap">
-			<section class="hero">
-				<div class="strata" aria-hidden="true">
-					<div class="band" style="top: 14%" />
-					<div class="band" style="top: 32%" />
-					<div class="band" style="top: 52%" />
-					<div class="band" style="top: 72%" />
-					<div class="band" style="top: 88%" />
-				</div>
-				<div class="glow" aria-hidden="true" />
-				<div class="hero-inner">
-					<div class="hero-text">
-						<div class="eyebrow on-dark">
-							Infrastructure-as-Code &middot; for Roblox
-						</div>
-						<h1>Declare your experience.<br /><em>Deploy</em> it.</h1>
-						<p class="sub">
-							Write your game passes, products, and experience config as code. Make
-							changes with confidence from a single source of truth. A spiritual
-							successor to Mantle.
-						</p>
-						<div class="notice">
-							<span class="notice-tag">Coming soon</span>
-							<p>
-								Bedrock is being built in the open, and the documentation is still
-								being written. Until it is ready, the source, issues, and roadmap
-								live on GitHub.
-							</p>
-						</div>
-						<div class="ctas">
-							<a class="btn btn-accent" :href="REPOSITORY">
-								Follow on GitHub
-								<svg width="12" height="12" viewBox="0 0 12 12" fill="none">
-									<path
-										d="M2 6H10M10 6L6.5 2.5M10 6L6.5 9.5"
-										stroke="currentColor"
-										stroke-width="1.6"
-										stroke-linecap="round"
-										stroke-linejoin="round"
-									/>
-								</svg>
-							</a>
-						</div>
-						<div class="meta">
-							<div class="pip">
-								<b>{{ VERSION }}</b> &middot; pre-1.0 &middot; MIT licensed
-							</div>
-						</div>
-					</div>
+p {
+	overflow-wrap: break-word;
+}
 
-					<div class="code-card">
-						<div class="code-head">
-							<div class="code-filename">
-								<span class="code-dot" />
-								{{ tabs.find((tab) => tab.id === activeTab)?.filename }}
-							</div>
-							<div class="code-tabs" role="tablist" aria-label="Code sample">
-								<button
-									v-for="tab in tabs"
-									:id="`code-tab-${tab.id}`"
-									:key="tab.id"
-									role="tab"
-									type="button"
-									class="code-tab"
-									:class="[{ active: activeTab === tab.id }]"
-									:aria-selected="activeTab === tab.id"
-									:aria-controls="`code-panel-${tab.id}`"
-									:tabindex="activeTab === tab.id ? 0 : -1"
-									@click="activeTab = tab.id"
-									@keydown="navigateCodeTab($event, tab.id)"
-								>
-									{{ tab.label }}
-								</button>
-							</div>
-						</div>
-						<div
-							v-show="activeTab === 'config'"
-							id="code-panel-config"
-							role="tabpanel"
-							aria-labelledby="code-tab-config"
-							tabindex="0"
-							class="code-pane"
-							v-html="configHtml"
-						/>
-						<div
-							v-show="activeTab === 'deploy'"
-							id="code-panel-deploy"
-							role="tabpanel"
-							aria-labelledby="code-tab-deploy"
-							tabindex="0"
-							class="code-pane"
-							v-html="deployHtml"
-						/>
-						<div
-							v-show="activeTab === 'cli'"
-							id="code-panel-cli"
-							role="tabpanel"
-							aria-labelledby="code-tab-cli"
-							tabindex="0"
-							class="code-pane cli-pane"
-						>
-							<pre><span class="cli-prompt">$</span> bedrock diff      <span class="cli-dim"># preview changes</span>
-<span class="cli-prompt">$</span> bedrock deploy    <span class="cli-dim"># reconcile</span>
-<span class="cli-prompt">$</span> bedrock migrate ./mantle.yaml</pre>
-						</div>
-					</div>
-				</div>
-			</section>
-		</div>
-
-		<footer class="bedrock-foot">
-			<div class="wrap foot-bottom">
-				<div>&copy; 2026 &middot; MIT Licensed &middot; {{ VERSION }}</div>
-				<div>built with vitepress</div>
-			</div>
-		</footer>
-	</div>
-</template>
-
-<style scoped>
 .bedrock-soon {
 	--bg: #f4f6fa;
 	--bg-soft: #e9edf3;
@@ -362,14 +165,9 @@ html.dark .bedrock-soon {
 	color: var(--bg);
 }
 
-.nav-v {
-	font-family: var(--f-mono);
-	font-size: 11px;
-	color: var(--ink-4);
-	padding: 2px 6px;
-	background: var(--bg-soft);
-	border-radius: 3px;
-	margin-left: 8px;
+html:not(.dark) .icon-sun,
+html.dark .icon-moon {
+	display: none;
 }
 
 .theme-toggle {
@@ -685,7 +483,7 @@ html.dark .bedrock-soon {
 	min-height: 280px;
 }
 
-.code-pane :deep(pre.shiki) {
+.code-pane pre.shiki {
 	margin: 0;
 	padding: 22px 24px;
 	background: transparent !important;
@@ -697,7 +495,7 @@ html.dark .bedrock-soon {
 	overflow-x: auto;
 }
 
-.code-pane :deep(pre.shiki code) {
+.code-pane pre.shiki code {
 	background: transparent;
 }
 
@@ -752,4 +550,3 @@ html.dark .bedrock-soon {
 		padding: 56px 16px 64px;
 	}
 }
-</style>

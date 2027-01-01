@@ -31,7 +31,7 @@ const config: KnipConfig = {
 			],
 		},
 		"apps/website": {
-			entry: ["landing/examples/**/*.ts"],
+			entry: ["public/script.js"],
 		},
 		// Entry is the file the bedrock CLI spawns by path; knip follows its
 		// imports from there, so a dead export in an example still reports.

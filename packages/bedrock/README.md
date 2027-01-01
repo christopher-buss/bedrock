@@ -211,8 +211,9 @@ The most commonly imported entry points:
 today; the plugin runtime that lets you register custom implementations against
 a real deploy ships in v0.3.
 
-See the [full reference on the docs site](https://bedrock-livid.vercel.app/) for
-the complete list of exports.
+See the
+[getting-started guide](https://github.com/christopher-buss/bedrock/blob/main/packages/bedrock/docs/getting-started.md)
+for the complete list of exports.
 
 ## Status, docs, and contributing
 
@@ -220,7 +221,7 @@ Bedrock is in active development ahead of a first public release. Track scope
 and timing on the
 [project board](https://github.com/christopher-buss/bedrock/projects).
 
-- [Documentation site](https://bedrock-livid.vercel.app/) (work in progress)
+- [Guides](https://github.com/christopher-buss/bedrock/tree/main/packages/bedrock/docs)
 - [Source repository](https://github.com/christopher-buss/bedrock)
 - [Issues](https://github.com/christopher-buss/bedrock/issues) (maintainer-only;
   external feedback runs through

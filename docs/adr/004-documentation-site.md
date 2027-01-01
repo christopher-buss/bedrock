@@ -154,3 +154,14 @@ reviewing documentation changes before merge.
   prefix the title (`Bedrock (preview)`) and add a "Latest release" link to the
   navbar pointing back at production. The site remains single-version; a version
   switcher is deferred until the API stabilizes at 1.0. Issue #137.
+
+- **2027-01-01:** The documentation site is paused until a rebuild. The site at
+  `bedrock-livid.vercel.app` is a static "Coming soon" landing page:
+  `apps/website/public` holds one HTML file, one stylesheet and one script, and
+  Vercel serves them with no build step. VitePress, Vue and TypeDoc are removed,
+  so the TypeDoc API reference and the `BEDROCK_DOCS_CHANNEL` preview channel
+  are gone. The page shows no package version, so a release does not need a new
+  deploy. The hand-written guides live in the `docs/` folder of their package:
+  `packages/bedrock/docs/`, `packages/open-cloud/docs/` and
+  `packages/state-s3/docs/`. The decision above holds for the rebuild. Issue
+  #1213.

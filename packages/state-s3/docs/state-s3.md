@@ -1,8 +1,8 @@
 # S3 state backend
 
 `@bedrock-rbx/state-s3` persists bedrock's state in an S3 bucket, one object per
-environment. It is a [plugin](/bedrock/guide/plugins): install it, list it under
-`plugins`, and point `state` at a bucket.
+environment. It is a [plugin](../../bedrock/docs/plugins.md): install it, list
+it under `plugins`, and point `state` at a bucket.
 
 ```bash
 pnpm add @bedrock-rbx/state-s3

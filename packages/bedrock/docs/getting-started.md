@@ -2,47 +2,45 @@
 
 Bedrock is an Infrastructure-as-Code tool for Roblox. You declare the resources
 you want in a config file. Bedrock reconciles them against the live state
-through [`@bedrock-rbx/ocale`](/ocale/guide/getting-started), applies the
-difference, and persists what it deployed.
+through [`@bedrock-rbx/ocale`](../../open-cloud/docs/getting-started.md),
+applies the difference, and persists what it deployed.
 
 The fastest path is the `bedrock` CLI driven by a `bedrock.config.ts` file. The
-same reconciliation is available programmatically through
-[`deploy()`](/bedrock/api/functions/deploy), and the low-level pipeline that
-`deploy()` is built from is exported too for advanced use.
+same reconciliation is available programmatically through `deploy()`, and the
+low-level pipeline that `deploy()` is built from is exported too for advanced
+use.
 
 ## Install
 
-:::tabs key:pm == pnpm
+With pnpm:
 
 ```sh
 pnpm add @bedrock-rbx/core
 ```
 
-== npm
+With npm:
 
 ```sh
 npm install @bedrock-rbx/core
 ```
 
-== bun
+With bun:
 
 ```sh
 bun add @bedrock-rbx/core
 ```
 
-== yarn
+With yarn:
 
 ```sh
 yarn add @bedrock-rbx/core
 ```
 
-== rokit
+With rokit:
 
 ```sh
 rokit add christopher-buss/bedrock
 ```
-
-:::
 
 The Rokit install is a standalone `bedrock` binary that needs no JavaScript
 runtime. It loads Luau, YAML, JSON, TOML and self-contained TypeScript and
@@ -66,9 +64,9 @@ gh attestation verify bedrock-<version>-<platform>.zip \
 
 ## Write a config
 
-Create a `bedrock.config.ts` at your project root. Use
-[`defineConfig`](/bedrock/api/functions/defineConfig) for full type inference;
-it returns its argument unchanged, so it costs nothing at runtime.
+Create a `bedrock.config.ts` at your project root. Use `defineConfig` for full
+type inference; it returns its argument unchanged, so it costs nothing at
+runtime.
 
 ```ts
 import { defineConfig } from "@bedrock-rbx/core/config";
@@ -114,12 +112,12 @@ What each block declares:
   it is environment-specific. Omit `filePath` to manage a place's configuration
   without uploading it (see below). An environment that gives a place no
   `placeId` provisions it (see
-  [Provision Universes and Places](/bedrock/guide/provision-universes-and-places)).
+  [Provision Universes and Places](./provision-universes-and-places.md)).
 - **`universe`** — the managed universe settings. `universeId` is a string of
   digits for an existing universe. Omit it, and name the root place's entry in
   `startPlace`, to have bedrock create the universe (experimental; see
-  [Provision Universes and Places](/bedrock/guide/provision-universes-and-places)).
-  Other managed fields include `visibility`, `voiceChatEnabled`, `displayName`,
+  [Provision Universes and Places](./provision-universes-and-places.md)). Other
+  managed fields include `visibility`, `voiceChatEnabled`, `displayName`,
   per-device join toggles (`consoleEnabled`, `mobileEnabled`, …), social links,
   and `privateServerPriceRobux`. Anything you omit stays unmanaged. Write
   `$none` on `privateServerPriceRobux` to turn private servers off, or on a
@@ -134,33 +132,32 @@ What each block declares:
 - **`state`** — where Bedrock persists the deployed state. The Gist backend
   takes a `gistId`; the GitHub token is read from `BEDROCK_GITHUB_TOKEN`.
 
-::: tip universeId placement
+> [!TIP]
+> **universeId placement**
+>
+> Declare `universeId` **either** on the root `universe` block (one universe for
+> every environment) **or** on each `environments[name].universe` overlay (a
+> distinct universe per environment) — never both. The schema rejects a config
+> that sets it in both places. An environment with no `universeId` provisions
+> its own universe.
 
-Declare `universeId` **either** on the root `universe` block (one universe for
-every environment) **or** on each `environments[name].universe` overlay (a
-distinct universe per environment) — never both. The schema rejects a config
-that sets it in both places. An environment with no `universeId` provisions its
-own universe.
-
-:::
-
-::: tip Turn a field off with `$none`
-
-`$none` works the same in every format. A TypeScript config imports `none` from
-`@bedrock-rbx/core/config`; YAML, JSON, and Luau write the string `"$none"`:
-
-```luau
-environments = {
-	staging = { products = { ["gem-pack"] = { price = "$none" } } },
-},
-```
-
-Only a pass or product `price`, `privateServerPriceRobux`, and the universe
-social links accept `$none`. A field set to `null` or `undefined` fails the
-load, in the main file and in every `extends` layer: write `$none` to turn the
-field off, or remove the key to inherit it.
-
-:::
+> [!TIP]
+> **Turn a field off with `$none`**
+>
+> `$none` works the same in every format. A TypeScript config imports `none`
+> from `@bedrock-rbx/core/config`; YAML, JSON, and Luau write the string
+> `"$none"`:
+>
+> ```luau
+> environments = {
+> 	staging = { products = { ["gem-pack"] = { price = "$none" } } },
+> },
+> ```
+>
+> Only a pass or product `price`, `privateServerPriceRobux`, and the universe
+> social links accept `$none`. A field set to `null` or `undefined` fails the
+> load, in the main file and in every `extends` layer: write `$none` to turn the
+> field off, or remove the key to inherit it.
 
 ### Manage experience visibility
 
@@ -203,14 +200,13 @@ also requires reconciliation, even if the current declaration matches an older
 snapshot. Omitting the field cancels active management without converting an
 unknown remote outcome into a confirmation.
 
-::: warning Making an experience private removes players
-
-Roblox removes players when an experience becomes private. A required private
-transition runs before other resource changes. If it fails or cannot be
-confirmed, Bedrock stops before those changes. Later failures leave a confirmed
-private transition in place; Bedrock does not roll it back.
-
-:::
+> [!WARNING]
+> **Making an experience private removes players**
+>
+> Roblox removes players when an experience becomes private. A required private
+> transition runs before other resource changes. If it fails or cannot be
+> confirmed, Bedrock stops before those changes. Later failures leave a
+> confirmed private transition in place; Bedrock does not roll it back.
 
 A required public transition runs after all configured work succeeds. A fused
 deploy waits for provision, codegen when enabled, build, and all place
@@ -287,13 +283,12 @@ existing pipeline — and you want Bedrock to own the declared configuration onl
 A config-only place needs no build step, so a codegen project whose places are
 all config-only deploys without a `.bedrock/build.ts`.
 
-::: warning Whole-place, not per-environment
-
-Omitting `filePath` applies to the place everywhere. An environment overlay can
-supply a path the root entry omits, but cannot clear one the root entry
-declares.
-
-:::
+> [!WARNING]
+> **Whole-place, not per-environment**
+>
+> Omitting `filePath` applies to the place everywhere. An environment overlay
+> can supply a path the root entry omits, but cannot clear one the root entry
+> declares.
 
 Config files are discovered automatically as
 `bedrock.config.{ts,js,mjs,yaml,yml,json,luau}` at the project root, or under a
@@ -405,10 +400,10 @@ public/private snapshot from becoming a false noop.
 
 ## Deploy programmatically
 
-[`deploy()`](/bedrock/api/functions/deploy) runs the same reconcile end-to-end.
-Pass the target `environment`; every other dependency — config, state backend,
-driver registry — is default-constructed from the discovered config and the
-`BEDROCK_API_KEY` / `BEDROCK_GITHUB_TOKEN` environment variables.
+`deploy()` runs the same reconcile end-to-end. Pass the target `environment`;
+every other dependency — config, state backend, driver registry — is
+default-constructed from the discovered config and the `BEDROCK_API_KEY` /
+`BEDROCK_GITHUB_TOKEN` environment variables.
 
 ```ts
 import { deploy, getEnvironment } from "@bedrock-rbx/core";
@@ -429,14 +424,13 @@ if (!result.success) {
 }
 ```
 
-[`getEnvironment()`](/bedrock/api/functions/getEnvironment) resolves the target
-from a `--env` flag or the `BEDROCK_ENVIRONMENT` variable, so the same script
-works whether you invoke it directly or through the CLI's override mechanism.
+`getEnvironment()` resolves the target from a `--env` flag or the
+`BEDROCK_ENVIRONMENT` variable, so the same script works whether you invoke it
+directly or through the CLI's override mechanism.
 
 To authenticate without `BEDROCK_API_KEY`, pass a `credential`. Every Open Cloud
 client of the default registry uses it, and `BEDROCK_API_KEY` is not read. It
-takes the same shape as an Ocale
-[`Credential`](/ocale/api/index/type-aliases/Credential): an API key or an OAuth
+takes the same shape as an Ocale `Credential`: an API key or an OAuth
 access-token provider. `credential` and `registry` are mutually exclusive.
 
 ```ts
@@ -447,10 +441,10 @@ const result = await deploy({
 ```
 
 `deploy()` returns `Promise<Result<BedrockState, DeployError>>`. Errors are
-returned, not thrown — narrow on `result.success`. The
-[`DeployError`](/bedrock/api/type-aliases/DeployError) is stage-tagged: branch
-on `result.err.kind` (`configLoadFailed`, `stateReadFailed`, `applyFailed`, …)
-to tell a missing config apart from a failed apply.
+returned, not thrown — narrow on `result.success`. The `DeployError` is
+stage-tagged: branch on `result.err.kind` (`configLoadFailed`,
+`stateReadFailed`, `applyFailed`, …) to tell a missing config apart from a
+failed apply.
 
 ## Advanced: the low-level pipeline
 
@@ -460,10 +454,10 @@ yourself — a custom orchestration, a bespoke state source, or a test harness.
 
 ### Build desired state
 
-[`buildDesired`](/bedrock/api/functions/buildDesired) reads each file-backed
-input, computes a SHA-256 hash of its contents, and returns the normalized
-`ResourceDesiredState[]` the pure core consumes. Inject `readFile` so the step
-stays testable against a fake filesystem:
+`buildDesired` reads each file-backed input, computes a SHA-256 hash of its
+contents, and returns the normalized `ResourceDesiredState[]` the pure core
+consumes. Inject `readFile` so the step stays testable against a fake
+filesystem:
 
 ```ts
 import { buildDesired, flattenConfig, loadConfig, selectEnvironment } from "@bedrock-rbx/core";
@@ -487,15 +481,15 @@ if (!desired.success) {
 }
 ```
 
-[`loadConfig`](/bedrock/api/functions/loadConfig) discovers and validates the
-`bedrock.config.*` file, `selectEnvironment` merges the chosen environment's
-overlays onto the root config, and `flattenConfig` turns that resolved config
-into the flat tagged input list `buildDesired` expects.
+`loadConfig` discovers and validates the `bedrock.config.*` file,
+`selectEnvironment` merges the chosen environment's overlays onto the root
+config, and `flattenConfig` turns that resolved config into the flat tagged
+input list `buildDesired` expects.
 
 ### Compute the diff
 
-[`diff`](/bedrock/api/functions/diff) is pure and synchronous. It produces one
-[`Operation`](/bedrock/api/type-aliases/Operation) per desired resource:
+`diff` is pure and synchronous. It produces one `Operation` per desired
+resource:
 
 - `create` when the key is absent from current state.
 - `update` when the key is present and a field drifted.
@@ -513,12 +507,10 @@ const ops = diff(desired.data, current);
 
 ### Build a driver registry
 
-A [`DriverRegistry`](/bedrock/api/type-aliases/DriverRegistry) maps every
-`ResourceKind` to a [`ResourceDriver`](/bedrock/api/interfaces/ResourceDriver) —
-an _object_ with a `create` method (and an optional `update`), not a bare
-function. Build the default registry, which wires each kind to its
-`@bedrock-rbx/ocale` client, with
-[`buildDefaultRegistry`](/bedrock/api/functions/buildDefaultRegistry):
+A `DriverRegistry` maps every `ResourceKind` to a `ResourceDriver` — an _object_
+with a `create` method (and an optional `update`), not a bare function. Build
+the default registry, which wires each kind to its `@bedrock-rbx/ocale` client,
+with `buildDefaultRegistry`:
 
 ```ts
 import { buildDefaultRegistry } from "@bedrock-rbx/core";
@@ -553,13 +545,11 @@ const oauthRegistry = buildDefaultRegistry({
 ```
 
 Here `getAccessToken` returns a current OAuth access token, for example one from
-Ocale's
-[`createOAuthTokenRefresher`](/ocale/api/index/functions/createOAuthTokenRefresher).
+Ocale's `createOAuthTokenRefresher`.
 
 ### Apply the operations
 
-[`applyOps`](/bedrock/api/functions/applyOps) dispatches each non-noop op to its
-driver and returns
+`applyOps` dispatches each non-noop op to its driver and returns
 `Result<ReadonlyArray<ResourceCurrentState>, AggregateApplyError>`. It is
 continue-on-failure for ordinary resource operations. A required private
 transition is the exception: failure or uncertainty stops the batch before other
@@ -578,12 +568,10 @@ if (!result.success) {
 }
 ```
 
-On failure the error is an
-[`AggregateApplyError`](/bedrock/api/interfaces/AggregateApplyError), not an
-`OpenCloudError`: `result.err.applied` holds the survivors and
-`result.err.failures` is a non-empty array of
-[`ApplyError`](/bedrock/api/type-aliases/ApplyError), one per failing op, each
-carrying a `key` and a cause. Iterate `failures` to report them.
+On failure the error is an `AggregateApplyError`, not an `OpenCloudError`:
+`result.err.applied` holds the survivors and `result.err.failures` is a
+non-empty array of `ApplyError`, one per failing op, each carrying a `key` and a
+cause. Iterate `failures` to report them.
 
 Direct `applyOps()` orders only the batch you supply. It cannot wait for a
 future build, tests, or another batch, and it performs no hidden State writes.
@@ -594,25 +582,16 @@ visibility workflow.
 
 ## Reference
 
-- [`deploy`](/bedrock/api/functions/deploy): high-level end-to-end reconcile
-- [`defineConfig`](/bedrock/api/functions/defineConfig): typed config helper
-- [`loadConfig`](/bedrock/api/functions/loadConfig): discover and validate
-  config
-- [`getEnvironment`](/bedrock/api/functions/getEnvironment): resolve the target
-  environment
-- [`diff`](/bedrock/api/functions/diff): pure reconciliation
-- [`buildDesired`](/bedrock/api/functions/buildDesired): file-backed
-  desired-state assembly
-- [`buildDefaultRegistry`](/bedrock/api/functions/buildDefaultRegistry): default
-  driver table
-- [`applyOps`](/bedrock/api/functions/applyOps): dispatch operations to drivers
-- [`Operation`](/bedrock/api/type-aliases/Operation): discriminated union of
-  reconciliation steps
-- [`ResourceDriver`](/bedrock/api/interfaces/ResourceDriver): the plugin
-  contract
-- [`DriverRegistry`](/bedrock/api/type-aliases/DriverRegistry): kind → driver
-  dispatch table
-- [`DeployError`](/bedrock/api/type-aliases/DeployError): stage-tagged deploy
-  failure
-- [`AggregateApplyError`](/bedrock/api/interfaces/AggregateApplyError):
-  apply-stage failure batch
+- `deploy`: high-level end-to-end reconcile
+- `defineConfig`: typed config helper
+- `loadConfig`: discover and validate config
+- `getEnvironment`: resolve the target environment
+- `diff`: pure reconciliation
+- `buildDesired`: file-backed desired-state assembly
+- `buildDefaultRegistry`: default driver table
+- `applyOps`: dispatch operations to drivers
+- `Operation`: discriminated union of reconciliation steps
+- `ResourceDriver`: the plugin contract
+- `DriverRegistry`: kind → driver dispatch table
+- `DeployError`: stage-tagged deploy failure
+- `AggregateApplyError`: apply-stage failure batch

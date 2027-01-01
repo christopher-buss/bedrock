@@ -20,8 +20,8 @@ Without the `plugins` entry, `bucket` and `region` are keys bedrock does not
 know, and the config fails validation before `s3` is ever looked up.
 
 For the S3 backend bedrock publishes, see
-[S3 state backend](/bedrock/guide/state-s3). The rest of this page is about
-using any plugin, and about writing your own.
+[S3 state backend](../../state-s3/docs/state-s3.md). The rest of this page is
+about using any plugin, and about writing your own.
 
 ## Using a plugin
 
@@ -102,11 +102,10 @@ Bedrock still parses the foreign format; the plugin only supplies its bytes.
 
 ## Writing a plugin
 
-A plugin is a [`BedrockPlugin`](/bedrock/api/interfaces/BedrockPlugin): a
-`name`, plus the categories it contributes. The contribution fields are
-optional, so declare only what you implement. Export it by name for a TypeScript
-config to import, and as the default export for a config that names your
-specifier.
+A plugin is a `BedrockPlugin`: a `name`, plus the categories it contributes. The
+contribution fields are optional, so declare only what you implement. Export it
+by name for a TypeScript config to import, and as the default export for a
+config that names your specifier.
 
 `name` is how every diagnostic refers to your plugin when the config listed no
 specifier to point at, so give it the package name.
@@ -183,10 +182,9 @@ a fake transport instead of a mocked client.
 
 ### Report failures your users can read
 
-The `StatePort` you return reports failures as
-[`StateError`](/bedrock/api/type-aliases/StateError). Three of its arms are
-backend-neutral, so the same condition reads the same whichever backend produced
-it:
+The `StatePort` you return reports failures as `StateError`. Three of its arms
+are backend-neutral, so the same condition reads the same whichever backend
+produced it:
 
 | Arm                 | Use it for                                       |
 | ------------------- | ------------------------------------------------ |

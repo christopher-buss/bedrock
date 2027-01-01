@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en-US">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width,initial-scale=1" />
+		<title>Bedrock</title>
+		<meta name="description" content="Infrastructure-as-Code for Roblox" />
+		<script>
+			(() => {
+				const stored = localStorage.getItem("vitepress-theme-appearance") ?? "auto";
+				const prefersDark = matchMedia("(prefers-color-scheme: dark)").matches;
+				if (stored === "auto" ? prefersDark : stored === "dark") {
+					document.documentElement.classList.add("dark");
+				}
+			})();
+		</script>
+		<link href="https://fonts.googleapis.com" rel="preconnect" />
+		<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect" />
+		<link
+			href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;1,8..60,400&amp;display=swap"
+			rel="stylesheet"
+		/>
+		<link href="/style.css" rel="stylesheet" />
+		<script src="/script.js" defer></script>
+	</head>
+	<body>
+		<div class="bedrock-soon">
+			<nav class="bedrock-nav">
+				<div class="wrap inner">
+					<a class="brand" href="https://github.com/christopher-buss/bedrock">
+						<span class="brand-mark"
+							><span></span><span></span><span></span><span></span
+						></span>
+						Bedrock
+					</a>
+					<div class="nav-right">
+						<button
+							class="theme-toggle"
+							type="button"
+							aria-label="Toggle theme"
+							aria-pressed="false"
+						>
+							<svg class="icon-moon" viewBox="0 0 16 16" fill="none">
+								<path
+									d="M13.5 9.5A5.5 5.5 0 0 1 6.5 2.5a5.5 5.5 0 1 0 7 7Z"
+									stroke="currentColor"
+									stroke-width="1.4"
+									stroke-linejoin="round"
+								/>
+							</svg>
+							<svg class="icon-sun" viewBox="0 0 16 16" fill="none">
+								<circle
+									cx="8"
+									cy="8"
+									r="3"
+									stroke="currentColor"
+									stroke-width="1.4"
+								/>
+								<path
+									d="M8 1.5v1.5M8 13v1.5M14.5 8H13M3 8H1.5M12.6 3.4l-1.1 1.1M4.5 11.5l-1.1 1.1M12.6 12.6l-1.1-1.1M4.5 4.5 3.4 3.4"
+									stroke="currentColor"
+									stroke-width="1.4"
+									stroke-linecap="round"
+								/>
+							</svg>
+						</button>
+						<a class="nav-cta" href="https://github.com/christopher-buss/bedrock">
+							GitHub
+							<svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+								<path
+									d="M3 9L9 3M9 3H4M9 3V8"
+									stroke="currentColor"
+									stroke-width="1.5"
+									stroke-linecap="round"
+								/>
+							</svg>
+						</a>
+					</div>
+				</div>
+			</nav>
+
+			<div class="wrap hero-wrap">
+				<section class="hero">
+					<div class="strata" aria-hidden="true">
+						<div class="band" style="top: 14%"></div>
+						<div class="band" style="top: 32%"></div>
+						<div class="band" style="top: 52%"></div>
+						<div class="band" style="top: 72%"></div>
+						<div class="band" style="top: 88%"></div>
+					</div>
+					<div class="glow" aria-hidden="true"></div>
+					<div class="hero-inner">
+						<div class="hero-text">
+							<div class="eyebrow on-dark">
+								Infrastructure-as-Code &middot; for Roblox
+							</div>
+							<h1>Declare your experience.<br /><em>Deploy</em> it.</h1>
+							<p class="sub">
+								Write your game passes, products, and experience config as code.
+								Make changes with confidence from a single source of truth. A
+								spiritual successor to Mantle.
+							</p>
+							<div class="notice">
+								<span class="notice-tag">Coming soon</span>
+								<p>
+									Bedrock is being built in the open, and the documentation is
+									still being written. Until it is ready, the source, issues, and
+									roadmap live on GitHub.
+								</p>
+							</div>
+							<div class="ctas">
+								<a
+									class="btn btn-accent"
+									href="https://github.com/christopher-buss/bedrock"
+								>
+									Follow on GitHub
+									<svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+										<path
+											d="M2 6H10M10 6L6.5 2.5M10 6L6.5 9.5"
+											stroke="currentColor"
+											stroke-width="1.6"
+											stroke-linecap="round"
+											stroke-linejoin="round"
+										/>
+									</svg>
+								</a>
+							</div>
+							<div class="meta">
+								<div class="pip">pre-1.0 &middot; MIT licensed</div>
+							</div>
+						</div>
+
+						<div class="code-card">
+							<div class="code-head">
+								<div class="code-filename">
+									<span class="code-dot"></span>
+									<span id="code-filename">bedrock.config.ts</span>
+								</div>
+								<div class="code-tabs" role="tablist" aria-label="Code sample">
+									<button
+										id="code-tab-config"
+										class="code-tab active"
+										role="tab"
+										type="button"
+										aria-selected="true"
+										aria-controls="code-panel-config"
+										tabindex="0"
+										data-filename="bedrock.config.ts"
+									>
+										config
+									</button>
+									<button
+										id="code-tab-deploy"
+										class="code-tab"
+										role="tab"
+										type="button"
+										aria-selected="false"
+										aria-controls="code-panel-deploy"
+										tabindex="-1"
+										data-filename=".bedrock/deploy.ts"
+									>
+										deploy
+									</button>
+									<button
+										id="code-tab-cli"
+										class="code-tab"
+										role="tab"
+										type="button"
+										aria-selected="false"
+										aria-controls="code-panel-cli"
+										tabindex="-1"
+										data-filename="shell"
+									>
+										cli
+									</button>
+								</div>
+							</div>
+							<div
+								id="code-panel-config"
+								class="code-pane"
+								role="tabpanel"
+								aria-labelledby="code-tab-config"
+								tabindex="0"
+							>
+								<pre
+									class="shiki bedrock-warm"
+									style="background-color: #0f1320; color: #b9c1d0"
+									tabindex="0"
+								><code><span class="line"><span style="color:#C88A7A">import</span><span style="color:#6F7889"> {</span><span style="color:#B9C1D0"> defineConfig </span><span style="color:#6F7889">}</span><span style="color:#C88A7A"> from</span><span style="color:#6F7889"> "</span><span style="color:#B8D4A8">@bedrock-rbx/core/config</span><span style="color:#6F7889">"</span><span style="color:#6F7889">;</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#C88A7A">export</span><span style="color:#C88A7A"> default</span><span style="color:#DCC8A8"> defineConfig</span><span style="color:#6F7889">({</span></span>
+<span class="line"><span style="color:#E6B472">	environments</span><span style="color:#6F7889">:</span><span style="color:#6F7889"> {</span></span>
+<span class="line"><span style="color:#E6B472">		production</span><span style="color:#6F7889">:</span><span style="color:#6F7889"> {</span></span>
+<span class="line"><span style="color:#E6B472">			places</span><span style="color:#6F7889">:</span><span style="color:#6F7889"> {</span><span style="color:#E6B472"> start</span><span style="color:#6F7889">:</span><span style="color:#6F7889"> {</span><span style="color:#E6B472"> placeId</span><span style="color:#6F7889">:</span><span style="color:#6F7889"> "</span><span style="color:#B8D4A8">1234567890</span><span style="color:#6F7889">"</span><span style="color:#6F7889"> }</span><span style="color:#6F7889"> },</span></span>
+<span class="line"><span style="color:#E6B472">			universe</span><span style="color:#6F7889">:</span><span style="color:#6F7889"> {</span><span style="color:#E6B472"> universeId</span><span style="color:#6F7889">:</span><span style="color:#6F7889"> "</span><span style="color:#B8D4A8">6803861769</span><span style="color:#6F7889">"</span><span style="color:#6F7889"> },</span></span>
+<span class="line"><span style="color:#6F7889">		},</span></span>
+<span class="line"><span style="color:#6F7889">	},</span></span>
+<span class="line"><span style="color:#E6B472">	passes</span><span style="color:#6F7889">:</span><span style="color:#6F7889"> {</span></span>
+<span class="line"><span style="color:#6F7889">		"</span><span style="color:#B8D4A8">vip-pass</span><span style="color:#6F7889">"</span><span style="color:#6F7889">:</span><span style="color:#6F7889"> {</span></span>
+<span class="line"><span style="color:#E6B472">			name</span><span style="color:#6F7889">:</span><span style="color:#6F7889"> "</span><span style="color:#B8D4A8">VIP Pass</span><span style="color:#6F7889">"</span><span style="color:#6F7889">,</span></span>
+<span class="line"><span style="color:#E6B472">			description</span><span style="color:#6F7889">:</span><span style="color:#6F7889"> "</span><span style="color:#B8D4A8">Grants VIP perks.</span><span style="color:#6F7889">"</span><span style="color:#6F7889">,</span></span>
+<span class="line"><span style="color:#E6B472">			icon</span><span style="color:#6F7889">:</span><span style="color:#6F7889"> {</span><span style="color:#6F7889"> "</span><span style="color:#B8D4A8">en-us</span><span style="color:#6F7889">"</span><span style="color:#6F7889">:</span><span style="color:#6F7889"> "</span><span style="color:#B8D4A8">assets/vip.png</span><span style="color:#6F7889">"</span><span style="color:#6F7889"> },</span></span>
+<span class="line"><span style="color:#E6B472">			price</span><span style="color:#6F7889">:</span><span style="color:#D4A878"> 500</span><span style="color:#6F7889">,</span></span>
+<span class="line"><span style="color:#6F7889">		},</span></span>
+<span class="line"><span style="color:#6F7889">	},</span></span>
+<span class="line"><span style="color:#E6B472">	state</span><span style="color:#6F7889">:</span><span style="color:#6F7889"> {</span><span style="color:#E6B472"> backend</span><span style="color:#6F7889">:</span><span style="color:#6F7889"> "</span><span style="color:#B8D4A8">gist</span><span style="color:#6F7889">"</span><span style="color:#6F7889">,</span><span style="color:#E6B472"> gistId</span><span style="color:#6F7889">:</span><span style="color:#6F7889"> "</span><span style="color:#B8D4A8">abc123def456</span><span style="color:#6F7889">"</span><span style="color:#6F7889"> },</span></span>
+<span class="line"><span style="color:#E6B472">	universe</span><span style="color:#6F7889">:</span><span style="color:#6F7889"> {</span><span style="color:#E6B472"> voiceChatEnabled</span><span style="color:#6F7889">:</span><span style="color:#D4A878"> true</span><span style="color:#6F7889"> },</span></span>
+<span class="line"><span style="color:#6F7889">});</span></span>
+<span class="line"></span></code></pre>
+							</div>
+							<div
+								id="code-panel-deploy"
+								class="code-pane"
+								role="tabpanel"
+								aria-labelledby="code-tab-deploy"
+								tabindex="0"
+								hidden
+							>
+								<pre
+									class="shiki bedrock-warm"
+									style="background-color: #0f1320; color: #b9c1d0"
+									tabindex="0"
+								><code><span class="line"><span style="color:#C88A7A">import</span><span style="color:#6F7889"> {</span><span style="color:#B9C1D0"> deploy</span><span style="color:#6F7889">,</span><span style="color:#B9C1D0"> getEnvironment </span><span style="color:#6F7889">}</span><span style="color:#C88A7A"> from</span><span style="color:#6F7889"> "</span><span style="color:#B8D4A8">@bedrock-rbx/core</span><span style="color:#6F7889">"</span><span style="color:#6F7889">;</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#C88A7A">import</span><span style="color:#B9C1D0"> process </span><span style="color:#C88A7A">from</span><span style="color:#6F7889"> "</span><span style="color:#B8D4A8">node:process</span><span style="color:#6F7889">"</span><span style="color:#6F7889">;</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#C88A7A">const</span><span style="color:#B9C1D0"> environment </span><span style="color:#C88A7A">=</span><span style="color:#DCC8A8"> getEnvironment</span><span style="color:#6F7889">();</span></span>
+<span class="line"><span style="color:#C88A7A">if</span><span style="color:#6F7889"> (</span><span style="color:#C88A7A">!</span><span style="color:#B9C1D0">environment</span><span style="color:#6F7889">.</span><span style="color:#E6B472">success</span><span style="color:#6F7889">)</span><span style="color:#6F7889"> {</span></span>
+<span class="line"><span style="color:#B9C1D0">	console</span><span style="color:#6F7889">.</span><span style="color:#DCC8A8">error</span><span style="color:#6F7889">(</span><span style="color:#B9C1D0">environment</span><span style="color:#6F7889">.</span><span style="color:#E6B472">err</span><span style="color:#6F7889">);</span></span>
+<span class="line"><span style="color:#B9C1D0">	process</span><span style="color:#6F7889">.</span><span style="color:#DCC8A8">exit</span><span style="color:#6F7889">(</span><span style="color:#D4A878">1</span><span style="color:#6F7889">);</span></span>
+<span class="line"><span style="color:#6F7889">}</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#C88A7A">const</span><span style="color:#B9C1D0"> result </span><span style="color:#C88A7A">=</span><span style="color:#C88A7A"> await</span><span style="color:#DCC8A8"> deploy</span><span style="color:#6F7889">({</span><span style="color:#E6B472"> environment</span><span style="color:#6F7889">:</span><span style="color:#B9C1D0"> environment</span><span style="color:#6F7889">.</span><span style="color:#E6B472">data</span><span style="color:#6F7889"> });</span></span>
+<span class="line"></span>
+<span class="line"><span style="color:#C88A7A">if</span><span style="color:#6F7889"> (</span><span style="color:#C88A7A">!</span><span style="color:#B9C1D0">result</span><span style="color:#6F7889">.</span><span style="color:#E6B472">success</span><span style="color:#6F7889">)</span><span style="color:#6F7889"> {</span></span>
+<span class="line"><span style="color:#B9C1D0">	console</span><span style="color:#6F7889">.</span><span style="color:#DCC8A8">error</span><span style="color:#6F7889">(</span><span style="color:#B9C1D0">result</span><span style="color:#6F7889">.</span><span style="color:#E6B472">err</span><span style="color:#6F7889">);</span></span>
+<span class="line"><span style="color:#B9C1D0">	process</span><span style="color:#6F7889">.</span><span style="color:#DCC8A8">exit</span><span style="color:#6F7889">(</span><span style="color:#D4A878">1</span><span style="color:#6F7889">);</span></span>
+<span class="line"><span style="color:#6F7889">}</span></span>
+<span class="line"></span></code></pre>
+							</div>
+							<div
+								id="code-panel-cli"
+								class="code-pane cli-pane"
+								role="tabpanel"
+								aria-labelledby="code-tab-cli"
+								tabindex="0"
+								hidden
+							>
+								<pre><span class="cli-prompt">$</span> bedrock diff      <span class="cli-dim"># preview changes</span>
+<span class="cli-prompt">$</span> bedrock deploy    <span class="cli-dim"># reconcile</span>
+<span class="cli-prompt">$</span> bedrock migrate ./mantle.yaml</pre>
+							</div>
+						</div>
+					</div>
+				</section>
+			</div>
+
+			<footer class="bedrock-foot">
+				<div class="wrap foot-bottom">
+					<div>&copy; 2026 &middot; MIT Licensed</div>
+				</div>
+			</footer>
+		</div>
+	</body>
+</html>

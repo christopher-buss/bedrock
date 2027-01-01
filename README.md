@@ -79,7 +79,7 @@ Right now, Bedrock can:
 - Manage universes, places, game passes, and developer products from your
   config.
 - Declare
-  [public/private visibility](./apps/website/docs/bedrock/guide/getting-started.md#manage-experience-visibility),
+  [public/private visibility](./packages/bedrock/docs/getting-started.md#manage-experience-visibility),
   with private transitions before resource changes and public transitions after
   successful deployment work.
 - Generate source files with the IDs Roblox assigns, for your game code to
