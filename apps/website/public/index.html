@@ -7,7 +7,10 @@
 		<meta name="description" content="Infrastructure-as-Code for Roblox" />
 		<script>
 			(() => {
-				const stored = localStorage.getItem("vitepress-theme-appearance") ?? "auto";
+				let stored = "auto";
+				try {
+					stored = localStorage.getItem("vitepress-theme-appearance") ?? "auto";
+				} catch {}
 				const prefersDark = matchMedia("(prefers-color-scheme: dark)").matches;
 				if (stored === "auto" ? prefersDark : stored === "dark") {
 					document.documentElement.classList.add("dark");

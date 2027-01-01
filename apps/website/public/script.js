@@ -21,7 +21,10 @@ function selectTab(selected) {
 
 themeToggle.addEventListener("click", () => {
 	const isDark = root.classList.toggle("dark");
-	localStorage.setItem("vitepress-theme-appearance", isDark ? "dark" : "light");
+	try {
+		localStorage.setItem("vitepress-theme-appearance", isDark ? "dark" : "light");
+	} catch {}
+
 	syncThemeToggle();
 });
 
