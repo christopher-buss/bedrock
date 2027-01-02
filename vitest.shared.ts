@@ -1,7 +1,37 @@
 import process from "node:process";
-import { configDefaults, type ViteUserConfig } from "vitest/config";
+import {
+	configDefaults,
+	type TestProjectInlineConfiguration,
+	type ViteUserConfig,
+} from "vitest/config";
 
 const CONDITIONS = ["source", "module", "default"];
+
+const GUARD_SETUP_FILES = [
+	"@bedrock-rbx/testing/no-process-start",
+	"@bedrock-rbx/testing/no-disk-write",
+	"@bedrock-rbx/testing/no-socket-connect",
+];
+
+/** Vitest project settings for the unit tier. */
+export const unitProject = {
+	extends: true,
+	test: {
+		name: "unit",
+		include: ["src/**/*.spec.ts"],
+		setupFiles: GUARD_SETUP_FILES,
+	},
+} satisfies TestProjectInlineConfiguration;
+
+/** Vitest project settings for the integration tier. */
+export const integrationProject = {
+	extends: true,
+	test: {
+		name: "integration",
+		include: ["tests/integration/**/*.spec.ts"],
+		setupFiles: GUARD_SETUP_FILES,
+	},
+} satisfies TestProjectInlineConfiguration;
 
 /** Vitest config every package's `vitest.config.ts` extends. */
 export const sharedConfig = {
@@ -15,6 +45,7 @@ export const sharedConfig = {
 		},
 	},
 	test: {
+		clearMocks: true,
 		coverage: {
 			exclude: [
 				"src/**/*.d.ts",
@@ -23,6 +54,8 @@ export const sharedConfig = {
 				"src/**/*.spec-d.ts",
 				"src/**/__tests__/**",
 				"src/**/__fixtures__/**",
+				"src/main.ts",
+				"src/cli/run.ts",
 			],
 			include: ["src/**/*.{ts,tsx}"],
 			provider: "v8",
@@ -46,9 +79,39 @@ export const sharedConfig = {
 			"@bedrock-rbx/testing/isolated-environment",
 			"@bedrock-rbx/testing/jest-extended",
 		],
+		slowTestThreshold: 30,
 		typecheck: {
 			checker: "tsgo",
 			enabled: process.env["VITEST_TYPECHECK"] !== "false",
 		},
+		unstubEnvs: true,
 	},
 } satisfies ViteUserConfig;
+
+/**
+ * The test projects of a package: the `unit` and `integration` tiers, and an
+ * `unguarded` project for the specs outside them.
+ * @param unguarded - Specs of a tier that still need a real process, disk or
+ *   socket. They run in `unguarded` until they move out of the tier.
+ * @returns The projects for the `test.projects` field of a package config.
+ */
+export function tierProjects(
+	unguarded: ReadonlyArray<string> = [],
+): Array<TestProjectInlineConfiguration> {
+	return [
+		{ ...unitProject, test: { ...unitProject.test, exclude: [...unguarded] } },
+		{ ...integrationProject, test: { ...integrationProject.test, exclude: [...unguarded] } },
+		{
+			extends: true,
+			test: {
+				name: "unguarded",
+				include: [
+					"tests/*.spec.ts",
+					"tests/!(integration)/**/*.spec.ts",
+					"scripts/**/*.spec.ts",
+					...unguarded,
+				],
+			},
+		},
+	];
+}

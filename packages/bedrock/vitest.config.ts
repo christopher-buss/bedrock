@@ -1,11 +1,38 @@
-import { sharedConfig } from "@bedrock-rbx/bedrock/vitest.shared.ts";
+import { sharedConfig, tierProjects } from "@bedrock-rbx/bedrock/vitest.shared.ts";
 
-import { mergeConfig } from "vitest/config";
-
-export default mergeConfig(sharedConfig, {
+export default {
+	...sharedConfig,
 	test: {
-		coverage: {
-			exclude: [...sharedConfig.test.coverage.exclude, "src/cli/run.ts"],
-		},
+		...sharedConfig.test,
+		projects: tierProjects([
+			"src/adapters/dynamic-module-importer.spec.ts",
+			"src/adapters/lute-config-luau-editor.spec.ts",
+			"src/cli/commands/migrate.spec.ts",
+			"src/cli/commands/setup.spec.ts",
+			"src/cli/default-spawner.example.spec.ts",
+			"src/cli/default-spawner.spec.ts",
+			"src/cli/discover-override.spec.ts",
+			"src/cli/fs-seams.spec.ts",
+			"src/core/default-emitter.output.spec.ts",
+			"src/luau/config-source.spec.ts",
+			"src/shell/load-config.spec.ts",
+			"tests/integration/cli/deploy.spec.ts",
+			"tests/integration/cli/deploy-override.spec.ts",
+			"tests/integration/cli/dispatch-override.spec.ts",
+			"tests/integration/cli/index.spec.ts",
+			"tests/integration/config-editor.spec.ts",
+			"tests/integration/config-pipeline.spec.ts",
+			"tests/integration/coverage-config-errors.spec.ts",
+			"tests/integration/coverage-project.spec.ts",
+			"tests/integration/deferred-creates-config.spec.ts",
+			"tests/integration/load-config-luau-timeout.spec.ts",
+			"tests/integration/migrate-mantle-state.spec.ts",
+			"tests/integration/orphan-policy-config.spec.ts",
+			"tests/integration/rename-config.spec.ts",
+			"tests/integration/retire-products.spec.ts",
+			"tests/integration/retire.spec.ts",
+			"tests/integration/spend-config.spec.ts",
+			"tests/integration/untrack.spec.ts",
+		]),
 	},
-});
+};

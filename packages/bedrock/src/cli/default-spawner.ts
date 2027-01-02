@@ -1,6 +1,6 @@
 import type { Result } from "@bedrock-rbx/ocale";
 
-import { type ChildProcess, spawn } from "node:child_process";
+import { type ChildProcess, spawn, type SpawnOptions } from "node:child_process";
 import process from "node:process";
 
 import type {
@@ -10,6 +10,13 @@ import type {
 	SpawnSignal,
 	SpawnSignalSource,
 } from "./spawner.ts";
+
+/** Starts a child process; `node:child_process.spawn` fits it. */
+export type StartProcess = (
+	command: string,
+	args: Array<string>,
+	options: SpawnOptions,
+) => ChildProcess;
 
 const FORWARDED_SIGNALS: ReadonlyArray<SpawnSignal> = ["SIGINT", "SIGTERM"];
 
@@ -39,6 +46,18 @@ export function classifySpawnClose(
 		`spawned process terminated by signal ${signal ?? "unknown"}`,
 	);
 	return { err: { cause, kind: "launchFailed" }, success: false };
+}
+
+/**
+ * Construct the {@link createDefaultSpawner} adapter over a given process
+ * starter.
+ * @param startProcess - Starts the child.
+ * @returns A `Spawner` whose `spawn` settles once the child closes.
+ */
+export function createSpawner(startProcess: StartProcess): Spawner {
+	return {
+		spawn: async (invocation) => spawnViaChildProcessAsync(startProcess, invocation),
+	};
 }
 
 /**
@@ -84,7 +103,7 @@ export function classifySpawnClose(
  * ```
  */
 export function createDefaultSpawner(): Spawner {
-	return { spawn: spawnViaChildProcessAsync };
+	return createSpawner(spawn);
 }
 
 function forwardSignals(child: ChildProcess, source: SpawnSignalSource | undefined): () => void {
@@ -104,10 +123,11 @@ function forwardSignals(child: ChildProcess, source: SpawnSignalSource | undefin
 }
 
 async function spawnViaChildProcessAsync(
+	startProcess: StartProcess,
 	invocation: SpawnInvocation,
 ): ReturnType<Spawner["spawn"]> {
 	return new Promise((resolve) => {
-		const child = spawn(invocation.command, [...invocation.args], {
+		const child = startProcess(invocation.command, [...invocation.args], {
 			env: { ...process.env, ...invocation.envOverrides },
 			stdio: "inherit",
 		});

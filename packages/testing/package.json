@@ -10,12 +10,18 @@
 	],
 	"author": "Christopher Buss <christopher.buss@pm.me> (https://github.com/christopher-buss)",
 	"type": "module",
+	"imports": {
+		"#tests/*": "./tests/*"
+	},
 	"exports": {
 		"./api-surface": "./src/api-surface.ts",
 		"./completions": "./src/completions.ts",
 		"./isolated-environment": "./src/isolated-environment-setup.ts",
 		"./jest-extended": "./src/jest-extended.ts",
 		"./lute": "./src/lute.ts",
+		"./no-disk-write": "./src/setup/no-disk-write.ts",
+		"./no-process-start": "./src/setup/no-process-start.ts",
+		"./no-socket-connect": "./src/setup/no-socket-connect.ts",
 		"./since-tags": "./src/since-tags.ts",
 		"./stryker": "./src/stryker.ts",
 		"./stryker-adaptive": "./src/stryker-adaptive.ts",
