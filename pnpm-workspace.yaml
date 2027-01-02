@@ -63,7 +63,7 @@ catalogs:
     "@eslint/config-inspector": 3.5.0
     "@isentinel/eslint-config": 6.5.2
     "@isentinel/hooks": 1.7.0
-    "@vitest/eslint-plugin": 1.6.28
+    "@vitest/eslint-plugin": 1.6.30
     eslint: 10.16.0
     eslint-plugin-erasable-syntax-only: 0.7.3
     eslint-plugin-jest-extended: 3.0.1
