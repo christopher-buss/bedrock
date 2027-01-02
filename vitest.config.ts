@@ -15,6 +15,7 @@ export default defineConfig({
 			include: inEveryPackage(sharedConfig.test.coverage.include),
 			provider: sharedConfig.test.coverage.provider,
 			reporter: ["text", "json", "html", "lcov"],
+			thresholds: sharedConfig.test.coverage.thresholds,
 		},
 		projects: ["packages/*", "apps/*"],
 	},
