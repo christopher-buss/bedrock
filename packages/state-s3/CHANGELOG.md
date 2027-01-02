@@ -1,5 +1,16 @@
 # @bedrock-rbx/state-s3
 
+## 0.5.6
+
+### Patch Changes
+
+- Update dependencies:
+  - @aws-sdk/credential-provider-node: 3.973.0 → 3.973.5
+  - @clack/prompts: 1.9.0 → 1.9.1
+
+- Updated dependencies:
+  - @bedrock-rbx/core@0.5.6
+
 ## 0.5.5
 
 ### Patch Changes
