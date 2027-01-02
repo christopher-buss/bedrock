@@ -152,6 +152,26 @@ describe("universeKind", () => {
 
 			expect(result.data).not.toHaveProperty("universeId");
 		});
+
+		it("should surface a fileReadFailed error carrying the icon path when readFile rejects", async ({
+			expect,
+		}) => {
+			expect.assertions(1);
+
+			const result = await universeKind.normalize(
+				universeDesired({ icon: { "en-us": "assets/missing.png" } }),
+				{
+					readFile: async () => {
+						throw new Error("ENOENT");
+					},
+				},
+			);
+
+			expect(result).toMatchObject({
+				err: { filePath: "assets/missing.png", kind: "fileReadFailed" },
+				success: false,
+			});
+		});
 	});
 
 	describe("fieldsEqual", () => {

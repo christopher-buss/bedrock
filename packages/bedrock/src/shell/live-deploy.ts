@@ -94,6 +94,9 @@ function managedDeployResources(
 	);
 	return current.map((saved) => {
 		const live = liveResources.get(`${saved.kind}:${saved.key}`);
+		// compareLiveState returns one resource for each saved one, so `live` is
+		// set.
+		/* v8 ignore next */
 		const fields = new Map<string, unknown>(Object.entries(live ?? {}));
 		// An unverified replacement must remain detectable after a failed Apply.
 		if ("icon" in saved) {

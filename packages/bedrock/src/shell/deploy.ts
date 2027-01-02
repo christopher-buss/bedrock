@@ -728,6 +728,10 @@ interface ResolvedDependencies extends ResolvedDependenciesBase {
 	readonly progress: ProgressPort;
 }
 
+interface DeferringDependencies extends ResolvedDependencies {
+	readonly deferredBadges: ReadonlySet<ResourceKey>;
+}
+
 /**
  * Driven dependencies picked from environment and config once the effective
  * config resolves.
@@ -1992,7 +1996,7 @@ async function runDeferringAsync({
 	runner,
 }: {
 	readonly capacity: CapacityPlan;
-	readonly deps: ResolvedDependencies;
+	readonly deps: DeferringDependencies;
 	readonly environment: string;
 	readonly runner: ReconcileRunner;
 }): Promise<Result<DeployedState, DeployError>> {
@@ -2003,10 +2007,7 @@ async function runDeferringAsync({
 		deps: {
 			...deps,
 			allowDeferredCreates: allowsDeferredCreates(deps.config.environments, environment),
-			deferredBadges: new Set([
-				...(deps.deferredBadges ?? []),
-				...deferred.map(({ key }) => key),
-			]),
+			deferredBadges: new Set([...deps.deferredBadges, ...deferred.map(({ key }) => key)]),
 			...(paying === undefined ? {} : { recordedUnconfirmed: paying.unconfirmed }),
 			registry: {
 				...deps.registry,
@@ -2030,7 +2031,7 @@ async function runCheckedAsync({
 	environment,
 	runner,
 }: {
-	readonly deps: ResolvedDependencies;
+	readonly deps: DeferringDependencies;
 	readonly environment: string;
 	readonly runner: ReconcileRunner;
 }): Promise<Result<DeployedState, DeployError>> {
