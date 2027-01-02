@@ -274,6 +274,8 @@ function parseTaskRef(path: string): LuauExecutionTaskRef | undefined {
 
 	const [, universeId, placeId, versionId, sessionId, sessionTaskId, plainTaskId] = match;
 	const taskId = sessionTaskId ?? plainTaskId;
+	// PATH_PATTERN always captures these; the check narrows their types.
+	/* v8 ignore next */
 	if (universeId === undefined || placeId === undefined || taskId === undefined) {
 		return undefined;
 	}

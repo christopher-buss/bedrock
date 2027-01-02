@@ -323,19 +323,21 @@ describe(parseUniverseResponse, () => {
 			expect(result.err.statusCode).toBe(200);
 		});
 
-		it("should reject an owner resource path that does not match users/{id} or groups/{id}", ({
-			expect,
-		}) => {
-			expect.assertions(1);
+		it.for([
+			{ group: undefined, user: "accounts/7777" },
+			{ group: "accounts/42", user: undefined },
+		])(
+			"should reject an owner resource path that does not match users/{id} or groups/{id}: %o",
+			(owner, { expect }) => {
+				expect.assertions(1);
 
-			const result = parseUniverseResponse(
-				okResponse(validUniverseBody({ group: undefined, user: "accounts/7777" })),
-			);
+				const result = parseUniverseResponse(okResponse(validUniverseBody(owner)));
 
-			assert(!result.success);
+				assert(!result.success);
 
-			expect(result.err).toBeInstanceOf(UnexpectedResponseError);
-		});
+				expect(result.err).toBeInstanceOf(UnexpectedResponseError);
+			},
+		);
 
 		it("should prefer the user field over the group field when both are present", ({
 			expect,

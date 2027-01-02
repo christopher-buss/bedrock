@@ -1,7 +1,7 @@
 import { ApiError } from "../../errors/api-error.ts";
 import type { OpenCloudError } from "../../errors/base.ts";
 import type { Result } from "../../types.ts";
-import { tryCatchAsync } from "../utils/try-catch.ts";
+import { tryCatch, tryCatchAsync } from "../utils/try-catch.ts";
 import {
 	bodyDetail,
 	extractGatewaySummary,
@@ -271,11 +271,7 @@ function createApiError(args: ErrorResponseArgs): ApiError {
  * @returns A Result wrapping the parsed value, or the parse error.
  */
 function parseJson(text: string): Result<JSONValue> {
-	try {
-		return { data: JSON.parse(text), success: true };
-	} catch (err) {
-		return { err: err instanceof Error ? err : new Error(String(err)), success: false };
-	}
+	return tryCatch(() => JSON.parse(text));
 }
 
 /**
