@@ -84,15 +84,28 @@ export const sharedConfig = {
 		slowTestThreshold: 30,
 		typecheck: {
 			checker: "tsgo",
-			enabled: process.env["VITEST_TYPECHECK"] !== "false",
 		},
 		unstubEnvs: true,
 	},
 } satisfies ViteUserConfig;
 
+/** Vitest project settings for the type tests (`*.spec-d.ts`). */
+export const typeProject = {
+	extends: true,
+	test: {
+		name: "type",
+		include: [],
+		typecheck: {
+			enabled: process.env["VITEST_TYPECHECK"] !== "false",
+			include: ["src/**/*.spec-d.ts"],
+			only: true,
+		},
+	},
+} satisfies TestProjectInlineConfiguration;
+
 /**
- * The test projects of a package: the `unit` and `integration` tiers, and an
- * `unguarded` project for the specs outside them.
+ * The test projects of a package: the `unit` and `integration` tiers, the `type`
+ * tests, and an `unguarded` project for the specs outside them.
  * @param unguarded - Specs of a tier that still need a real process, disk or
  *   socket. They run in `unguarded` until they move out of the tier.
  * @returns The projects for the `test.projects` field of a package config.
@@ -113,7 +126,9 @@ export function tierProjects(
 					"scripts/**/*.spec.ts",
 					...unguarded,
 				],
+				testTimeout: 30_000,
 			},
 		},
+		typeProject,
 	];
 }
