@@ -70,7 +70,9 @@ export const sharedConfig = {
 		// A Stryker sandbox copies every spec; collecting it runs them twice.
 		exclude: [...configDefaults.exclude, "**/.stryker-tmp/**"],
 		globals: false,
-		isolate: false,
+		// Stryker attributes coverage to each test only when every file loads
+		// its own modules.
+		isolate: process.env["STRYKER_MUTATOR_WORKER"] !== undefined,
 		passWithNoTests: true,
 		pool: "threads",
 		restoreMocks: true,
