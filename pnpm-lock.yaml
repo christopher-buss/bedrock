@@ -283,8 +283,8 @@ catalogs:
       specifier: 4.5.2
       version: 4.5.2
     '@smithy/types':
-      specifier: 4.20.0
-      version: 4.20.0
+      specifier: 4.22.0
+      version: 4.22.0
     arktype:
       specifier: 2.2.10
       version: 2.2.10
@@ -797,7 +797,7 @@ importers:
         version: 4.5.2
       '@smithy/types':
         specifier: catalog:runtime
-        version: 4.20.0
+        version: 4.22.0
       arktype:
         specifier: catalog:runtime
         version: 2.2.10
@@ -3807,14 +3807,6 @@ packages:
 
   '@smithy/signature-v4@5.8.0':
     resolution: {integrity: sha512-J4N6YJnf2Au5/AHrJOmICsDAXGyJ7iJbyIoypzefjaQwJ2/RPdl5kNEuv/+KsUSd71XnirRQZUcU1/qPaq1jfw==}
-    engines: {node: '>=18.0.0'}
-
-  '@smithy/types@4.20.0':
-    resolution: {integrity: sha512-lCA6QG22dPk9ecHbv91jDQZsmtPUjdS1aE2Il6NNPqe7DrYc0dZQi6DhcESk2KYXH2sp5xbAcGdYMZDFnuzA2A==}
-    engines: {node: '>=18.0.0'}
-
-  '@smithy/types@4.21.0':
-    resolution: {integrity: sha512-4zXqqxCPZFUQ5ByaqaCrMCiaKo2aJ7df05sVEy+hdWMtDzNXIkPoy8S0ZpgYZSrBAii/3YtLAAkfq92lNeEd0g==}
     engines: {node: '>=18.0.0'}
 
   '@smithy/types@4.22.0':
@@ -7695,7 +7687,7 @@ snapshots:
       '@aws-sdk/core': 3.982.0
       '@aws-sdk/types': 3.975.2
       '@smithy/core': 3.42.0
-      '@smithy/types': 4.21.0
+      '@smithy/types': 4.22.0
       tslib: 2.8.1
 
   '@aws-sdk/client-s3@3.1190.0':
@@ -7709,7 +7701,7 @@ snapshots:
       '@smithy/core': 3.42.0
       '@smithy/fetch-http-handler': 5.8.1
       '@smithy/node-http-handler': 4.14.2
-      '@smithy/types': 4.21.0
+      '@smithy/types': 4.22.0
       tslib: 2.8.1
 
   '@aws-sdk/core@3.982.0':
@@ -7719,7 +7711,7 @@ snapshots:
       '@aws/lambda-invoke-store': 0.3.0
       '@smithy/core': 3.42.0
       '@smithy/signature-v4': 5.7.6
-      '@smithy/types': 4.21.0
+      '@smithy/types': 4.22.0
       bowser: 2.14.1
       tslib: 2.8.1
 
@@ -7825,7 +7817,7 @@ snapshots:
       '@aws-sdk/signature-v4-multi-region': 3.996.53
       '@aws-sdk/types': 3.975.2
       '@smithy/core': 3.42.0
-      '@smithy/types': 4.21.0
+      '@smithy/types': 4.22.0
       tslib: 2.8.1
 
   '@aws-sdk/nested-clients@3.998.13':
@@ -7843,7 +7835,7 @@ snapshots:
     dependencies:
       '@aws-sdk/types': 3.975.2
       '@smithy/signature-v4': 5.7.6
-      '@smithy/types': 4.21.0
+      '@smithy/types': 4.22.0
       tslib: 2.8.1
 
   '@aws-sdk/signature-v4-multi-region@3.996.56':
@@ -7865,7 +7857,7 @@ snapshots:
 
   '@aws-sdk/types@3.975.2':
     dependencies:
-      '@smithy/types': 4.21.0
+      '@smithy/types': 4.22.0
       tslib: 2.8.1
 
   '@aws-sdk/types@3.975.3':
@@ -7875,7 +7867,7 @@ snapshots:
 
   '@aws-sdk/xml-builder@3.972.45':
     dependencies:
-      '@smithy/types': 4.21.0
+      '@smithy/types': 4.22.0
       tslib: 2.8.1
 
   '@aws-sdk/xml-builder@3.972.47':
@@ -10050,12 +10042,12 @@ snapshots:
 
   '@smithy/core@3.41.1':
     dependencies:
-      '@smithy/types': 4.20.0
+      '@smithy/types': 4.22.0
       tslib: 2.8.1
 
   '@smithy/core@3.42.0':
     dependencies:
-      '@smithy/types': 4.21.0
+      '@smithy/types': 4.22.0
       tslib: 2.8.1
 
   '@smithy/core@3.44.0':
@@ -10066,19 +10058,19 @@ snapshots:
   '@smithy/credential-provider-imds@4.6.0':
     dependencies:
       '@smithy/core': 3.42.0
-      '@smithy/types': 4.21.0
+      '@smithy/types': 4.22.0
       tslib: 2.8.1
 
   '@smithy/fetch-http-handler@5.8.1':
     dependencies:
       '@smithy/core': 3.42.0
-      '@smithy/types': 4.21.0
+      '@smithy/types': 4.22.0
       tslib: 2.8.1
 
   '@smithy/node-http-handler@4.14.2':
     dependencies:
       '@smithy/core': 3.42.0
-      '@smithy/types': 4.21.0
+      '@smithy/types': 4.22.0
       tslib: 2.8.1
 
   '@smithy/querystring-builder@4.5.2':
@@ -10089,21 +10081,13 @@ snapshots:
   '@smithy/signature-v4@5.7.6':
     dependencies:
       '@smithy/core': 3.42.0
-      '@smithy/types': 4.21.0
+      '@smithy/types': 4.22.0
       tslib: 2.8.1
 
   '@smithy/signature-v4@5.8.0':
     dependencies:
       '@smithy/core': 3.44.0
       '@smithy/types': 4.22.0
-      tslib: 2.8.1
-
-  '@smithy/types@4.20.0':
-    dependencies:
-      tslib: 2.8.1
-
-  '@smithy/types@4.21.0':
-    dependencies:
       tslib: 2.8.1
 
   '@smithy/types@4.22.0':
