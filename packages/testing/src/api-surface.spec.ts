@@ -118,7 +118,11 @@ describe(collectPublicApiSymbols, () => {
 		expect.assertions(1);
 
 		const read = moduleMap({
-			"core/kinds/index.ts": 'export { defaultKindRegistry } from "./registry.ts";',
+			"core/kinds/index.ts": [
+				"const internal = 1;",
+				"export { internal };",
+				'export { defaultKindRegistry } from "./registry.ts";',
+			].join("\n"),
 			"core/kinds/registry.ts": "export const defaultKindRegistry = {};",
 			"index.ts": 'export { defaultKindRegistry } from "./core/kinds/index.ts";',
 		});
@@ -197,7 +201,8 @@ describe(collectPublicApiSymbols, () => {
 			"core/diff.ts": "export function diff() {}",
 			"index.ts": [
 				'import process from "node:process";',
-				"export const LOCAL = 1;",
+				"const LOCAL = 1;",
+				"export { LOCAL };",
 				'export { diff } from "./core/diff.ts";',
 			].join("\n"),
 		});

@@ -1,15 +1,18 @@
-import { ChildProcess, spawn } from "node:child_process";
+import { ChildProcess } from "node:child_process";
 import process from "node:process";
 import { assert, describe, it, vi } from "vitest";
 
 import { fakeSignalSource } from "#tests/helpers/signals";
+import {
+	classifySpawnClose,
+	createDefaultSpawner,
+	createSpawner,
+	type StartProcess,
+} from "./default-spawner.ts";
 
-vi.mock(import("node:child_process"), { spy: true });
-
-// Test files share a module cache, so another file may already hold a copy
-// bound to the real `spawn`.
-vi.resetModules();
-const { classifySpawnClose, createDefaultSpawner } = await import("./default-spawner.ts");
+function spawning(child: ChildProcess): StartProcess {
+	return vi.fn<StartProcess>(() => child);
+}
 
 describe(createDefaultSpawner, () => {
 	it("should send each SIGINT and SIGTERM on to the child until it closes", async ({
@@ -19,9 +22,8 @@ describe(createDefaultSpawner, () => {
 
 		const child = new ChildProcess();
 		const kill = vi.spyOn(child, "kill").mockReturnValue(true);
-		vi.mocked(spawn).mockReturnValueOnce(child);
 		const signals = fakeSignalSource();
-		const pending = createDefaultSpawner().spawn({
+		const pending = createSpawner(spawning(child)).spawn({
 			args: [],
 			command: "deploy-tool",
 			envOverrides: {},
@@ -41,9 +43,8 @@ describe(createDefaultSpawner, () => {
 		expect.assertions(1);
 
 		const child = new ChildProcess();
-		vi.mocked(spawn).mockReturnValueOnce(child);
 		const signals = fakeSignalSource();
-		const pending = createDefaultSpawner().spawn({
+		const pending = createSpawner(spawning(child)).spawn({
 			args: [],
 			command: "deploy-tool",
 			envOverrides: {},
@@ -59,8 +60,7 @@ describe(createDefaultSpawner, () => {
 		expect.assertions(1);
 
 		const child = new ChildProcess();
-		vi.mocked(spawn).mockReturnValueOnce(child);
-		const pending = createDefaultSpawner().spawn({
+		const pending = createSpawner(spawning(child)).spawn({
 			args: [],
 			command: "build-tool",
 			envOverrides: {},

@@ -1,4 +1,4 @@
-import { sharedConfig } from "@bedrock-rbx/bedrock/vitest.shared.ts";
+import { sharedConfig, tierProjects } from "@bedrock-rbx/bedrock/vitest.shared.ts";
 
 // The AWS SDK's `module` build imports its own files without extensions,
 // which only a bundler resolves, so loading it under that condition fails
@@ -13,4 +13,5 @@ export default {
 	ssr: {
 		resolve: { conditions: CONDITIONS, externalConditions: CONDITIONS },
 	},
+	test: { ...sharedConfig.test, projects: tierProjects() },
 };

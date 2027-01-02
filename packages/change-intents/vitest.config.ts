@@ -1,9 +1,3 @@
-import { sharedConfig } from "@bedrock-rbx/bedrock/vitest.shared.ts";
+import { sharedConfig, unitProject } from "@bedrock-rbx/bedrock/vitest.shared.ts";
 
-import { mergeConfig } from "vitest/config";
-
-export default mergeConfig(sharedConfig, {
-	test: {
-		include: ["src/**/*.spec.ts"],
-	},
-});
+export default { ...sharedConfig, test: { ...sharedConfig.test, projects: [unitProject] } };

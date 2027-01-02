@@ -1,11 +1,9 @@
-import { sharedConfig } from "@bedrock-rbx/bedrock/vitest.shared.ts";
+import { sharedConfig, tierProjects } from "@bedrock-rbx/bedrock/vitest.shared.ts";
 
-import { mergeConfig } from "vitest/config";
-
-export default mergeConfig(sharedConfig, {
+export default {
+	...sharedConfig,
 	test: {
-		coverage: {
-			exclude: [...sharedConfig.test.coverage.exclude, "src/main.ts"],
-		},
+		...sharedConfig.test,
+		projects: tierProjects(["src/git-exec.spec.ts", "src/meta.composite-actions.spec.ts"]),
 	},
-});
+};

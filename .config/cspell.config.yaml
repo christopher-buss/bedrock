@@ -43,6 +43,7 @@ words:
   - systemdrive
   - systemroot
   - unparseable
+  - unstub
   - vitesse
   - windir
   - worktree

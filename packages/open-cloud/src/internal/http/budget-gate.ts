@@ -79,9 +79,7 @@ export class BudgetGate {
 		{ deadlineMs, observer, signal }: AdmissionWaitContext = {},
 	): Promise<BudgetReservation> {
 		const key = scopeKey(scope);
-		const pendingGates = this.#pendingGates.get(key) ?? 0;
-		const waitsForEarlierGate = pendingGates > 0;
-		this.#pendingGates.set(key, pendingGates + 1);
+		const waitsForEarlierGate = this.#addPendingGates(key, 1) > 1;
 		const previous = this.#chains.get(key) ?? Promise.resolve();
 		const recovered = previous.catch(ignoreRejection);
 		const mine = recovered.then(async () => {
@@ -92,8 +90,7 @@ export class BudgetGate {
 			});
 		});
 		const completed = mine.finally(() => {
-			const remainingGates = (this.#pendingGates.get(key) ?? 1) - 1;
-			this.#pendingGates.set(key, remainingGates);
+			this.#addPendingGates(key, -1);
 		});
 		this.#chains.set(key, completed.then(ignoreRejection).catch(ignoreRejection));
 		if (waitsForEarlierGate) {
@@ -163,6 +160,12 @@ export class BudgetGate {
 	): Result<T, OpenCloudError> {
 		const refusal = this.#lockoutRefusal(scopeKey(scope));
 		return refusal === undefined ? result : { err: refusal, success: false };
+	}
+
+	#addPendingGates(key: string, change: number): number {
+		const pendingGates = (this.#pendingGates.get(key) ?? 0) + change;
+		this.#pendingGates.set(key, pendingGates);
+		return pendingGates;
 	}
 
 	async #gateOnce(

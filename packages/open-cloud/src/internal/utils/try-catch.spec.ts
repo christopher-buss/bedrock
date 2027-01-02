@@ -1,6 +1,6 @@
 import { describe, it } from "vitest";
 
-import { tryCatchAsync } from "./try-catch";
+import { tryCatch, tryCatchAsync } from "./try-catch";
 
 describe(tryCatchAsync, () => {
 	it("should return success result when promise resolves", async ({ expect }) => {
@@ -30,5 +30,25 @@ describe(tryCatchAsync, () => {
 			err: new Error("string failure"),
 			success: false,
 		});
+	});
+});
+
+describe(tryCatch, () => {
+	it("should return success result when the function returns", ({ expect }) => {
+		expect.assertions(1);
+
+		expect(tryCatch(() => "hello")).toStrictEqual({ data: "hello", success: true });
+	});
+
+	it("should return failure result when the function throws", ({ expect }) => {
+		expect.assertions(1);
+
+		const error = new Error("boom");
+
+		expect(
+			tryCatch(() => {
+				throw error;
+			}),
+		).toStrictEqual({ err: error, success: false });
 	});
 });

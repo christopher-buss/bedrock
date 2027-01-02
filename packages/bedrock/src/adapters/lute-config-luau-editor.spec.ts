@@ -1,9 +1,10 @@
 import { HAS_LUTE } from "@bedrock-rbx/testing/lute";
 
-import { chmodSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import process from "node:process";
+import { pathToFileURL } from "node:url";
 import { assert, describe, it, vi } from "vitest";
 
 import { createLuteConfigLuauEditor } from "./lute-config-luau-editor.ts";
@@ -363,37 +364,29 @@ describe(createLuteConfigLuauEditor, () => {
 		expect(result.err.message).toContain("Command failed");
 	});
 
-	// The fake lute is a shell script, which Windows cannot spawn directly.
-	it.skipIf(process.platform === "win32")(
-		"should refuse to edit under a lute whose syntax tree it cannot read, naming that lute's version",
-		async ({ expect, onTestFinished }) => {
-			expect.assertions(1);
+	it("should refuse to edit under a lute whose syntax tree it cannot read, naming that lute's version", async ({
+		expect,
+		onTestFinished,
+	}) => {
+		expect.assertions(1);
 
-			const directory = mkdtempSync(join(tmpdir(), "bedrock-old-lute-"));
-			const fakeLute = join(directory, "lute");
-			writeFileSync(
-				fakeLute,
-				[
-					"#!/bin/sh",
-					'if [ "$1" = "--version" ]; then echo 1.0.0; exit 0; fi',
-					"printf '%s' '__BEDROCK_CONFIG_LUAU__{\"kind\":\"unsupportedRuntime\"}'",
-					"",
-				].join("\n"),
-			);
-			chmodSync(fakeLute, 0o755);
-			onTestFinished(() => {
-				vi.unstubAllEnvs();
-				rmSync(directory, { recursive: true });
-			});
-			vi.stubEnv("BEDROCK_LUTE_PATH", fakeLute);
+		onTestFinished(() => {
+			vi.unstubAllEnvs();
+		});
+		// Node answers `--version` itself; any other call runs the fixture,
+		// which reports an old runtime.
+		vi.stubEnv("BEDROCK_LUTE_PATH", process.execPath);
+		vi.stubEnv(
+			"NODE_OPTIONS",
+			`--import=${pathToFileURL(join(import.meta.dirname, "../../tests/fixtures/old-lute.mjs")).href}`,
+		);
 
-			await expect(edit("return {}", WANTED)).resolves.toStrictEqual({
-				err: {
-					kind: "uneditableConfigLuau",
-					reason: "lute 1.0.0 is too old; setup needs lute 1.0.1-nightly.20261021 or newer",
-				},
-				success: false,
-			});
-		},
-	);
+		await expect(edit("return {}", WANTED)).resolves.toStrictEqual({
+			err: {
+				kind: "uneditableConfigLuau",
+				reason: `lute ${process.version} is too old; setup needs lute 1.0.1-nightly.20261021 or newer`,
+			},
+			success: false,
+		});
+	});
 });

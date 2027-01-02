@@ -12,7 +12,7 @@
 	"type": "module",
 	"scripts": {
 		"lint": "eslint --cache .",
-		"test": "vitest",
+		"test": "vitest run",
 		"test:probes": "vitest run tests/probes",
 		"test:smoke": "vitest run tests/smoke",
 		"typecheck": "tsgo --noEmit"

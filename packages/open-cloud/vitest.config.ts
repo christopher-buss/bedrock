@@ -1,3 +1,3 @@
-import { sharedConfig } from "@bedrock-rbx/bedrock/vitest.shared.ts";
+import { sharedConfig, tierProjects } from "@bedrock-rbx/bedrock/vitest.shared.ts";
 
-export default { ...sharedConfig };
+export default { ...sharedConfig, test: { ...sharedConfig.test, projects: tierProjects() } };

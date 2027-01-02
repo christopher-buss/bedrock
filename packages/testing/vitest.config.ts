@@ -1,5 +1,17 @@
-import { sharedConfig } from "@bedrock-rbx/bedrock/vitest.shared.ts";
+import { sharedConfig, tierProjects } from "@bedrock-rbx/bedrock/vitest.shared.ts";
 
-// A spread, not `export { sharedConfig as default } from`: knip 6.45 does
-// not follow a re-exported default, so it would miss the Vitest specs.
-export default { ...sharedConfig };
+export default {
+	...sharedConfig,
+	test: {
+		...sharedConfig.test,
+		projects: tierProjects([
+			"src/lute.spec.ts",
+			"src/raw-text.spec.ts",
+			"src/stryker-bun.spec.ts",
+			"src/stryker-diff.spec.ts",
+			"src/stryker-prepare.spec.ts",
+			"src/stryker-resize.spec.ts",
+			"src/stryker-support-shell.spec.ts",
+		]),
+	},
+};

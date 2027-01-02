@@ -31,7 +31,7 @@
 		"release": "pnpm build && pnpm publish -r",
 		"test": "vitest run",
 		"test:affected": "vitest run",
-		"test:ci": "vitest run --coverage",
+		"test:ci": "pnpm -r --filter \"./packages/**\" --filter \"./apps/**\" --workspace-concurrency=1 run test --coverage",
 		"test:smoke": "pnpm --filter @bedrock-rbx/e2e test:smoke",
 		"test:watch": "vitest --watch",
 		"typecheck": "pnpm -r run typecheck && pnpm typecheck:root",
