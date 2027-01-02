@@ -1,6 +1,6 @@
 {
 	"name": "@bedrock-rbx/state-s3",
-	"version": "0.5.5",
+	"version": "0.5.6",
 	"description": "S3 state backend plugin for Bedrock",
 	"keywords": [
 		"bedrock",

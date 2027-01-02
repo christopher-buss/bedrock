@@ -1,6 +1,6 @@
 {
 	"name": "@bedrock-rbx/ocale",
-	"version": "0.5.5",
+	"version": "0.5.6",
 	"description": "Roblox Open Cloud API client",
 	"keywords": [
 		"api",

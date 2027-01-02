@@ -176,6 +176,10 @@
     - retire-provisioned-universe
     - universe-create-no-duplicate
     - universe-group-id-check
+"@bedrock-rbx/core@0.5.6":
+  dir: packages/bedrock
+  intents:
+    - renovate-pr-1222
 "@bedrock-rbx/ocale@0.1.5":
   dir: packages/open-cloud
   intents:
@@ -329,3 +333,7 @@
   dir: packages/state-s3
   intents:
     - renovate-pr-1109
+"@bedrock-rbx/state-s3@0.5.6":
+  dir: packages/state-s3
+  intents:
+    - renovate-pr-1222
