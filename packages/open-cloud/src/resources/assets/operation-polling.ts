@@ -49,23 +49,32 @@ export async function finishAssetOperationAsync(
 	inner: ResourceClient,
 	{ options, started }: { options: PollUntilDoneOptions; started: AssetOperation },
 ): Promise<Result<AssetOperation, OpenCloudError>> {
-	const finished = started.done
-		? { data: started, success: true as const }
-		: await pollUntilDoneCoreAsync(
-				{
-					fetch: async (deadlineMs) => {
-						return inner.executeAsync({
-							options: withRequestDeadline(options, deadlineMs),
-							parameters: { operationId: started.operationId },
-							spec: GET_OPERATION_SPEC,
-						});
-					},
-					isDone: (operation) => operation.done,
-					now: Date.now,
-					sleep: inner.sleep,
-				},
-				options,
-			);
+	// No `cond ? x : await y` here: V8 then reports a negative branch count (https://issues.chromium.org/issues/576177991).
+	if (started.done) {
+		return operationResult({ data: started, success: true });
+	}
+
+	const polled = await pollUntilDoneCoreAsync(
+		{
+			fetch: async (deadlineMs) => {
+				return inner.executeAsync({
+					options: withRequestDeadline(options, deadlineMs),
+					parameters: { operationId: started.operationId },
+					spec: GET_OPERATION_SPEC,
+				});
+			},
+			isDone: (operation) => operation.done,
+			now: Date.now,
+			sleep: inner.sleep,
+		},
+		options,
+	);
+	return operationResult(polled);
+}
+
+function operationResult(
+	finished: Result<AssetOperation, OpenCloudError>,
+): Result<AssetOperation, OpenCloudError> {
 	if (!finished.success || finished.data.error === undefined) {
 		return finished;
 	}
