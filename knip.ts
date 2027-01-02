@@ -55,7 +55,11 @@ const config: KnipConfig = {
 			entry: [STRYKER_CONFIG],
 		},
 		"packages/bedrock": {
-			entry: [STRYKER_CONFIG, "tests/integration/fixtures/**/*.{ts,js}"],
+			entry: [
+				STRYKER_CONFIG,
+				"tests/fixtures/old-lute.mjs",
+				"tests/integration/fixtures/**/*.{ts,js}",
+			],
 		},
 		"packages/change-intents": {
 			entry: [STRYKER_CONFIG],

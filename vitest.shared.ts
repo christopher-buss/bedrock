@@ -24,7 +24,7 @@ export const unitProject = {
 } satisfies TestProjectInlineConfiguration;
 
 /** Vitest project settings for the integration tier. */
-export const integrationProject = {
+const integrationProject = {
 	extends: true,
 	test: {
 		name: "integration",
@@ -90,7 +90,7 @@ export const sharedConfig = {
 } satisfies ViteUserConfig;
 
 /** Vitest project settings for the type tests (`*.spec-d.ts`). */
-export const typeProject = {
+const typeProject = {
 	extends: true,
 	test: {
 		name: "type",
